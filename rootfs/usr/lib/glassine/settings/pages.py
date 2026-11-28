@@ -8,6 +8,7 @@ from . import blocks as B
 from .theme import NAMES
 from .backend import KBD_LAYOUTS, app_content
 from . import packages
+from . import accounts
 from . import predict
 from . import outputs
 from . import displays
@@ -15,14 +16,17 @@ from . import displays
 # the tabs on the card's right edge: (page, icon, label)
 TABS = [("eink", "contrast", "E-ink"), ("apps", "apps", "Apps"), ("power", "battery_5_bar", "Power"),
         ("appearance", "palette", "Appearance"), ("wifi", "wifi", "Wi-Fi"), ("sound", "volume_up", "Sound"),
-        ("light", "light_mode", "Light"), ("bt", "bluetooth", "Bluetooth"), ("keyboard", "keyboard", "Keyboard"),
+        ("light", "light_mode", "Light"), ("bt", "bluetooth", "Bluetooth"), ("accounts", "calendar_month", "Accounts"),
+        ("keyboard", "keyboard", "Keyboard"),
         ("gestures", "swipe", "Gestures"), ("time", "schedule", "Date & time"), ("storage", "hard_drive", "Storage"), ("about", "info", "About")]
 PARENT = {"wifi-net": "wifi", "wifi-new": "wifi", "bt-dev": "bt", "bt-add": "bt", "app": "apps", "origins": "apps", "render-apps": "eink",
           "light-range": "light", "screen-size": "appearance", "time-zone": "time", "time-city": "time-zone",
           "packages": "apps", "pkg-search": "packages", "pkg": "packages", "pkg-changes": "packages",
           "pkg-updates": "packages", "pkg-output": "packages", "kb-langs": "keyboard", "kb-words": "keyboard"}
+PARENT.update(accounts.PARENT)
 SHORT = {"keyboard": "Keyboard", "apps": "Apps", "gestures": "Gestures", "wifi": "Wi-Fi", "bt": "Bluetooth", "light": "Light", "eink": "E-ink",
-         "time": "Date", "time-zone": "Regions", "appearance": "Appearance"}
+         "time": "Date", "time-zone": "Regions", "appearance": "Appearance",
+         "accounts": "Accounts", "account": "Account"}
 REFRESH = ("wifi", "bt-add", "power", "storage", "about")
 FREEZES = [("off", "Off"), ("auto", "Auto"), ("always", "Always")]
 FREEZE_SUB = {"off": "Keeps running on other screens",
@@ -231,6 +235,9 @@ def build(ui, be):
     bl = []
     add = bl.append
     title = ""
+
+    if p in accounts.PAGES:                     # Accounts (spec 014)
+        return accounts.build(ui, p)
 
     if p in packages.PAGES:                     # Apps > Packages
         title, blabel, back, bl = packages.build(ui, p)

@@ -2937,7 +2937,7 @@ static char **launch_argv(const App *a, const char *arg)
  * these lists are the same): a tab or sub-page, an alias, a tab's section as "power#2" */
 #define SETTINGS_ID "glassine-settings"
 static const char *const SETTINGS_TABS[] = { /* TOPICS */
-    "eink", "apps", "power", "appearance", "wifi", "sound", "light", "bt", "keyboard", "gestures", "time",
+    "eink", "apps", "power", "appearance", "wifi", "sound", "light", "bt", "accounts", "keyboard", "gestures", "time",
     "storage", "about", NULL };
 static const char *const SETTINGS_SUBS[] = { /* START without TOPICS */
     "packages", "pkg-updates", "pkg-changes", "origins", "render-apps", "light-range", "time-zone", "bt-add", NULL };

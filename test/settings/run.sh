@@ -88,6 +88,17 @@ for t in ${THEMES:-white editorial stationery}; do
     done
     python3 $S --demo --render /out/shots/$t-column-pk-search.png --page apps --pk search --theme $t --size $(size column) 2>/out/err.txt || { echo "FAIL $t column pk search"; cat /out/err.txt; fail=1; }
     python3 $S --demo --render /out/shots/$t-column-pk-install.png --page apps --pk install --theme $t --size $(size column) 2>/out/err.txt || { echo "FAIL $t column pk install"; cat /out/err.txt; fail=1; }
+    # Accounts (spec 014), the boards' states from the stand-in account service (ACCS= to choose): every state
+    # in the panel, the main ones in each tiled and turned window (the keyboard open in the typing ones)
+    for w in full column row quarter land lhalf; do
+        n=$t; [ $w = full ] || n=$t-$w
+        some="two every nc-typing dav-typing refused cert browser-link choose leaves remove account-signin account-first versions import"
+        [ $w = full ] || [ -n "${ACCS:-}" ] || ACCW=$some
+        for ac in ${ACCW:-${ACCS:-none two every removed kind nc nc-typing exists dav dav-typing dav-addr-typing notfound refused http finding other-host cert browser browser-link browser-timeout browser-none choose choose-pick leaves leaves-copy adding failed password remove remove-waiting turn-off versions refused-list waiting-list import import-done import-bad account-synced account-first0 account-first account-syncing account-waiting account-paused account-signin account-unreach account-cert account-notkept account-two account-appdata}}; do
+            python3 $S --demo --render /out/shots/$n-acc-$ac.png --page accounts --acc $ac --theme $t --size $(size $w) 2>/out/err.txt || { echo "FAIL $n acc $ac"; cat /out/err.txt; fail=1; }
+        done
+        ACCW=
+    done
     for sp in forget-net:wifi-net pair:bt-add error:wifi pkg-error:apps; do
         sh=${sp%%:*}; pg=${sp#*:}
         python3 $S --demo --render /out/shots/$t-sheet-$sh.png --page $pg --theme $t --sheet $sh 2>/out/err.txt || { echo "FAIL $t sheet $sh"; cat /out/err.txt; fail=1; }
@@ -105,11 +116,13 @@ TMPDIR=/tmp python3 /t/power.py $P || fail=1
 TMPDIR=/tmp python3 /t/kb_typing.py $P || fail=1
 sh /t/theme_apply.sh $P || fail=1
 python3 /t/sizes.py $P /out || fail=1
+python3 /t/accounts.py $P || fail=1
 # the windows drawn by GTK on their own X server (xvfb-run waits forever in a container without init)
 Xvfb :91 -screen 0 1872x1872x24 -nolisten tcp >/dev/null 2>&1 &
 xv=$!
 for i in $(seq 50); do [ -e /tmp/.X11-unix/X91 ] && break; sleep 0.2; done
 DISPLAY=:91 GDK_BACKEND=x11 GDK_SCALE=2 GDK_DPI_SCALE=1.5 timeout -s KILL 300 python3 /t/dpi.py $P 2>/out/err.txt || { fail=1; cat /out/err.txt; }
+DISPLAY=:91 GDK_BACKEND=x11 timeout -s KILL 120 python3 /t/accounts_im.py $P 2>/out/err.txt || { fail=1; cat /out/err.txt; }
 kill $xv 2>/dev/null
 # Settings opened on the page Home asks for (glassine-shell launch glassine-settings new updates)
 for t in ${THEMES:-white}; do
