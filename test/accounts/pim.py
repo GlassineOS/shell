@@ -260,6 +260,9 @@ try:
     next(b for b in blocks(ui) if isinstance(b, AC.B.Item) and b.label == "Changed in two places").fn()
     check("versions: the kept one as text", pump(lambda: any(isinstance(b, AC.Versions) for b in blocks(ui)), 20) and
           any("On the server" == x for x, _ in next(b for b in blocks(ui) if isinstance(b, AC.Versions)).sides[1][2]))
+    # the sync that found the two versions finishes first: a restore while it still runs loses to it
+    pump(lambda: p.call("Accounts", "GetAccount", "s", aid)["status"]["state"] == "synced", 60)
+    time.sleep(2)
     next(b for b in blocks(ui) if isinstance(b, AC.Versions)).sides[1][4]()
     nudge = [time.monotonic()]
 
