@@ -94,7 +94,11 @@ check("page argument accounts opens it", A.start_page("accounts") == "accounts")
 ui, r, sh = make()
 ui.go("eink")
 draw(ui, r)
-check("the account service isn't asked before an Accounts page opens", ui.acc.s.calls == [] and not ui.acc.started)
+ui.go("gestures")
+next(b for b in blocks(ui) if getattr(b, "pick_key", None)).fn()
+draw(ui, r)
+check("the account service isn't asked before an Accounts page opens (nor by another page's choice)",
+      ui.acc.s.calls == [] and not ui.acc.started)
 ui.go("accounts")
 draw(ui, r)
 check("opening Accounts lists accounts, collections, defaults",
@@ -483,6 +487,18 @@ check("a first sync's line: once, the next held for 5 s", len(sh.rects) == 1 and
 sh.full, sh.rects = 0, []
 d._set_status("nc", AC._status("sign-in", "Sign in again, the password changed on the server and this is long " * 2, "sign-in"))
 check("a status that changes the row's height: the page redraws", sh.rects == [] and sh.full == 1)
+
+# a password typed, then a tab: it goes
+ui, r, sh = make()
+AC.preset(ui, "dav-typing")
+ui.go("wifi")
+check("a typed password goes with the add pages", ui.acc.pw == "")
+# Escape on a folded section's page: back to the account
+ui, r, sh = make()
+AC.preset(ui, "account-synced")
+ui.go("account#1")
+ui.acc.escape()
+check("Escape on a section's page: the account's page", ui.page == "account")
 
 # -- the keyboard: with it open the focused field and Continue stay
 ui, r, sh = make(350, 441)

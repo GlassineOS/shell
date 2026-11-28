@@ -1279,6 +1279,7 @@ class State:
         if self.started:
             return
         self.started = True
+        self.chooser = self.s.has_chooser()
         self.s.watch(self.signal)
         self.load()
 
@@ -1376,10 +1377,10 @@ class State:
         else:
             return
         rect = None
-        got, c = self.rows.get(key), self.ui.c
+        got, c = self.rows.get(key), self.measure()
         if got and c is not None and a is not None and not self.ui.sheet:
             r, w, h = got
-            if mk().height(c, w) == h:          # the same height: nothing else on the page moves
+            if abs(mk().height(c, w) - h) < 0.01:     # the same height: nothing else on the page moves
                 rect = r
         first = a and a["status"].get("progress_total")
         now = time.monotonic()
@@ -1393,6 +1394,18 @@ class State:
             self.ui.redraw_rect(rect)
         else:
             self.ui.redraw()
+
+    def measure(self):
+        """a context to measure blocks with, in the last draw's theme (the window's own
+        context ends with its draw)"""
+        c = self.ui.c
+        if c is None:
+            return None
+        import cairo
+        m = B.Ctx(cairo.Context(cairo.ImageSurface(cairo.FORMAT_RGB24, 1, 1)), c.t, c.scale)
+        for k in ("narrow", "short", "labels"):
+            setattr(m, k, getattr(c, k, None))
+        return m
 
     def account(self, aid):
         return next((a for a in self.accounts if a["id"] == aid), None)
@@ -1428,14 +1441,20 @@ class State:
                 self.note = None
             if cur == "account" and self.name is not None:
                 self.name = None
-        if cur in ADD + ("pick",) and new not in ADD + ("pick",) and self.flow:
-            self.end_flow(cancel=True)
+        if cur in ADD + ("pick",) and new not in ADD + ("pick",):
+            if self.flow:
+                self.end_flow(cancel=True)
             self.pw = ""
-        if new in PAGES or new == "pick":
+        if new in PAGES:
+            if self.started and new != cur and new in ("accounts", "account"):
+                self.s.call(STORE, "ListCollections", "", (), self._got_colls)     # the counts again
             self.ensure()
 
     def back(self):
         """Back in the header (and Escape): a step of the flow, else the page's parent"""
+        if "#" in self.ui.page:                 # a folded section's own page: its page
+            self.ui.go(self.ui.page.split("#")[0])
+            return
         p = self.ui.page.split("#")[0]
         fs = self.fs or {}
         if p in ("acc-choose", "acc-leaves", "acc-host", "acc-cert", "acc-failed") and self.flow and (fs.get("can_back") or fs.get("state") == "failed"):
@@ -1782,7 +1801,8 @@ class State:
         self.ui.go(page)
 
     def restore(self, aid, vid):
-        self.call("RestoreReplaced", "ss", (aid, vid), lambda v: self.open_list("versions", aid))
+        self.call("RestoreReplaced", "ss", (aid, vid),
+                  lambda v: self.open_list("versions", aid) if self.ui.page == "acc-versions" and self.sel == aid else None)
 
     def toggle_coll(self, rc):
         """a collection's switch on the account's page (FR-021): off asks first when it holds
@@ -1793,13 +1813,22 @@ class State:
         if not rc.get("linked"):
             self.call("SetCollectionEnabled", "ssbb", (a["id"], rc["remote"], True, False))
             return
-        local = self.local_of(a, rc)
-        n = local["count"] if local else None
-        if n == 0:
-            self.call("SetCollectionEnabled", "ssbb", (a["id"], rc["remote"], False, False))
-            return
-        self.ask = {"what": "off", "remote": rc["remote"], "name": rc["name"], "count": n, "aid": a["id"]}
-        self.show_ask()
+        aid = a["id"]
+
+        def fresh(v, err):                      # the counts as they are now (entries change without a signal)
+            if not err:
+                self.colls = list(v)
+            a_ = self.account(aid)
+            if a_ is None:
+                return
+            local = self.local_of(a_, rc) if not err else None
+            n = local["count"] if local else None
+            if n == 0:
+                self.call("SetCollectionEnabled", "ssbb", (aid, rc["remote"], False, False))
+                return
+            self.ask = {"what": "off", "remote": rc["remote"], "name": rc["name"], "count": n, "aid": aid}
+            self.show_ask()
+        self.s.call(STORE, "ListCollections", "", (), fresh)
 
     def local_of(self, a, rc):
         """the collection on this device a linked remote one syncs with: among the account's,
@@ -1845,7 +1874,7 @@ class State:
         host = a.get("host", "the server")
         if q.get("what") == "off":
             n = q.get("count")
-            held = ("%s holds %d entries." % (q["name"], n)) if n else ("%s may hold entries." % q["name"])
+            held = ("%s holds %d entr%s." % (q["name"], n, "y" if n == 1 else "ies")) if n else ("%s may hold entries." % q["name"])
             return {"title": "Stop syncing %s?" % q["name"],
                     "lines": [(held + " Keep a copy, and they stay on this device as a calendar of their own."
                                if q.get("remote") and self._type_of(a, q["remote"]) == "calendar" else
@@ -2035,7 +2064,7 @@ def build(ui, p):
                 n = int(c_.get("count", 0))
                 what = ("1 entry" if n == 1 else "%d entries" % n) if c_["type"] == "calendar" else ("1 contact" if n == 1 else "%d contacts" % n)
                 add(B.KV("Calendar" if c_["type"] == "calendar" else "Address book", what))
-        if st.s.has_chooser():
+        if st.chooser:
             add(_bare())
             add(B.Item("Import a file", "An iCalendar (.ics) or vCard (.vcf) file", icon="document-open-symbolic", chev=True,
                        fn=st.start_import))
@@ -2276,9 +2305,9 @@ def build(ui, p):
                    fn=(lambda: st.open_list("waiting", a["id"])) if w else None))
         add(B.Item("Not accepted", "Kept on this device" if r else "None", val=str(r), chev=bool(r),
                    fn=(lambda: st.open_list("refused", a["id"])) if r else None))
-        if cf:
-            add(B.Item("Changed in two places", "Compare the two versions", val=str(cf), chev=True,
-                       fn=lambda: st.open_list("versions", a["id"])))
+        # always there: the service counts the last sync's, the versions are kept 30 days
+        add(B.Item("Changed in two places", "Compare the two versions" if cf else "The versions kept for 30 days",
+                   val=str(cf) if cf else None, chev=True, fn=lambda: st.open_list("versions", a["id"])))
         add(_bare())
         add(B.Item("Remove account", "Asks first; the server isn’t changed", act="Remove", act_fn=st.ask_remove))
         return PageOut(st.name if st.focus == "name" and st.name else a["name"], bl, back_label="Accounts",

@@ -23,6 +23,12 @@ from servers import Certs, Front, Radicale  # noqa: E402
 from settings import app as A, accounts as AC, backend, pages  # noqa: E402
 
 PW = "correct-horse-battery"
+EVENT = ("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//test//EN\r\nBEGIN:VEVENT\r\nUID:%s\r\nDTSTAMP:%s\r\n"
+         "LAST-MODIFIED:%s\r\nDTSTART:20261201T100000Z\r\nDTEND:20261201T110000Z\r\nSUMMARY:%s\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")
+
+
+def ev(uid, summary, stamp):
+    return EVENT % (uid, stamp, stamp, summary)
 ENV = {"GLASSINE_PIM_LOCAL_DEBOUNCE": "1", "GLASSINE_PIM_LOCAL_MAX": "2", "GLASSINE_PIM_PERIOD": "600",
        "GLASSINE_PIM_RETRY": "600", "GLASSINE_PIM_STATUS_EVERY": "1", "GLASSINE_PIM_LOGIN_POLL": "1",
        "GLASSINE_PIM_WAKE_CHECK": "600", "GLASSINE_PIM_STORE_IDLE": "300"}
@@ -137,7 +143,7 @@ try:
     ui = settings()
     f = front()
     ui.go("accounts")
-    pump(lambda: ui.acc.loaded)
+    pump(lambda: ui.acc.loaded and ui.acc.colls)
     check("no accounts: the one sentence", "Your calendars and contacts are kept on this device only." in labels(ui))
     check("on this device: the calendar and the address book with counts", "On this device" in labels(ui) and
           {b.label for b in blocks(ui) if isinstance(b, AC.B.KV)} >= {"Calendar", "Address book"})
@@ -202,6 +208,90 @@ try:
     check("remove: the card", pump(lambda: ui.sheet is not None, 20) and ui.sheet.title == "Remove this account?")
     ui.sheet.extra[1]()
     check("removed: no account, the list again", pump(lambda: not accounts(p) and ui.page == "accounts", 30) and ui.acc.note)
+
+    # -- an account's page against the service: a collection off and on, the default,
+    # two versions with Use this one, a revoked password signed in again (a server of its own)
+    r2 = Radicale(os.path.join(tmp, "remote2"), {"alice": PW})
+    r2.mkcalendar("alice", "work", "Work")
+    r2.mkaddressbook("alice", "people", "People")
+    f2 = Front(r2, certs)
+    fronts.append(f2)
+    r2.put("alice", "/alice/work/c.ics", ev("c", "First", "20261101T000000Z"))
+    p.stop()
+    p = person()
+    ui = settings()
+    add_other(ui, f2)
+    on(ui, "acc-choose")
+    press(ui, "Continue")
+    on(ui, "acc-leaves")
+    press(ui, "Start syncing")
+    on(ui, "account", 90)
+    aid = accounts(p)[0]["id"]
+    pump(lambda: (ui.acc.account(aid) or {}).get("status", {}).get("state") == "synced", 90)
+    tog = lambda name: next(b for b in blocks(ui) if isinstance(b, AC.B.Toggle) and b.label == name)  # noqa: E731
+    tog("Work").fn()
+    check("a collection with entries: asked first", pump(lambda: ui.sheet is not None, 20) and ui.sheet is not None and ui.sheet.title == "Stop syncing Work?" and
+          any("holds 1 entry." in s for s, _ in ui.sheet.parts[0].lines))
+    ui.sheet.ok()
+    check("…Keep a copy: off on the service", pump(lambda: not next(x for x in p.call("Accounts", "GetAccount", "s", aid)
+                                                                     ["remote_collections"] if x["name"] == "Work")["linked"], 30))
+    check("…the page follows", pump(lambda: not tog("Work").on, 20))
+    tog("Work").fn()
+    check("on again: linked", pump(lambda: next(x for x in p.call("Accounts", "GetAccount", "s", aid)["remote_collections"]
+                                                if x["name"] == "Work")["linked"], 30))
+    pump(lambda: tog("Work").on, 20)
+    pump(lambda: (ui.acc.account(aid) or {}).get("status", {}).get("state") == "synced", 60)
+    ct = next(b for b in blocks(ui) if isinstance(b, AC.B.Item) and b.label == "Contacts")
+    ct.fn()
+    here = next(o for o in ui.pick["opts"] if o[1] == "On this device")
+    ui.picked(here[0])
+    check("a default set from the account's page", pump(lambda: p.call("Store", "GetDefaults")["contact"] == here[0], 20))
+    # two versions: changed on both sides while paused, the later one wins
+    tog("Sync").fn()
+    pump(lambda: p.call("Accounts", "GetAccount", "s", aid)["paused"] and (ui.acc.account(aid) or {}).get("paused"), 20)
+    work = next(c for c in p.call("Store", "ListCollections") if c["account"] == aid and c["name"] == "Work")
+    r2.put("alice", "/alice/work/c.ics", ev("c", "On the server", "20261102T000000Z"))
+    time.sleep(1.1)
+    put = p.put(work["href"] + "c.ics", ev("c", "On the device", "20261103T000000Z"))[0]
+    tog("Sync").fn()
+    check("…paused, changed on both sides, resumed (%s)" % put, put in (201, 204) and
+          pump(lambda: not p.call("Accounts", "GetAccount", "s", aid)["paused"], 20))
+    check("a change in two places: the service keeps the other version", pump(lambda: p.call("Accounts", "ListReplaced", "s", aid), 60))
+    next(b for b in blocks(ui) if isinstance(b, AC.B.Item) and b.label == "Changed in two places").fn()
+    check("versions: the kept one as text", pump(lambda: any(isinstance(b, AC.Versions) for b in blocks(ui)), 20) and
+          any("On the server" == x for x, _ in next(b for b in blocks(ui) if isinstance(b, AC.Versions)).sides[1][2]))
+    next(b for b in blocks(ui) if isinstance(b, AC.Versions)).sides[1][4]()
+    nudge = [time.monotonic()]
+
+    def restored():
+        if time.monotonic() - nudge[0] > 5:        # a sync that was running when it was restored: once more
+            nudge[0] = time.monotonic()
+            p.call("Accounts", "SyncNow", "s", aid)
+        return "On the server" in r2.get("alice", "/alice/work/c.ics")[2].decode() and \
+            "On the server" in p.get(work["href"] + "c.ics")[2].decode()
+    ok = pump(restored, 90)
+    if not ok:
+        print("  server:", r2.get("alice", "/alice/work/c.ics")[2].decode()[-200:], "\n  device:",
+              p.get(work["href"] + "c.ics")[2].decode()[-200:], "\n  kept:", p.call("Accounts", "ListReplaced", "s", aid),
+              "\n  status:", p.call("Accounts", "GetAccount", "s", aid)["status"], "\n  calls:", ui.acc.msg)
+    check("Use this one: it is the entry again, on the server too", ok)
+    # the password revoked on the server: Sign in again on the account's page
+    ui.go("account")
+    r2.set_password("alice", "new-password")
+    p.call("Accounts", "SyncNow", "s", aid)
+    ok = pump(lambda: "Sign in again" in acts(ui), 60)
+    if not ok:
+        print("  service:", p.call("Accounts", "GetAccount", "s", aid)["status"], "page:", ui.page, (ui.acc.account(aid) or {}).get("status"))
+    check("a revoked password: Sign in again on the page", ok)
+    press(ui, "Sign in again")
+    check("…the sign-in page, the user name kept", on(ui, "acc-password") and ui.acc.user == "alice")
+    type_(ui, "pw", "new-password")
+    press(ui, "Continue")
+    check("…signed in: back on the account's page", on(ui, "account", 60) and ui.acc.sel == aid)
+    check("…syncing again", pump(lambda: p.call("Accounts", "GetAccount", "s", aid)["status"]["state"] == "synced", 60))
+    p.stop()
+    r2.stop()
+    p = person()
 
     # -- the turns of the flow
     ui = settings()

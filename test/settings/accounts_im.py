@@ -59,6 +59,20 @@ ui.acc.escape()
 check(win.im_purpose is None and not ui.typing(), "Escape: the field lets the keyboard go")
 ui.go("wifi")
 check(win.im_purpose is None, "other pages: no input method focus")
+# a status change in a real window: only its row is queued (FR-003)
+ui.go("accounts")
+import time
+end = time.monotonic() + 10
+while ("nc" not in ui.acc.rows or win.pending) and time.monotonic() < end:
+    pump()
+    time.sleep(0.02)
+queued = []
+full = []
+win.area.queue_draw_area = lambda *a: queued.append(a)
+win.redraw = lambda: full.append(1)
+ui.redraw = win.redraw
+ui.acc.s._set_status("nc", {"state": "synced", "words": "Synced just now", "action": "sync-now"})
+check(len(queued) == 1 and not full, "a status change in the window: only its row (%r, %d full)" % (queued, len(full)))
 win.destroy()
 pump()
 sys.exit(fail)
