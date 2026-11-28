@@ -246,6 +246,10 @@ UID_=$(id -u "$U")
 # the first-run setup (glassine-session: no desktop user yet): its own config, no shell
 CONF=/usr/share/glassine/sway/config
 [ "${GLASSINE_SESSION:-}" = setup ] && CONF=/usr/share/glassine/setup/sway.config
+# the person's login keyring, inside the session's bus before sway (login-keyring: made once,
+# with an empty password while the login has none); not for the setup's system account
+KEYRING=/usr/lib/glassine/login-keyring
+[ "${GLASSINE_SESSION:-}" = setup ] && KEYRING=
 mkdir -p /run/user/$UID_ && chown "$U" /run/user/$UID_ && chmod 700 /run/user/$UID_
 # the pen-preview brushes (glassine_ink_v1 v3, epd-brush.h): sway writes them as
 # /run/glassine-ink/<id>.brush, glassine-epdd-desktop (root) reads the ones the FIFO names
@@ -420,7 +424,7 @@ start_sway() {
         XDG_SESSION_DESKTOP=sway LIBSEAT_BACKEND=seatd GLASSINE_EPD=1 WLR_BACKENDS=libinput WLR_RENDERER=$REN \
         MOZ_ENABLE_WAYLAND=1 MOZ_USE_XINPUT2=1 GTK_MODULES=glassine-ink GTK_OVERLAY_SCROLLING=0 XCURSOR_THEME=Adwaita XCURSOR_SIZE=24 $GL; \
         D=\$(/usr/bin/glassine-swayd --dpi-scale 2>/dev/null) && [ -n \"\$D\" ] && export GDK_DPI_SCALE=\$D; \
-        exec dbus-run-session -- $SWAY -c $CONF" >/var/log/sway.log 2>&1 &
+        exec dbus-run-session -- $KEYRING $SWAY -c $CONF" >/var/log/sway.log 2>&1 &
     SPID=$!
     SSTART=$(date +%s)
 }

@@ -68,6 +68,7 @@ check:
 	sh test/admin-auth/test.sh
 	sh test/migrate/test.sh
 	sh test/health/test.sh
+	sh test/keyring/test.sh
 	sh test/session-dispatch/run.sh
 	sh test/bgprio/test.sh
 	sh test/pkgindex/test.sh
