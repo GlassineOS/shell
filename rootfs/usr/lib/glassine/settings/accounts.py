@@ -274,8 +274,7 @@ class Real:
             conn = self._bus()
         except GLib.Error:
             return False
-        for iface, name in ((ACC, "AccountsChanged"), (ACC, "StatusChanged"), (STORE, "CollectionsChanged"),
-                            (STORE, "DefaultsChanged")):
+        for iface, name in ((ACC, "AccountsChanged"), (ACC, "StatusChanged"), (STORE, "CollectionsChanged")):
             self.subs.append(conn.signal_subscribe(BUS, iface, name, PATH, None, Gio.DBusSignalFlags.NONE,
                                                    lambda c, s, p, i, n, a: self.on_signal and self.on_signal(n, a.unpack())))
         self.watch_id = Gio.bus_watch_name_on_connection(conn, BUS, Gio.BusNameWatcherFlags.NONE,
@@ -1250,7 +1249,7 @@ class State:
         self.started = False
         self.down = None                    # Err: the service isn't there
         self.loaded = False
-        self.accounts, self.colls, self.defaults = [], [], {}
+        self.accounts, self.colls = [], []
         self.note = None                    # said once on the accounts page
         self.msg = None                     # a call that failed, on the page it was made from
         self.rows = {}                      # account id -> its row's rect as last drawn (FR-003)
@@ -1286,7 +1285,6 @@ class State:
     def load(self):
         self.s.call(ACC, "ListAccounts", "", (), self._got_accounts)
         self.s.call(STORE, "ListCollections", "", (), self._got_colls)
-        self.s.call(STORE, "GetDefaults", "", (), self._got_defaults)
 
     def _got_accounts(self, v, err):
         if err:
@@ -1333,11 +1331,6 @@ class State:
             if not (same and self.ui.page == "accounts"):     # the accounts page shows only this device's
                 self.ui.redraw()
 
-    def _got_defaults(self, v, err):
-        if not err:
-            self.defaults = dict(v)
-            self.ui.redraw()
-
     def signal(self, name, args):
         if name == "AccountsChanged":
             self.s.call(ACC, "ListAccounts", "", (), self._got_accounts)
@@ -1353,9 +1346,6 @@ class State:
             self.s.call(STORE, "ListCollections", "", (), self._got_colls)
             if self.sel:
                 self.s.call(ACC, "ListAccounts", "", (), self._got_accounts)
-        elif name == "DefaultsChanged":
-            self.defaults = dict(args[0])
-            self.ui.redraw()
         elif name == "vanished":
             if self.loaded:
                 self.down = Err("missing", MISSING)
@@ -1636,10 +1626,17 @@ class State:
         self.proceed()
 
     def choose(self):
-        on = [c["remote"] for c in self.fs.get("collections", []) if c["remote"] in self.on]
+        cols = [c for c in self.fs.get("collections", []) if c["remote"] in self.on]
+        on = [c["remote"] for c in cols]
+        # Settings doesn't choose where new entries go (the apps do): it hands back the service's
+        # own preselection, the first chosen collection that takes each kind, which the copy of
+        # the entries already on this device follows (pim 001 FR-036)
         defs = {}
-        for kd, r in self.defs.items():
-            if r and r in self.on:
+        for kd, _, _ in KINDS:
+            r = self.defs.get(kd)
+            if r not in on:
+                r = next((c["remote"] for c in cols if kd in c.get("kinds", []) and not c.get("read_only")), "")
+            if r:
                 defs[kd] = r
         self.call("Choose", "asa{ss}", (on, defs), iface=FLOW, path=self.flow)
 
@@ -1790,9 +1787,6 @@ class State:
         if a:
             self.call("SetPaused", "sb", (a["id"], bool(on)))
 
-    def set_default(self, kind, href):
-        self.call("SetDefault", "ss", (kind, href), iface=ACC)
-
     def open_list(self, what, aid):
         page = {"versions": "acc-versions", "refused": "acc-refused", "waiting": "acc-waiting"}[what]
         method = {"versions": "ListReplaced", "refused": "ListRefused", "waiting": "ListWaiting"}[what]
@@ -1901,17 +1895,10 @@ class State:
             if self.ui.page == "acc-ask":
                 self.ui.go("account")
             return
-        before = dict(self.defaults)
-        a = self.account(q["aid"]) or {}
-        mine = set(a.get("collections", []))
-
         def removed(v):
-            fell = [l for kd, l, _ in KINDS if before.get(kd) in mine] if not keep else []
             note = "%s was removed." % q["name"]
             if keep:
-                note += " Its calendars and address books stay on this device; new entries still go to them."
-            elif fell:
-                note += " New %s go to On this device now." % _join([x.lower() for x in fell])
+                note += " Its calendars and address books stay on this device."
             self.note = note
             self.sel = None
             self.accounts = [x for x in self.accounts if x["id"] != q["aid"]]
@@ -2191,35 +2178,8 @@ def build(ui, p):
 
                 def flip(x=x):
                     st.on ^= {x["remote"]}
-                    for kd in list(st.defs):
-                        if st.defs[kd] == x["remote"] and x["remote"] not in st.on:
-                            del st.defs[kd]
                     ui.redraw()
                 add(B.Toggle(x["name"], kinds_note(x.get("kinds", [])) + (" · read-only" if x.get("read_only") else ""), on, flip))
-        add(B.Head("New entries go to", list_=True))
-        stay = []
-        for kd, label, word in KINDS:
-            offers = [x for x in cols if x["remote"] in st.on and not x.get("read_only") and kd in x.get("kinds", [])]
-            here = _here_label(st, kd)
-            if not offers:
-                add(B.KV(label, here))
-                stay.append(word)
-                continue
-            cur = st.defs.get(kd)
-            if cur not in [x["remote"] for x in offers]:
-                cur = ""
-            opts = [(x["remote"], x["name"], "On " + found) for x in offers] + [("", here, "Where new %s go now" % word)]
-
-            def set_def(v, kd=kd):
-                if v:
-                    st.defs[kd] = v
-                else:
-                    st.defs.pop(kd, None)
-            add(_choice(ui, label, opts, cur, set_def, "New %s go to" % word))
-        if stay:
-            add(B.Note("This server’s calendars don’t take %s; %s stay on this device." % (_join(stay).replace(" and ", " or "), _join(stay))
-                       if "contacts" not in stay else
-                       "This account doesn’t take %s; %s stay on this device." % (_join(stay).replace(" and ", " or "), _join(stay))))
         add(_bare())
         add(acts(("Cancel", st.cancel, False, False), ("Continue", st.choose, True, not st.on)))
         return PageOut("Calendars", bl, back_label="Back", back_fn=st.back)
@@ -2284,21 +2244,6 @@ def build(ui, p):
                 for x in mine:
                     add(B.Toggle(x["name"], kinds_note(x.get("kinds", [])) + (" · read-only" if x.get("read_only") else ""),
                                  bool(x.get("linked")), lambda x=x: st.toggle_coll(x)))
-        add(B.Head("New entries go to", summary=" · ".join("%s: %s" % (lbl, _coll_name(st, st.defaults.get(kd))) for kd, lbl, _ in KINDS)))
-        mine = [st.coll(h) for h in a.get("collections", [])]
-        for kd, label, word in KINDS:
-            offers = [x for x in mine if x and not x["read_only"] and kd in x["kinds"]]
-            here = next((x for x in st.colls if x.get("on_this_device") and kd in x["kinds"]), None)
-            cur = st.defaults.get(kd)
-            opts = [(x["href"], x["name"], "On " + a.get("host", "")) for x in offers]
-            if here:
-                opts.append((here["href"], "On this device", "Kept here, not synced"))
-            if cur and cur not in [o[0] for o in opts]:
-                opts.append((cur, _coll_name(st, cur), "Another account’s"))
-            if len(opts) <= 1:
-                add(B.KV(label, opts[0][1] if opts else _coll_name(st, cur)))
-                continue
-            add(_choice(ui, label, opts, cur, lambda v, kd=kd: st.set_default(kd, v), "New %s go to" % word))
         w, r, cf = int(s.get("waiting", 0)), int(s.get("refused", 0)), int(s.get("conflicts", 0))
         add(B.Head("Changes", summary="%d waiting · %d not accepted" % (w, r)))
         add(B.Item("Waiting", "Not on the server yet" if w else "Nothing waiting", val=str(w), chev=bool(w),
@@ -2426,14 +2371,6 @@ def build(ui, p):
     return PageOut("Accounts", bl, back_fn=lambda: ui.go("accounts"))
 
 
-def _here_label(st, kind):
-    """the choice that keeps a kind where it goes now (pim: a kind left out keeps its default)"""
-    cur = st.coll(st.defaults.get(kind)) if st.defaults.get(kind) else None
-    if cur is None or cur.get("on_this_device") or not cur.get("account"):
-        return "On this device"
-    return cur["name"] + " (as now)"
-
-
 def _coll_name(st, href):
     c = st.coll(href) if href else None
     if c is None:
@@ -2441,23 +2378,12 @@ def _coll_name(st, href):
     return "On this device" if c.get("on_this_device") else c["name"]
 
 
-def _choice(ui, label, opts, cur, set_fn, title):
-    """a "New entries go to" row: the current choice, its options as a page of their own"""
-    v = next((t for x, t, _ in opts if x == cur), opts[-1][1] if opts else "")
-    if ui.L.cw < 360:
-        it = B.Item(label, v, chev=True, sum_txt=v)
-    else:
-        it = B.Item(label, "", val=v, chev=True, sum_txt=v)
-    it.fn = lambda: ui.open_pick(title, opts, cur, set_fn)
-    return it
-
-
 # -- the boards' states for the host renders (Demo data) ------------------------------------
 
 def preset(ui, name):
     """the boards' acc-* states: none two every removed kind nc nc-typing exists dav dav-typing
     dav-addr-typing notfound refused http finding other-host cert browser browser-link
-    browser-timeout browser-none choose choose-pick leaves leaves-copy adding failed password
+    browser-timeout browser-none choose leaves leaves-copy adding failed password
     remove remove-waiting turn-off versions refused-list waiting-list import import-done
     import-bad, account-STATE (synced first0 first syncing waiting paused signin unreach cert
     notkept two appdata)"""
@@ -2535,14 +2461,11 @@ def preset(ui, name):
             st.link = True
         if name == "browser-timeout":
             next(iter(d.flows.values())).timeout()
-    elif name in ("choose", "choose-pick", "leaves", "leaves-copy", "adding"):
+    elif name in ("choose", "leaves", "leaves-copy", "adding"):
         flow("nextcloud", "cloud.example.net")
         d.advance()
         d.grant()
         d.advance()
-        if name == "choose-pick":
-            row = next(b for b in build(ui, "acc-choose").blocks if getattr(b, "label", "") == "Events")
-            row.fn()
         if name in ("leaves", "leaves-copy", "adding"):
             st.choose()
             st.copy = name == "leaves-copy"

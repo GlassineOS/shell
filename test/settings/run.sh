@@ -94,7 +94,7 @@ for t in ${THEMES:-white editorial stationery}; do
         n=$t; [ $w = full ] || n=$t-$w
         some="two every nc-typing dav-typing refused cert browser-link choose leaves remove account-signin account-first versions import"
         [ $w = full ] || [ -n "${ACCS:-}" ] || ACCW=$some
-        for ac in ${ACCW:-${ACCS:-none two every removed kind nc nc-typing exists dav dav-typing dav-addr-typing notfound refused http finding other-host cert browser browser-link browser-timeout browser-none choose choose-pick leaves leaves-copy adding failed password remove remove-waiting turn-off versions refused-list waiting-list import import-done import-bad account-synced account-first0 account-first account-syncing account-waiting account-paused account-signin account-unreach account-cert account-notkept account-two account-appdata}}; do
+        for ac in ${ACCW:-${ACCS:-none two every removed kind nc nc-typing exists dav dav-typing dav-addr-typing notfound refused http finding other-host cert browser browser-link browser-timeout browser-none choose leaves leaves-copy adding failed password remove remove-waiting turn-off versions refused-list waiting-list import import-done import-bad account-synced account-first0 account-first account-syncing account-waiting account-paused account-signin account-unreach account-cert account-notkept account-two account-appdata}}; do
             python3 $S --demo --render /out/shots/$n-acc-$ac.png --page accounts --acc $ac --theme $t --size $(size $w) 2>/out/err.txt || { echo "FAIL $n acc $ac"; cat /out/err.txt; fail=1; }
         done
         ACCW=

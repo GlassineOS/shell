@@ -150,14 +150,17 @@ try:
     add_other(ui, f)
     check("other server: signed in, the calendars to choose", on(ui, "acc-choose") and
           {b.label for b in blocks(ui) if isinstance(b, AC.B.Toggle)} == {"Work", "People"})
-    check("New entries go to: the server's calendar preselected", any(getattr(b, "label", "") == "Events" and
-                                                                     "Work" in (b.val or b.sub or "") for b in blocks(ui)))
+    check("choose: no choice of where new entries go (the apps choose)",
+          not any(getattr(b, "label", "") in ("New entries go to", "Events") for b in blocks(ui)))
     press(ui, "Continue")
     check("leaves: the sentence names the server", on(ui, "acc-leaves") and
           any("goes to localhost" in x for x in labels(ui)))
     press(ui, "Start syncing")
     check("added: the account's page", on(ui, "account", 90) and len(accounts(p)) == 1)
     aid = accounts(p)[0]["id"]
+    check("…the service's own preselection accepted: new events go to Work",
+          any(c["account"] == aid and c["name"] == "Work" and c["href"] == p.call("Store", "GetDefaults")["event"]
+              for c in p.call("Store", "ListCollections")))
     check("its status arrives and is shown", pump(lambda: (ui.acc.account(aid) or {}).get("status", {}).get("state") == "synced", 90) and
           any(isinstance(b, AC.StatusBox) and b.label.startswith("Synced") for b in blocks(ui)))
     # the account's page: rename, pause, resume, sync now
@@ -209,7 +212,7 @@ try:
     ui.sheet.extra[1]()
     check("removed: no account, the list again", pump(lambda: not accounts(p) and ui.page == "accounts", 30) and ui.acc.note)
 
-    # -- an account's page against the service: a collection off and on, the default,
+    # -- an account's page against the service: a collection off and on,
     # two versions with Use this one, a revoked password signed in again (a server of its own)
     r2 = Radicale(os.path.join(tmp, "remote2"), {"alice": PW})
     r2.mkcalendar("alice", "work", "Work")
@@ -241,11 +244,8 @@ try:
                                                 if x["name"] == "Work")["linked"], 30))
     pump(lambda: tog("Work").on, 20)
     pump(lambda: (ui.acc.account(aid) or {}).get("status", {}).get("state") == "synced", 60)
-    ct = next(b for b in blocks(ui) if isinstance(b, AC.B.Item) and b.label == "Contacts")
-    ct.fn()
-    here = next(o for o in ui.pick["opts"] if o[1] == "On this device")
-    ui.picked(here[0])
-    check("a default set from the account's page", pump(lambda: p.call("Store", "GetDefaults")["contact"] == here[0], 20))
+    check("the account's page: no choice of where new entries go",
+          not any(getattr(b, "label", "") == "New entries go to" for b in blocks(ui)))
     # two versions: changed on both sides while paused, the later one wins
     tog("Sync").fn()
     pump(lambda: p.call("Accounts", "GetAccount", "s", aid)["paused"] and (ui.acc.account(aid) or {}).get("paused"), 20)

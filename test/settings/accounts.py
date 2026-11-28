@@ -101,8 +101,8 @@ check("the account service isn't asked before an Accounts page opens (nor by ano
       ui.acc.s.calls == [] and not ui.acc.started)
 ui.go("accounts")
 draw(ui, r)
-check("opening Accounts lists accounts, collections, defaults",
-      {m for m, _ in ui.acc.s.calls} >= {"ListAccounts", "ListCollections", "GetDefaults"})
+check("opening Accounts lists accounts and collections, not where new entries go",
+      {m for m, _ in ui.acc.s.calls} >= {"ListAccounts", "ListCollections"} and "GetDefaults" not in {m for m, _ in ui.acc.s.calls})
 L = labels(ui)
 check("the list: rows with name, status words, the action", any(isinstance(b, AC.AcctRow) and b.label == "club@example.org" and
                                                                  b.sub == "Sign in again" and b.act == "Sign in again" and b.need
@@ -139,23 +139,21 @@ check("Show link: the link as text", code.link.startswith("https://cloud.example
 d.grant()
 d.advance()
 check("granted: choose", ui.page == "acc-choose")
-ev = next(b for b in blocks(ui) if getattr(b, "label", "") == "Events")
-check("New entries go to: the first collection preselected", ev.val == "Personal" or ev.sub == "Personal")
-check("notes stay on this device (said once)", any("notes stay on this device" in x for x in labels(ui)))
-ev.fn()
-check("a kind's choice: only collections that take it, and On this device", ui.page == "pick" and
-      [o[2] for o in ui.pick["opts"]][-1] == "Where new events go now" and
-      [o[1] for o in ui.pick["opts"]][:-1] == ["Personal", "Work"])
-ui.picked(ui.pick["opts"][1][0])                                   # Work
-check("back from the choice keeps the flow", ui.page == "acc-choose" and ui.acc.flow and ui.acc.defs["event"].endswith("/work/"))
+check("choose: no choice of where new entries go (the apps choose)",
+      not any(x in ("New entries go to", "Events", "To-dos", "Notes") for x in labels(ui)) and
+      not any("stay on this device" in x for x in labels(ui)))
+next(b for b in blocks(ui) if isinstance(b, AC.B.Toggle) and b.label == "Personal").fn()     # off
 press(ui, "Continue")
+ch = [a for m, a in d.calls if m == "Choose"]
+check("Choose hands back the service's own preselection, among the chosen ones",
+      ch and ch[-1][1].get("event", "").endswith("/work/") and "todo" not in ch[-1][1] and ch[-1][1].get("contact", "").endswith("/contacts/"))
 check("leaves: the sentence and the copy switch (off)", ui.page == "acc-leaves" and
       any(isinstance(b, B_) and b.label.startswith("Also copy the 230 entries") and not b.on for b in blocks(ui) for B_ in [AC.B.Toggle]))
 press(ui, "Start syncing")
 check("adding", ui.page == "acc-adding")
 d.advance()
 check("done: the new account's page", ui.page == "account" and len(d.accounts) == n0 + 1 and ui.acc.sel in d.accounts)
-check("its default went to Work", any(c["name"] == "Work" and c["href"] == d.defaults["event"] for c in d.colls))
+check("no default set by Settings", "SetDefault" not in {m for m, _ in d.calls})
 
 # -- Cancel at every step leaves nothing
 steps = {"address": lambda ui: (ui.acc.start_add(), ui.acc.pick_kind("other"), type_(ui, "example.org")),
@@ -321,10 +319,10 @@ ui, r, sh = make()
 d = ui.acc.s
 AC.preset(ui, "account-synced")
 L = labels(ui)
-check("account page: status, name, server, Sync, Sync now, collections, defaults, counts, Remove",
+check("account page: status, name, server, Sync, Sync now, collections, counts, Remove; no defaults",
       [x for i, x in enumerate(L) if x not in L[:i] and x in ("Synced 5 minutes ago", "Name", "Server", "Sync", "Sync now", "Calendars", "Address books",
                              "New entries go to", "Waiting", "Not accepted", "Remove account")] ==
-      ["Synced 5 minutes ago", "Name", "Server", "Sync", "Sync now", "Calendars", "Address books", "New entries go to", "Waiting",
+      ["Synced 5 minutes ago", "Name", "Server", "Sync", "Sync now", "Calendars", "Address books", "Waiting",
        "Not accepted", "Remove account"])
 nm = next(b for b in blocks(ui) if getattr(b, "name", "") == "name")
 nm.on()
@@ -355,13 +353,8 @@ bd = next(b for b in blocks(ui) if isinstance(b, AC.B.Toggle) and b.label == "Co
 bd.fn()
 check("an empty collection turns off without asking", ui.sheet is None and
       ("SetCollectionEnabled", ("nc", "/reader/birthdays/", False, False)) in d.calls)
-dft = next(b for b in blocks(ui) if getattr(b, "label", "") == "Contacts" and isinstance(b, AC.B.Item))
-dft.fn()
-here = next(o for o in ui.pick["opts"] if o[1] == "On this device")
-ui.picked(here[0])
-check("a default set from the account's page", d.defaults["contact"] == "/me/contacts/")
 
-# remove: the card, with the changes waiting; the default falls back, said once
+# remove: the card, with the changes waiting; said once
 ui, r, sh = make()
 d = ui.acc.s
 AC.preset(ui, "remove-waiting")
@@ -373,7 +366,7 @@ draw(ui, r)
 check("the three buttons are drawn and tappable", sum(1 for h in r.hits) >= 4)
 ui.sheet.extra[1]()
 check("Remove from this device: gone, the server untouched", "nc" not in d.accounts and ui.page == "accounts")
-check("the default that fell back is said once", ui.acc.note and "On this device now" in ui.acc.note and ui.acc.note in labels(ui))
+check("the removal is said once, nothing about where new entries go", ui.acc.note.endswith(" was removed.") and ui.acc.note in labels(ui))
 ui.go("wifi")
 ui.go("accounts")
 check("…and not again", not ui.acc.note)
@@ -453,7 +446,7 @@ ui.acc.proceed()
 draw(ui, r)
 check("…adding too", ui.page == "acc-address" and any("has no StartFlow" in getattr(b, "label", "") for b in blocks(ui)))
 ui, r, sh = make()
-ui.acc.s.missing = {"ListCollections", "GetDefaults"}
+ui.acc.s.missing = {"ListCollections"}
 ui.go("accounts")
 draw(ui, r)
 check("without the store's lists the accounts still show", any(isinstance(b, AC.AcctRow) for b in blocks(ui)))
