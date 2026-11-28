@@ -1,0 +1,59 @@
+#!/bin/sh
+# The person's login keyring (GlassineOS/docs decision 0018: the Secret Service, one store
+# per person, opened at login), run by glassine-session-sway inside the session's bus before
+# sway:   login-keyring COMMAND...   (then runs COMMAND)
+#
+# The session logs in with no password, so there is no password to open a keyring with.
+# Until the device has an unlock of its own (a pattern or a PIN), the login keyring has an
+# empty password: gnome-keyring keeps it as a plain file (mode 600 in the person's home)
+# and it is open as soon as the daemon loads it, with no prompt. Its secrets are protected
+# only by the file permissions of the home folder (and whatever protects the data
+# partition) until then.
+#
+# The keyring is gnome-keyring's own `login` collection, the one pam_gnome_keyring unlocks
+# and whose password `passwd` through PAM changes, and the default alias points at it. A
+# later unlock sets a password on this same keyring (pam_gnome_keyring's password step, or
+# gnome-keyring's ChangeWithMasterPassword): the secrets stay where they are and nothing
+# moves.
+#
+# Made once, at the first login without a default keyring, before any program asks for a
+# secret (else gnome-keyring would ask the person for a new keyring's password, with a
+# prompt on an e-ink screen nobody expects). A default keyring that already exists, with a
+# password or without, is left as it is. No gnome-keyring, or another Secret Service: nothing
+# is made. Never fails the session: COMMAND always runs.
+d=${XDG_DATA_HOME:-$HOME/.local/share}/keyrings
+if [ ! -s "$d/default" ] && command -v gnome-keyring-daemon >/dev/null 2>&1; then
+    python3 - <<'EOF' || echo "login-keyring: no login keyring made" >&2
+import sys
+from gi.repository import Gio, GLib
+
+N, P = "org.freedesktop.secrets", "/org/freedesktop/secrets"
+SERVICE = "org.freedesktop.Secret.Service"
+bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+
+
+def call(path, iface, method, args, ret):
+    return bus.call_sync(N, path, iface, method, args, GLib.VariantType(ret) if ret else None,
+                         Gio.DBusCallFlags.NONE, 10000, None)
+
+
+bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+              "StartServiceByName", GLib.Variant("(su)", (N, 0)), None,
+              Gio.DBusCallFlags.NONE, 10000, None)
+if call(P, SERVICE, "ReadAlias", GLib.Variant("(s)", ("default",)), "(o)").unpack()[0] != "/":
+    sys.exit(0)
+coll = "/org/freedesktop/secrets/collection/login"
+if not call(P, "org.freedesktop.DBus.Properties", "Get",
+            GLib.Variant("(ss)", (SERVICE, "Collections")), "(v)").unpack()[0].count(coll):
+    _, sess = call(P, SERVICE, "OpenSession", GLib.Variant("(sv)", ("plain", GLib.Variant("s", ""))),
+                   "(vo)").unpack()
+    # the label is the collection's id: "login", gnome-keyring's login keyring
+    props = {"org.freedesktop.Secret.Collection.Label": GLib.Variant("s", "login")}
+    coll = call(P, "org.gnome.keyring.InternalUnsupportedGuiltRiddenInterface", "CreateWithMasterPassword",
+                GLib.Variant("(a{sv}(oayays))", (props, (sess, b"", b"", "text/plain"))), "(o)").unpack()[0]
+    call(coll, "org.freedesktop.DBus.Properties", "Set",
+         GLib.Variant("(ssv)", ("org.freedesktop.Secret.Collection", "Label", GLib.Variant("s", "Login"))), None)
+call(P, SERVICE, "SetAlias", GLib.Variant("(so)", ("default", coll)), None)
+EOF
+fi
+exec "$@"

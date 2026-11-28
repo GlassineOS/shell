@@ -232,6 +232,7 @@ kill $hp 2>/dev/null; wait $hp 2>/dev/null
 rm -f $HS/runs
 expect "home app: no session socket known: started once" "$(hr; echo "rc $? $(wc -l < $HS/runs)")" "rc 0 1"
 expect "sway config: starts the home app with glassine-home-start" "$(grep -c '^exec /usr/bin/glassine-home-start$' /o/usr/share/glassine/sway/config)" "1"
+expect "sway config: starts the calendar and contacts account service when installed" "$(grep -cxF "exec sh -c '[ ! -x /usr/bin/glassine-pim ] || exec /usr/bin/glassine-pim'" /o/usr/share/glassine/sway/config)" "1"
 # the hardware keyboard layout (glassine-kbd-layout): as the OSK's first language, or the
 # user's choice; the include sway loads, and set live (a libinput keyboard: none here,
 # so the IPC command's success is what can be checked)

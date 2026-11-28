@@ -103,6 +103,11 @@ exec sh -c 'until /usr/bin/glassine-swayd; do sleep 2; done'
 # under the bar; its app_id: $GLASSINE_HOME_APP_ID, else /etc/glassine/home-app, default
 # glassine-home). Only if it is installed; started again whenever it exits while the session runs
 exec /usr/bin/glassine-home-start
+# the person's calendars and contacts (GlassineOS/pim): its account service, so the
+# store listens before the first client asks and syncing runs while the person is logged
+# in. D-Bus activation starts it too; a second one sees the name taken and exits 0.
+# Only if it is installed
+exec sh -c '[ ! -x /usr/bin/glassine-pim ] || exec /usr/bin/glassine-pim'
 # the on-screen keyboard: wvkbd, hidden until glassine-osk shows it (the bar's
 # keyboard button, the shell's search)
 exec /usr/bin/glassine-wvkbd
