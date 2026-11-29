@@ -28,7 +28,9 @@ OUT = sys.argv[2] if len(sys.argv) > 2 else "."
 THEMES = (os.environ.get("THEMES") or "white editorial stationery").split()
 PAGES = ("wifi wifi-net wifi-new bt bt-dev bt-add sound light light-range eink render-apps apps origins app power "
          "keyboard kb-langs kb-words gestures appearance time-zone time-city storage about admin-auth packages "
-         "eink#1 keyboard#3 power#3 screen-size:unknown screen-size:set screen-size:elsewhere appearance:unknown").split()
+         "eink#1 keyboard#3 power#3 screen-size:unknown screen-size:set screen-size:elsewhere appearance:unknown "
+         "accounts@two accounts@every accounts@dav-typing accounts@refused accounts@cert accounts@browser-link accounts@choose "
+         "accounts@leaves accounts@account-signin accounts@remove accounts@versions accounts@import").split()
 WINS = {"full": (702, 884), "column": (350, 884), "row": (702, 441), "quarter": (350, 441)}
 PANEL = 8.943                           # a tablet's panel: 1404 x 1872 px on 157 x 209 mm
 PORTRAIT, LAND = (1404, 1768), (1872, 1300)        # the panel below the bar at Default, in device px
@@ -60,6 +62,7 @@ P.font = font
 
 def draw(page, theme, size=None, px=None, fac=2.0, dens=0.0, text=100, markers=False):
     """-> the Renderer (with .surf) of one page"""
+    page, _, acc = page.partition("@")             # accounts@PRESET: an Accounts state (accounts.preset)
     page, _, scr = page.partition(":")
     os.environ.pop("GLASSINE_DEMO_SCREEN", None)
     if scr:
@@ -67,6 +70,8 @@ def draw(page, theme, size=None, px=None, fac=2.0, dens=0.0, text=100, markers=F
     argv = ["--demo", "--render", "-", "--page", page, "--theme", theme, "--factor", repr(fac), "--density", repr(dens),
             "--text", str(text)]
     argv += ["--px", "%dx%d" % px] if px else ["--size", "%dx%d" % (size or WINS["full"])]
+    if acc:
+        argv += ["--acc", acc]
     if page == "wifi-new":
         argv += ["--pw", "kranich"]
     if page == "admin-auth":

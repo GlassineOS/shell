@@ -42,6 +42,7 @@ from glassine_ui import size as S  # noqa: E402
 from glassine_ui import voices  # noqa: E402
 from . import pages  # noqa: E402
 from . import packages  # noqa: E402
+from . import accounts  # noqa: E402
 from . import outputs  # noqa: E402
 from .theme import THEMES  # noqa: E402
 
@@ -52,7 +53,7 @@ THEME_FILE = RUN + "/glassine-shell.theme"
 TOPICS = [t[0] for t in pages.TABS]
 # the pages Settings opens on from its command line (glassine-shell launch glassine-settings new PAGE,
 # spec 001 FR-045): the tabs and the sub-pages that need nothing chosen first; a tab's section as "power#2"
-START = TOPICS + ["packages", "pkg-updates", "pkg-changes", "origins", "render-apps", "light-range", "time-zone", "bt-add"]
+START = TOPICS + ["packages", "pkg-updates", "pkg-changes", "origins", "render-apps", "light-range", "time-zone", "bt-add", "accounts"]
 START_ALIAS = {"network": "wifi", "bluetooth": "bt", "display": "eink", "clock": "time", "updates": "pkg-updates"}
 
 
@@ -230,6 +231,7 @@ class Sheet:
     def __init__(self, title, body, ok_label=None, ok=None, code=None, cancel="Cancel", icon=None, parts=None, size=None):
         self.title, self.body, self.ok_label, self.ok, self.code, self.cancel = title, body, ok_label, ok, code, cancel
         self.icon, self.parts, self.size = icon, parts, size
+        self.extra = None               # a third button: (label, fn), outlined, between Cancel and ok
 
 
 class UI:
@@ -273,6 +275,12 @@ class UI:
         from . import backend as _be
         self.pk = packages.State(self, packages.Demo() if isinstance(be, _be.Demo) else packages.Real())
         be.added_fn = lambda: self.pk.d.added
+        # Accounts (spec 014): the account service is asked only once an Accounts page opens
+        self.c = None                    # the last draw's context (a page measures its blocks)
+        self.window = None               # the window (the file chooser's parent)
+        self.im_fn = None                # the window's input method: im_fn(purpose or None)
+        self.redraw_rect = lambda rect: self.redraw()   # one part of the window (the window's own: that area only)
+        self.acc = accounts.State(self, accounts.Demo() if isinstance(be, _be.Demo) else accounts.Real())
         be.on_change = self.redraw
         be.on_error = lambda t, x: self.show(Sheet(t, x, cancel="OK"))
         be.on_agent = self.agent
@@ -308,6 +316,7 @@ class UI:
 
     # -- navigation
     def go(self, page, dev=None, region=None, reset=None, net=None, app=None, screen=None):
+        self.acc.leaving(page)                          # Accounts: leaving the add pages ends the flow
         if page.split("#")[0] != self.page.split("#")[0]:
             if page.split("#")[0] == "appearance":
                 self.ui_disp = None             # coming back: the display Settings is on again
@@ -344,13 +353,16 @@ class UI:
         if self.sheet:
             return False
         p = self.page.split("#")[0]
-        return p in ("wifi-new", "admin-auth") or (p == "packages" and self.pk.kb) or (p == "screen-size" and self.ppm_edit)
+        return p in ("wifi-new", "admin-auth") or (p == "packages" and self.pk.kb) or (p == "screen-size" and self.ppm_edit) or \
+            (p in accounts.FIELD_PAGES and self.acc.typing())
 
     def sync_osk(self):
         """a text field asks the system's keyboard daemon: the window shrinks and the
         page re-fits to what is left. The fields are drawn, not GTK entries, so no
         text-input auto-show"""
         want = self.typing()
+        if self.im_fn:                                  # Accounts: the field's purpose (a password: private)
+            self.im_fn(self.acc.purpose() if want and self.page.split("#")[0] in accounts.PAGES else None)
         if want != self.osk_up:
             self.osk_up = want
             self.be.osk_show(want)
@@ -360,6 +372,8 @@ class UI:
         self.be.refresh(self.page.split("#")[0])
         if self.page.split("#")[0] in packages.PAGES:
             self.pk.d.refresh()
+        if self.page.split("#")[0] in accounts.PAGES:
+            self.acc.load()
         self.redraw()
         self.be.refresh_screen()
 
@@ -485,6 +499,9 @@ class UI:
     def type(self, ch):
         if self.page.split("#")[0] in packages.PAGES:
             self.pk.key(ch)
+            return
+        if self.page.split("#")[0] in accounts.PAGES:
+            self.acc.insert(ch)
             return
         if self.page == "screen-size":                  # digits and one decimal separator (spec 011 FR-006)
             sep = ch in ".,"
@@ -629,6 +646,9 @@ class UI:
         if self.page.split("#")[0] in packages.PAGES:   # the Packages search field
             self.pk.key(k)
             return
+        if self.page.split("#")[0] in accounts.PAGES:   # the Accounts fields
+            self.acc.key(k)
+            return
         if self.page == "screen-size":
             if k == "back":
                 self.ppm_txt, self.ppm_err = self.ppm_txt[:-1], None
@@ -678,10 +698,12 @@ class Renderer:
         L = ui.L = Layout(W, H, t)
         c = B.Ctx(cr, t, scale)
         c.narrow, c.short, c.labels = L.narrow, L.short, L.labels
+        ui.c = c
         P.fill(cr, 0, 0, W, H, t["screenBg"])
         page = pages.build(ui, ui.be)
         cx, cy, cw, ch = L.m, L.m, W - L.m - L.card_r, L.card_h
         self.card = (cx, cy, cw, ch)
+        ui.card = self.card
         P.box(cr, cx, cy, cw, ch, t["cardR"], t["cardBg"], t["cardSh"], t["cardBorder"])
         if t["emboss"] != "none":                       # stationery: a frame 7 px inside
             P.box(cr, cx + 7, cy + 7, cw - 14, ch - 14, "3px", None, None, "1px solid " + t["frameCol"])
@@ -690,6 +712,7 @@ class Renderer:
         if f.title is not None:                         # a section's sub-page
             page.title, page.back_label = f.title, pages.SHORT.get(f.page.split("#")[0]) or page.title
             page.back = f.page.split("#")[0]
+            page.back_fn = None
         self.header(c, page, cx, cy, cw, f.pager if L.compact else None)
         x, y, w = cx + L.pad_x, cy + L.head_h + 2, L.cw
         cr.save()
@@ -790,8 +813,9 @@ class Renderer:
             right -= rw + gap
         if pager:
             right -= B.Pager.small(c, right, y + (hh - 48) / 2, pager) + gap
-        if page.back:
-            lbl = getattr(page, "back_label", None) or pages.SHORT.get(page.back.split("#")[0], "Settings")
+        back_fn = getattr(page, "back_fn", None) or (page.back and (lambda: self.ui.go(page.back)))
+        if back_fn:
+            lbl = getattr(page, "back_label", None) or pages.SHORT.get((page.back or "").split("#")[0], "Back")
             bpad = (12, 20) if L.labels else (12, 12)
             maxw = 0.45 * (w - 2 * L.pad_x)
             bw = self.pill_w(c, lbl, "chevron_left", 24, bpad, show_label=L.labels)
@@ -801,10 +825,10 @@ class Renderer:
                 c.icon("chevron_left", 24, hx + bpad[0] + 12, by + ph / 2)
                 lh = c.m(lbl, t["rowFont"])[1]
                 c.txt(lbl, t["rowFont"], hx + bpad[0] + 30, by + (ph - lh) / 2, maxw=lbl_w)
-                c.hit(hx, by, maxw, ph, lambda: self.ui.go(page.back))
+                c.hit(hx, by, maxw, ph, back_fn)
                 bw = maxw
             else:
-                self.pill(c, hx, by, lbl, "chevron_left", 24, lambda: self.ui.go(page.back), bpad, show_label=L.labels)
+                self.pill(c, hx, by, lbl, "chevron_left", 24, back_fn, bpad, show_label=L.labels)
             hx += bw + gap
         caps = (t["headVar"], "none")
         f = t["headFont"] if not L.compact else re.sub(r"[\d.]+px", "22px" if L.labels else "19px", t["headFont"], count=1)
@@ -886,23 +910,39 @@ class Renderer:
             P.box(cr, px + (iw - bw) / 2, yy, bw, bh, t["trayR"], t["trayBg"], t["traySh"])
             c.txt(sh.code, t["codeFont"], px + iw / 2, yy + 14, align=1, ls=0.12)
             yy += bh + 14
-        # the buttons: bottom, over a rule
+        # the buttons: bottom, right-aligned over a rule; more than fit in a row: rows, the
+        # primary one in the bottom row
+        btns = []
+        if sh.ok_label:
+            btns.append((sh.ok_label, sh.ok, (26, 26), True, getattr(sh, "ok_enabled", True)))
+        if getattr(sh, "extra", None):
+            btns.append((sh.extra[0], sh.extra[1], (24, 24), False, False))
+        if sh.cancel:
+            btns.append((sh.cancel, getattr(sh, "cancel_fn", None) or self.close_sheet, (24, 24), False, False))
+        rows, cur, used = [], [], 0
+        for b in btns:
+            bw = min(iw, self.pill_w(c, b[0], pad=b[2], bold=b[3]))
+            if cur and used + 12 + bw > iw:
+                rows.append(cur)
+                cur, used = [], 0
+            cur.append((b, bw))
+            used += (12 if len(cur) > 1 else 0) + bw
+        if cur:
+            rows.append(cur)
         by = y + h - 1.5 - 20 - L.pill
+        top = by - (len(rows) - 1) * (L.pill + 12) if rows else by
         if getattr(sh, "size", None):
             sf = "400 15px/1.3 'IBM Plex Mono',monospace"
             sh_h = c.m(sh.size, sf)[1]
-            c.txt(sh.size, sf, px, by - 14 - 14 - sh_h, t["ink"])
-        P.rule(cr, px, by - 14, iw, t["sepSoft"])
-        bx = px + iw
-        if sh.ok_label:
-            bw = self.pill_w(c, sh.ok_label, pad=(26, 26), bold=True)
-            bx -= bw
-            self.pill(c, bx, by, sh.ok_label, None, fn=sh.ok, pad=(26, 26), primary=getattr(sh, "ok_enabled", True))
-            bx -= 12
-        if sh.cancel:
-            bw = self.pill_w(c, sh.cancel, pad=(24, 24))
-            bx -= bw
-            self.pill(c, bx, by, sh.cancel, None, fn=getattr(sh, "cancel_fn", None) or self.close_sheet, pad=(24, 24))
+            c.txt(sh.size, sf, px, top - 14 - 14 - sh_h, t["ink"])
+        P.rule(cr, px, top - 14, iw, t["sepSoft"])
+        for k, row in enumerate(rows):
+            ry = by - k * (L.pill + 12)
+            bx = px + iw
+            for (label, fn, pad, bold, prim), bw in row:
+                bx -= bw
+                self.pill(c, bx, ry, label, None, fn=fn, pad=pad, bold=bold, primary=prim)
+                bx -= 12
         self.hits = c.hits
 
     def outline(self, c, m):
@@ -958,6 +998,12 @@ class Window(Gtk.ApplicationWindow):
         self.connect("key-press-event", self.on_key)
         self.connect("destroy", lambda *_: self.ui.be.osk_show(False) if self.ui.osk_up else None)   # the keyboard goes with the window
         self.add(self.area)
+        ui.window = self
+        ui.redraw_rect = self.redraw_rect
+        self.im = None                  # Accounts: an input method for the drawn fields (spec 014 FR-040)
+        self.im_purpose = None
+        ui.im_fn = self.set_im
+        self.connect("realize", self.on_realize)
         ui.be.here_fn = self.here        # Screen size: the display the ruler is drawn on
         self.pressed = None
         self.drag = None                # a held knob (a hit with .grab: none at present): move/done
@@ -1006,6 +1052,63 @@ class Window(Gtk.ApplicationWindow):
         self.pending = 0
         self.area.queue_draw()
         return False
+
+    def redraw_rect(self, rect):
+        """only this part (design px) is drawn again: on e-ink only that part of the panel
+        changes (an account's status line, spec 014 FR-003). A whole repaint on its way covers it"""
+        if self.pending:
+            return
+        x, y, w, h = rect
+        z = self.z or 1.0
+        self.area.queue_draw_area(int(math.floor(x * z)), int(math.floor(y * z)), int(math.ceil(w * z)) + 2, int(math.ceil(h * z)) + 2)
+
+    # -- the input method: the drawn fields of Accounts tell the system's keyboard their
+    # purpose (an address, a user name, a password: private, nothing learned or suggested)
+    PURPOSES = {"url": (Gtk.InputPurpose.URL, Gtk.InputHints.NO_SPELLCHECK | Gtk.InputHints.LOWERCASE | Gtk.InputHints.NO_EMOJI),
+                "username": (Gtk.InputPurpose.FREE_FORM, Gtk.InputHints.NO_SPELLCHECK | Gtk.InputHints.LOWERCASE | Gtk.InputHints.NO_EMOJI),
+                "password": (Gtk.InputPurpose.PASSWORD, Gtk.InputHints.NO_SPELLCHECK | Gtk.InputHints.NO_EMOJI),
+                "normal": (Gtk.InputPurpose.FREE_FORM, Gtk.InputHints.NONE)}
+
+    def on_realize(self, *a):
+        self.im = Gtk.IMMulticontext()
+        self.im.set_client_window(self.get_window())
+        self.im.connect("commit", lambda im, s: self.ui.acc.insert(s))
+        self.im.connect("preedit-changed", lambda im: self.ui.acc.set_preedit(im.get_preedit_string()[0]))
+        self.im.connect("delete-surrounding", self.im_delete)
+        self.im.connect("retrieve-surrounding", self.im_surrounding)
+        if self.im_purpose:
+            p, self.im_purpose = self.im_purpose, None
+            self.set_im(p)
+
+    def set_im(self, purpose):
+        if self.im is None:
+            self.im_purpose = purpose
+            return
+        if purpose == self.im_purpose:
+            return
+        if self.im_purpose:
+            self.im.focus_out()
+            self.im.reset()
+        self.im_purpose = purpose
+        if purpose:
+            kind, hints = self.PURPOSES.get(purpose, self.PURPOSES["normal"])
+            self.im.set_property("input-purpose", kind)
+            self.im.set_property("input-hints", hints)
+            self.im.focus_in()
+
+    def im_delete(self, im, offset, n):
+        if offset < 0 and offset + n == 0:      # the n characters before the caret (the caret is at the end)
+            self.ui.acc.delete(n)
+        return True
+
+    def im_surrounding(self, im):
+        acc = self.ui.acc
+        if not acc.typing() or acc.focus == "pw":      # a password: nothing around it is given out
+            im.set_surrounding("", 0, 0)
+            return True
+        s = acc._get(acc.focus)
+        im.set_surrounding(s, -1, len(s.encode()))
+        return True
 
     def on_draw(self, area, cr):
         a = area.get_allocation()
@@ -1083,6 +1186,8 @@ class Window(Gtk.ApplicationWindow):
         if name == "Escape":                    # the top sheet, the keyboard, then a step back
             if ui.sheet:
                 self.r.close_sheet()
+            elif ui.page.split("#")[0] in accounts.PAGES:
+                ui.acc.escape()
             elif ui.page.split("#")[0] == "packages" and ui.pk.kb:
                 ui.pk.kb = False
                 ui.sync_osk()
@@ -1179,6 +1284,7 @@ def render(argv, be):
     display's device px per design px (2); --density: its px per mm (none: no minimums); --text: the text size (100);
     --ui-size: the interface size of the display Settings is on (100), which gives the factor at --density
     [--ask SSID [--eap] [--uuid U] [--user U]] [--pw PW] [--ppm TEXT [--done]] [--pp N] [--pick KEY] [--pk PRESET] [--markers OUT.json] [--outline]
+    [--acc PRESET] [--import FILE]: an Accounts state (accounts.preset), or FILE read by the account service for import
     P may be a section's sub-page ("power#2"); --pick KEY opens a choice row's page (gestures: g3Up ...)"""
     global OUTLINE
     OUTLINE = OUTLINE or "--outline" in argv
@@ -1231,6 +1337,16 @@ def render(argv, be):
         ui.net_info = be.net_info(ui.net)
     if "--pk" in argv:                                  # a Packages state (the design's pkPreset)
         packages.preset(ui, opt("--pk"))
+    if "--acc" in argv or "--import" in argv:          # an Accounts state (the boards' presets), or a file to import
+        ui.L = Layout(W, H)
+        if "--import" in argv:
+            ui.acc.s.choose_file = lambda parent, done: done(opt("--import"))
+            ui.acc.ensure()
+            ui.acc.s.settle()
+            ui.acc.start_import()
+        else:
+            accounts.preset(ui, opt("--acc"))
+        ui.acc.s.settle()
     if page == "admin-auth":                            # the password page, also with a wrong one
         ui.ask_admin("To change packages", lambda: None)
         ui.pw = opt("--pw") or ""

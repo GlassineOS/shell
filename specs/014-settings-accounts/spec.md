@@ -4,8 +4,7 @@
 **Status**: Draft
 **Input**: "In Settings, the person connects their calendars and contacts to Nextcloud or to
 any CalDAV and CardDAV server: Nextcloud's own sign-in in the browser, other servers by address
-or just a domain, choosing which calendars and address books to sync and where new entries go;
-then a list of accounts with their status, pause and remove. On e-ink: few refreshes, the pen
+or just a domain, choosing which calendars and address books to sync; then a list of accounts with their status, pause and remove. On e-ink: few refreshes, the pen
 and the on-screen keyboard."
 **Builds on**: GlassineOS/pim [001 calendars and contacts](https://github.com/GlassineOS/pim/blob/main/specs/001-calendar-and-contacts/spec.md), "pim 001" below (the store,
 the account service, its connection flow FR-030–FR-039, status FR-050, removal FR-055, import
@@ -25,7 +24,7 @@ Nobody else sets up an account. An app that wants to point the person here opens
 this page (Settings' page argument, README "Runtime interfaces").
 
 Terms are pim 001's (store, collection, on-this-device collection, account, account list,
-account service, default collection, status, connection flow). Also:
+account service, status, connection flow). Also:
 
 - **Accounts page**: the Settings page that lists the person's accounts.
 - **Account page**: the page of one account.
@@ -41,8 +40,7 @@ tap it, pick Nextcloud, type `cloud.example.org` and tap Continue, **Then** the 
 the server's sign-in page, and Settings shows one still page: "Sign in in the browser. Settings
 goes on when you're done." with Show link and Cancel. **When** the person has signed in and
 allowed the device, **Then** Settings, in front again, lists the server's calendars and address
-books, all on, and "New entries go to" with a choice per kind; a line says which kinds no
-chosen calendar takes and that those stay on this device. **When** they tap Continue, **Then**
+books, all on. **When** they tap Continue, **Then**
 one page says that everything written in these calendars and address books, by any app,
 handwriting included, goes to `cloud.example.org`, with a switch "Also copy the 230 entries
 already on this device", off. **When** they tap Start syncing, **Then** the account page shows
@@ -132,11 +130,8 @@ pages adds nothing (pim 001 FR-038).
   what to do next; a refused password never says which field was wrong.
 - **FR-015**: **Choosing.** Two lists, Calendars and Address books, each row a switch with the
   collection's name, the kinds it takes in a short note ("events and to-dos") and "read-only"
-  where it is; then "New entries go to", one row per kind (events, to-dos, notes, contacts), each
-  offering only the collections that take that kind plus On this device. The first chosen
-  collection that takes a kind is preselected for it. A kind no chosen collection takes shows On
-  this device and the line "This server's calendars don't take notes; notes stay on this
-  device." Long lists fold and page like every Settings page; nothing scrolls.
+  where it is. Long lists fold and page like every Settings page; nothing scrolls. Settings
+  doesn't choose where new entries go: each app chooses its own default collections.
 - **FR-016**: **What leaves the device.** One page with the sentence of pim 001 FR-036 naming the
   server, the switch "Also copy the N entries already on this device", off, and Start syncing.
   Nothing has been added before this tap.
@@ -147,14 +142,12 @@ pages adds nothing (pim 001 FR-038).
 
 - **FR-020**: The account page holds, from the top: the status with its action; the name, which
   the person can change; the server address; Sync (on, or off for paused) and Sync now; the
-  calendars and address books with their switches (as FR-015); "New entries go to" (as FR-015);
-  the waiting changes and the entries not accepted, each a count one tap from its list; Remove
+  calendars and address books with their switches (as FR-015); the waiting changes and the entries not accepted, each a count one tap from its list; Remove
   account.
 - **FR-021**: Turning a collection off asks first when it holds entries, with Keep a copy on this
   device, Remove from this device and Cancel; turning one on links it and syncs it at once.
 - **FR-022**: Remove account opens the card of Scenario 4 (pim 001 FR-055). Afterwards the
-  accounts page shows without the account; a default that fell back to On this device is said
-  once on that page.
+  accounts page shows without the account.
 - **FR-023**: The version page (Scenario 5) lists the entries changed in two places (pim 001
   FR-044), each with both versions as text, the time each was made, and Use this one; Settings
   shows the text of each version, not app-only data such as ink, and says that an app's own data
@@ -187,7 +180,7 @@ pages adds nothing (pim 001 FR-038).
 
 | Contract | Owned / consumed | Version | Spec location |
 |---|---|---|---|
-| The account service: list, flow states and inputs, status, pause, resume, remove, defaults, replaced versions, import | consumed | 1, draft | pim 001 |
+| The account service: list, flow states and inputs, status, pause, resume, remove, replaced versions, import | consumed | 1, draft | pim 001 |
 | Settings' page argument `accounts` | owned | 1 | this spec FR-001; README "Runtime interfaces" |
 | On-screen keyboard: purposes, private fields, writing above a field | consumed | — | spec 006, `GlassineOS/wvkbd` |
 | Interleaf and the voices, Settings' look | consumed | current | `GlassineOS/ui` |
@@ -227,6 +220,7 @@ the keyboard over the address field, supervised.
 ## Out of scope
 
 - The store, syncing, conflicts and the flow's logic (pim 001).
+- Managing the person's data, such as which collection new entries go to: the apps choose that.
 - Setting up accounts from inside an app.
 - Accounts for anything but calendars and contacts.
 - Exporting a collection, sharing a collection with other people.
@@ -274,7 +268,7 @@ each window, as the `fit.*` boards): `settings.accounts` (none, and several in e
 `settings.accounts.add-kind`, `settings.accounts.address` (Nextcloud, and Other server with user
 and password; each with the keyboard open), `settings.accounts.finding` (with another host),
 `settings.accounts.certificate`, `settings.accounts.browser` (waiting, Show link with the code,
-timed out), `settings.accounts.choose` (with the "stays on this device" line),
+timed out), `settings.accounts.choose`,
 `settings.accounts.leaves` (what leaves the device), `settings.account` (each status),
 `settings.account.remove` and the turn-off card, `settings.account.versions`,
 `settings.accounts.import`. Portrait and landscape.
