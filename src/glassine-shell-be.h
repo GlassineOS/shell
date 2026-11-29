@@ -87,8 +87,8 @@ void be_read_desktop(void);             /* fills the above */
 WinId be_immersive(long d);             /* screen d's immersive window, 0: none */
 App *be_app_of(WinId w);
 void be_title(WinId w, char *out, size_t len);
-/* the overview's still of workspace index d (what it showed when last seen,
- * device px of the work area); NULL: none */
+/* the overview's still of workspace index d (what it showed when an overview
+ * last opened over it, device px of the work area); NULL: none */
 cairo_surface_t *be_snap(long d);
 void be_snap_fresh(void);               /* before the overview opens: the visible screen's still, if old or none */
 int be_sheet_window(WinId w);           /* can get the window sheet: an app window or a dialog */

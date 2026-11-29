@@ -450,10 +450,18 @@ send home 0 0; sleep 0.5
 tap bar close; sleep 1.5
 expect "bar: the close button closes that window" "$(swaymsg -t get_tree -r | grep -c '"app_id": "closeme"')" "0"
 
+# Stills only when Overview opens: a copy of the screen holds the compositor's
+# next frames (a game or a video would stall), so none after a screen switch or
+# a popup's close, however long the screen then stays as it is
+NS=$(logn 'snap: [0-9]* windows')
+sm -q "workspace number 1"; sleep 0.8
+$B/glassine-shell toggle quick; sleep 1; $B/glassine-shell toggle quick; sleep 2.5
+expect "no still after a screen switch and a popup's close (only Overview takes one)" "$(logn 'snap: [0-9]* windows')" "$NS"
 # Overview previews follow a change at once: a screen whose windows moved is put
 # together from its windows' pictures (no new still needed)
-sm -q "workspace number 1"; sleep 2.5      # a still of screen 1 (SNAP_IDLE_MS)
+NF=$(logn 'snap: fresh still taken')
 tap bar screen
+expect "Overview opens: a still of screen 1 (none of it under 30 s old)" "$(logn 'snap: fresh still taken')" "$((NF + 1))"
 mark; tap pop ov-pick - $TERM_; tap pop ov-new - $TERM_; sleep 1.5
 expect "Overview: a moved window's screen is drawn from its windows' pictures" "$(grep -c "put together from its windows' pictures" $L | awk '{ print ($1 > 0) }')" "1"
 key Escape; sleep 0.5
