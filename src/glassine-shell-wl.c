@@ -72,7 +72,6 @@ static struct wl_compositor *comp;
 static struct wl_shm *shm;
 static struct zwlr_layer_shell_v1 *lsh;
 static struct zwlr_screencopy_manager_v1 *scm;   /* the overview's stills (be_snap) */
-static void snap_later(void);
 static struct xdg_wm_base *wm;
 static struct wl_seat *seat;
 static struct wl_output *out;
@@ -385,7 +384,6 @@ void be_surf_unmap(Surf *s)
     if (!s->be || !((WSurf *)s->be)->mapped) return;
     wsurf_hide(s->be);
     popup_hint(s, 1);
-    if (s == &pop) snap_later();        /* the screen without the popup: a still of it */
 }
 
 static void backdrop_make(WSurf *b, uint32_t layer)
@@ -1171,7 +1169,6 @@ static void ipc_event(void)
     free(m);
     if (!j) return;
     const char *change = sj_str(j, "change");
-    if (type == SIPC_EV_WORKSPACE || (change && strcmp(change, "title"))) snap_later();   /* (a busy title: no stills) */
     if (type == SIPC_EV_OUTPUT) output_check();
     else if (type == SIPC_EV_WORKSPACE) ev_desktop();
     else if (type == SIPC_EV_WINDOW && change) {
@@ -1304,10 +1301,14 @@ int be_init(void)
 /* ============================================================================
  * the overview's stills (chose real snapshots,
  * ): wlr-screencopy of the output, in-process. A still is taken of
- * the visible screen SNAP_IDLE_MS after its windows last changed (a sway
- * event) or a popup closed, never while a popup is up (it would be in it), and
- * right before the overview opens when the visible screen has none or an old
- * one (be_snap_fresh, waits at most SNAP_WAIT_MS). Kept as an A8 coverage
+ * the visible screen only right before the overview opens, when that screen
+ * has none that fits or only an old one (be_snap_fresh, waits at most
+ * SNAP_WAIT_MS), never while a popup is up (it would be in it). Never at
+ * other times: an shm copy is read back in the compositor's commit (wlroots:
+ * glFinish + glReadPixels of the whole output), which holds its next frames
+ * behind the GPU's queue; a still taken while an app is in motion (a game, a
+ * video) stalls the screen and ends the panel's motion run. Opening the
+ * overview stops the motion anyway. Kept as an A8 coverage
  * mask (255 = ink) of the work area at 1/SNAP_DS, keyed by the screen's
  * windows and their places. Each still is also cut into its windows' pictures
  * (kept by window id): a screen whose windows changed since (an app moved,
@@ -1316,12 +1317,12 @@ int be_init(void)
  * yet is blank there. Only a screen with no picture of any of its windows shows
  * its tiles (ov_thumb). Hidden apps are frozen (glassine-bgprio), so a still is
  * the screen as it was when last seen; one switched away by a gesture keeps
- * the last still taken while it showed.
+ * the last still taken while it showed (an overview opened over it), else its
+ * windows' pictures from other stills, else its tiles.
  * GLASSINE_SNAP_DUMP=DIR writes each still there as PNG (the harness).
  * ========================================================================== */
 #define SNAP_DS 3
 #define SNAP_MAX 12
-#define SNAP_IDLE_MS 1500
 #define SNAP_WAIT_MS 600
 #define SNAP_OLD_MS 30000
 #define SNAP_WIN 16
@@ -1344,7 +1345,6 @@ static struct {
     SnapKey k;
     long d;                             /* the screen it is of */
 } cap;
-static guint snap_timer;
 
 /* screen index d's windows, sorted by id (their places from be_read_desktop). An
  * immersive one covers the whole output: its place here is the work area, the part
@@ -1549,22 +1549,6 @@ static int snap_take(void)
     zwlr_screencopy_frame_v1_add_listener(cap.f, &sc_lis, NULL);
     wl_display_flush(wd);
     return 1;
-}
-
-static gboolean snap_tick(gpointer u)
-{
-    (void)u;
-    snap_timer = 0;
-    if (pop.mapped) return G_SOURCE_REMOVE;  /* the popup's close asks again */
-    snap_take();
-    return G_SOURCE_REMOVE;
-}
-
-static void snap_later(void)
-{
-    if (!scm) return;
-    if (snap_timer) g_source_remove(snap_timer);
-    snap_timer = g_timeout_add(SNAP_IDLE_MS, snap_tick, NULL);
 }
 
 static gboolean snap_idle_dispatch(gpointer u) { (void)u; be_dispatch(); return G_SOURCE_REMOVE; }
