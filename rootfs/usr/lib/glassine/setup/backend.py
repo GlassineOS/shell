@@ -289,7 +289,8 @@ class Real(Demo):
     def battery(self):
         import glob
         for d in glob.glob("/sys/class/power_supply/*"):
-            if _read(d + "/type") == "Battery" and _read(d + "/capacity"):
+            # (not a peripheral's: its reads block on Bluetooth)
+            if _read(d + "/type") == "Battery" and _read(d + "/scope") != "Device" and _read(d + "/capacity"):
                 st = _read(d + "/status")
                 return _read(d + "/capacity") + " %" + (" · charging" if st == "Charging" else "")
         return ""
