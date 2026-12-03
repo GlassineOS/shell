@@ -2,6 +2,11 @@
 # The model corpus as plain text, one paragraph or sentence per line (see build.sh).
 # Every 200th line goes to OUT.test instead: held out of the model, for measuring it.
 #   extract.py wikipedia PARQUET OUT   the "text" column, paragraphs of 4 words or more
+#   extract.py tatoeba-detailed TSV.BZ2 OUT
+#                                       the sentence column of a Tatoeba per-language
+#                                       `_detailed` export (id, language, sentence, user name,
+#                                       ...); OUT.users has the user name of every line of OUT
+#                                       (a judge model credits them), empty when there is none
 #   extract.py tatoeba-all TAR.BZ2 OUT LANG [NAME...]
 #                                       the same from the all-languages export
 #                                       (sentences.csv), the sentences of LANG only
@@ -22,11 +27,17 @@ class Split:
     def __init__(self, path):
         self.train = open(path, "w", encoding="utf-8")
         self.test = open(path + ".test", "w", encoding="utf-8")
+        self.users = open(path + ".users", "w", encoding="utf-8")
         self.n = 0
 
-    def write(self, line):
+    def write(self, line, user=None):
         self.n += 1
-        (self.test if self.n % 200 == 0 else self.train).write(line)
+        if self.n % 200 == 0:
+            self.test.write(line)
+        else:
+            self.train.write(line)
+            if user is not None:
+                self.users.write(user.replace("\\N", "").strip() + "\n")
 
     def __enter__(self):
         return self
@@ -34,6 +45,7 @@ class Split:
     def __exit__(self, *a):
         self.train.close()
         self.test.close()
+        self.users.close()
 
 
 with Split(out) as o:
@@ -49,6 +61,13 @@ with Split(out) as o:
                         continue
                     o.write(line + "\n")
                     n += 1
+    elif kind == "tatoeba-detailed":
+        for row in bz2.open(src, "rt", encoding="utf-8"):
+            parts = row.rstrip("\n").split("\t")
+            if len(parts) < 4 or not parts[2].strip():
+                continue
+            o.write(parts[2].strip().replace("\r", " ") + "\n", parts[3])
+            n += 1
     elif kind in ("tatoeba", "tatoeba-all"):
         if kind == "tatoeba":
             rows = bz2.open(src, "rt", encoding="utf-8")

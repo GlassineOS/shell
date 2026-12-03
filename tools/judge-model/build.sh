@@ -17,6 +17,11 @@ cache=$R/.cache/predict
 mkdir -p "$cache" "$out"
 out=$(cd "$out" && pwd)
 
+contributors() {
+	printf 'Tatoeba contributors whose %s sentences were counted (user name, sentences), by name:\n' "$1"
+	grep -v '^$' | LC_ALL=C sort | uniq -c | awk '{ n = $1; sub(/^ *[0-9]+ /, ""); print $0 "\t" n }' | LC_ALL=C sort -f -t "$(printf '\t')" -k1,1
+}
+
 rm -f "$cache/$lang.judge-extract.new"
 opts=$(sed -n 's/^options //p' "$src")
 corpora=
@@ -42,4 +47,6 @@ timeout 3600 docker run --rm --user "$(id -u):$(id -g)" -v "$cache":/c -v "$T":/
 	while read -r what in txt args; do python3 -I /p/extract.py "$what" "$in" "$txt" $args; done < /c/'"$lang"'.judge-extract
 	python3 -I /t/build.py '"$opts"' -x /t/holdout.sha256 -x /h '"$lang"' /o/'"$lang"'.gjm '"$corpora"
 sed -n 's/^licence //p' "$src" > "$out/$lang.gjm.license"
+# the contributors of the sentences counted: user name and number of sentences, by name
+for u in "$cache/$lang"-judge-*.txt.users; do cat "$u"; done | contributors "$lang" > "$out/$lang.gjm.contributors"
 sha256sum "$out/$lang.gjm"

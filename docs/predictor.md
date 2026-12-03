@@ -276,7 +276,7 @@ one byte each. The ranking interpolates the three levels and adds the person's u
 
 `rerank` needs, besides the learned words' base model, one more file per language:
 `/usr/share/glassine/predict/LANG.gjm` (the same directory, mapped read-only, with its licence
-in `LANG.gjm.license`). It is a subword model: the text is cut into word parts (byte-pair
+in `LANG.gjm.license`; the package installs both under `/usr/share/licenses`). It is a subword model: the text is cut into word parts (byte-pair
 merges learned from the corpus, 4000 tokens) and each part is scored after the two before it
 (a trigram with Kneser-Ney discounts interpolated down to one token, every probability in one
 byte; trigrams seen twice or less are not kept). A file is about 6 MB. The file is not
@@ -289,7 +289,11 @@ garbage). A language without a judge file reranks nothing.
 `make judge-model` (or `tools/judge-model/build.sh LANG [OUTDIR]`) builds `judge-models/LANG.gjm`
 from `tools/judge-model/LANG.sources` the same way as the base models: pinned downloads, Docker,
 the same sources give the same bytes. Its text is the sentences of Tatoeba only (CC BY 2.0 FR),
-the model is licensed the same. The sentences the models are tested with are not trained on:
+the model is licensed the same, credited to "the Tatoeba contributors" with the link, the
+export and its date, and the changes made (`LANG.gjm.license`). The pinned export is the
+`_detailed` one, which has the user name of every sentence: the builder also writes
+`LANG.gjm.contributors` (user name and number of sentences, by name; every training sentence of
+the export is counted, so it names a few more people than the model's text used). The sentences the models are tested with are not trained on:
 `tools/judge-model/holdout.sha256` lists the SHA-256 of every such text (public test texts and
 the invented lines of the names test), and the builder skips a sentence whose hash is there.
 
