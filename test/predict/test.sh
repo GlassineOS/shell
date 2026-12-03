@@ -11,4 +11,4 @@ set -eu
 D=$(cd "$(dirname "$0")" && pwd)
 SRC=$(cd "$D/../../src" && pwd)
 IMG=$(docker build -q -t glassine-predicttest "$D")
-docker run --rm -v "$SRC":/src:ro -v "$D":/t:ro "$IMG" sh /t/run.sh
+docker run --rm -v "$SRC":/src:ro -v "$D":/t:ro -v "$D/../../tools/judge-model":/tools:ro "$IMG" sh /t/run.sh

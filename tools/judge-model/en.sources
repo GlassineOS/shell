@@ -1,0 +1,18 @@
+# The English judge model (glassine-predict rerank, docs/predictor.md, Judge models). Read by build.sh.
+# options: build.py's options for this language
+# source KIND FILE SHA256 URL [ARGS]: a pinned download; KIND and ARGS as in ../predict-model/extract.py
+# licence: the built model's licence and attributions (LANG.gjm.license; the contributors' user names are LANG.gjm.contributors)
+options -v 4000 -p 2 -q 1
+source tatoeba-detailed eng_sentences_detailed.tsv.bz2 a81306a6c9b2c69735604f55b1118a4eb578d6c08f3e8863eb00332235bd6f33 https://downloads.tatoeba.org/exports/per_language/eng/eng_sentences_detailed.tsv.bz2
+licence The probabilities in this file are derived from the English sentences of the Tatoeba
+licence project, by the Tatoeba contributors (https://tatoeba.org), licensed CC BY 2.0 FR
+licence (https://creativecommons.org/licenses/by/2.0/fr/). Credit: "Contains statistics of
+licence English sentences by the Tatoeba contributors (https://tatoeba.org), CC BY 2.0 FR."
+licence Source: the export eng_sentences_detailed.tsv.bz2 (sha256 a81306a6c9b2c69735604f55b1118a4eb578d6c08f3e8863eb00332235bd6f33),
+licence downloaded 2026-12-03 from https://downloads.tatoeba.org/exports/per_language/eng/.
+licence Changes: the sentences were split into subword pieces and counted as trigrams; only
+licence quantised probabilities of those counts are stored, no sentence text; sentences on a list
+licence of held-out hashes were left out. Built with GlassineOS/shell tools/judge-model/build.sh
+licence from en.sources. The user names of the contributors whose sentences were counted are
+licence in the file CONTRIBUTORS beside this one (a superset: it counts every training sentence
+licence of the export). This model file is licensed CC BY 2.0 FR.

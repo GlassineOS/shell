@@ -1,0 +1,15 @@
+# The German judge model (see en.sources for the format).
+options -v 4000 -p 2 -q 1
+source tatoeba-detailed deu_sentences_detailed.tsv.bz2 23f3016d3bc9acd3acfe84f8aa64bc40e2ba84484ce8d4e59df80b9a714f1755 https://downloads.tatoeba.org/exports/per_language/deu/deu_sentences_detailed.tsv.bz2
+licence The probabilities in this file are derived from the German sentences of the Tatoeba
+licence project, by the Tatoeba contributors (https://tatoeba.org), licensed CC BY 2.0 FR
+licence (https://creativecommons.org/licenses/by/2.0/fr/). Credit: "Contains statistics of
+licence German sentences by the Tatoeba contributors (https://tatoeba.org), CC BY 2.0 FR."
+licence Source: the export deu_sentences_detailed.tsv.bz2 (sha256 23f3016d3bc9acd3acfe84f8aa64bc40e2ba84484ce8d4e59df80b9a714f1755),
+licence downloaded 2026-12-03 from https://downloads.tatoeba.org/exports/per_language/deu/.
+licence Changes: the sentences were split into subword pieces and counted as trigrams; only
+licence quantised probabilities of those counts are stored, no sentence text; sentences on a list
+licence of held-out hashes were left out. Built with GlassineOS/shell tools/judge-model/build.sh
+licence from de.sources. The user names of the contributors whose sentences were counted are
+licence in the file CONTRIBUTORS beside this one (a superset: it counts every training sentence
+licence of the export). This model file is licensed CC BY 2.0 FR.

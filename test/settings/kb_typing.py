@@ -500,7 +500,7 @@ if cc:
     src = sys.argv[1] + "/src"
     bindir = T + "/bin"
     os.makedirs(bindir)
-    r = subprocess.run([cc, "-O1", "-o", bindir + "/glassine-predict", src + "/glassine-predict.c", src + "/predict/store.c", "-lm"],
+    r = subprocess.run([cc, "-O1", "-o", bindir + "/glassine-predict", src + "/glassine-predict.c", src + "/predict/store.c", src + "/predict/judge.c", "-lm"],
                        capture_output=True, text=True)
     if r.returncode:
         check("the real predictor builds", r.stderr[-400:], "")
