@@ -351,9 +351,10 @@ start_sway() {
     # job (GNOME Software) that holds up the panel's frames; split, the jobs
     # stay under 20 ms: stagger frames 17.6 -> 9.5 ms, the app ~13 % fewer
     # frames and ~30 % more CPU. For the apps only:
-    # sway itself split left popups unfinished in the panel, so
-    # sway runs stock and hands GLASSINE_APP_FD_MESA_DEBUG to what it starts
-    # (our sway 0005)
+    # sway itself split left popups unfinished in the panel, so it never gets flush;
+    # it hands GLASSINE_APP_FD_MESA_DEBUG to what it starts (our sway 0005).
+    # sway's own rendering is sysmem too (its compositing 10 -> 6 ms of GPU a frame in a
+    # Chromium scroll, pixels unchanged); /etc/glassine/sway-gmem turns that off
     # The apps' default (defaults v8) = the short profile: sysmem, no split, no chunking
     # (the fastest: the r103 runs). No noblit since r103's glassine-0003 (blit-upload: the
     # A509's 2D blitter is off in our Mesa). FLATPAK_GL_DRIVERS: Flatpak apps load our Mesa
@@ -362,6 +363,7 @@ start_sway() {
     # without GLES (pixman) GTK4 draws with cairo: probing EGL/GLES there aborts some apps
     GL="GDK_DISABLE=gl,vulkan GSK_RENDERER=cairo"
     [ "$REN" = gles2 ] && GL="GDK_DISABLE=vulkan GSK_RENDERER=ngl FLATPAK_GL_DRIVERS=glassine:default"
+    [ "$REN" = gles2 ] && [ ! -e /etc/glassine/sway-gmem ] && GL="$GL FD_MESA_DEBUG=sysmem"
     if [ "$REN" = gles2 ] && [ ! -e /etc/glassine/gpu-app-l3 ]; then
         if [ -e /etc/glassine/gpu-app-split ]; then GL="$GL GLASSINE_APP_FD_MESA_DEBUG=sysmem,flush"
         else GL="$GL GLASSINE_APP_FD_MESA_DEBUG=sysmem"; fi
