@@ -114,6 +114,7 @@ typedef struct {
     struct wp_fractional_scale_v1 *fs;
     int pref120;                        /* the preferred scale sway gave it, 120ths (0: none yet) */
     Buf buf[NBUF]; int cur;             /* cur: the buffer with the latest image (-1: none) */
+    int vis[4];                         /* what is drawn of the surface (x y w h in it, device px; be_surf_shape); w 0: all of it */
     int *frame_done;                    /* be_surf_frame: set when the next show's frame is on screen */
 } WSurf;
 static WSurf backdrop, backdrop_ov;    /* on the top layer / the overlay one (over an immersive app) */
@@ -290,11 +291,21 @@ static void epdd_rect(const Surf *s, int o[4])
 
 /* "shell ID ..." by the surface (its address: fixed for the process) */
 static unsigned surf_id(const Surf *s) { return (unsigned)((uintptr_t)s >> 3); }
+/* at's rect as the panel daemon is told it: what is drawn of the surface, without the
+ * clear margin around a card (bound()'s) */
+static void hint_rect(const Surf *at, int r[4])
+{
+    const WSurf *b = at->be;
+    Surf n = *at;
+    if (b && b->vis[2]) { n.x += b->vis[0]; n.y += b->vis[1]; n.wd = b->vis[2]; n.ht = b->vis[3]; }
+    epdd_rect(&n, r);
+}
+
 static void shell_hint(const Surf *s, const Surf *at, int gone)
 {
     char c[80];
     int r[4];
-    epdd_rect(at, r);
+    hint_rect(at, r);
     if (gone) snprintf(c, sizeof c, "shell gone %x\n", surf_id(s));
     else snprintf(c, sizeof c, "shell %x %d %d %d %d\n", surf_id(s), r[0], r[1], r[2], r[3]);
     epdd(c);
@@ -312,12 +323,15 @@ void be_surf_config(Surf *s, int x, int y, int w, int h, const int l[4], int res
 {
     WSurf *b = ws_of(s);
     int moved = s->x != x || s->y != y;
-    if (b->mapped && (moved || resized)) {      /* a mapped surface changes: glassine-epdd-desktop's calm box with it */
+    /* a mapped surface changes: glassine-epdd-desktop's calm box with it (a resized
+     * popup's once it is drawn: be_surf_shape) */
+    if (b->mapped && (resized ? s->dock : moved)) {
         Surf n = *s;
         n.x = x; n.y = y; n.wd = w; n.ht = h;
         shell_hint(s, &n, 0);
     }
     if (resized) {
+        b->vis[2] = 0;                  /* (until it is drawn) */
         for (int i = 0; i < NBUF; i++) buf_free(&b->buf[i]);
         b->cur = -1;
         b->w = w; b->h = h;
@@ -348,16 +362,52 @@ void be_surf_put(Surf *s, int x, int y, int w, int h)
     if (b->mapped) wsurf_show(b, x, y, w, h);
 }
 
-void be_surf_shape(Surf *s) { surf_harden(s, NULL); }   /* the alpha is the outline */
+/* the box of img's opaque pixels, o[2] 0: none */
+static void img_box(const Surf *s, int o[4])
+{
+    const uint32_t *p = (const uint32_t *)cairo_image_surface_get_data(s->img);
+    int stride = cairo_image_surface_get_stride(s->img) / 4, x0 = s->wd, x1 = -1, y0 = -1, y1 = -1;
+    for (int y = 0; y < s->ht; y++) {
+        const uint32_t *a = p + (size_t)y * stride;
+        int l = 0, e = s->wd - 1;
+        while (l <= e && !a[l]) l++;
+        if (l > e) continue;
+        while (!a[e]) e--;
+        if (y0 < 0) y0 = y;
+        y1 = y;
+        if (l < x0) x0 = l;
+        if (e > x1) x1 = e;
+    }
+    o[0] = x0; o[1] = y0; o[2] = x1 < 0 ? 0 : x1 + 1 - x0; o[3] = x1 < 0 ? 0 : y1 + 1 - y0;
+}
 
-/* a popup's area to glassine-epdd-desktop: a fast first paint / one partial of what it
+void be_surf_shape(Surf *s)
+{
+    WSurf *b = ws_of(s);
+    int o[4];
+    surf_harden(s, NULL);               /* the alpha is the outline */
+    img_box(s, o);
+    if (o[2] && fsc != floor(fsc)) {    /* (a fractional factor: the compositor's scaling can put the card's edge a pixel further) */
+        int x1 = o[0] + o[2] + 1, y1 = o[1] + o[3] + 1;
+        if (x1 > s->wd) x1 = s->wd;
+        if (y1 > s->ht) y1 = s->ht;
+        if (o[0]) o[0]--;
+        if (o[1]) o[1]--;
+        o[2] = x1 - o[0]; o[3] = y1 - o[1];
+    }
+    int changed = memcmp(o, b->vis, sizeof o) != 0;
+    memcpy(b->vis, o, sizeof o);
+    if (b->mapped && changed) shell_hint(s, s, 0);   /* (the frame follows) */
+}
+
+/* a popup's area (its drawn part) to glassine-epdd-desktop: a fast first paint / one partial of what it
  * uncovered; and every shell surface (the bar too) as "shell": calm paints
  * there while it is mapped (no press/motion:) */
 static void popup_hint(Surf *s, int gone)
 {
     char c[160];
     int r[4];
-    epdd_rect(s, r);
+    hint_rect(s, r);
     if (!s->dock) {
         snprintf(c, sizeof c, "popup %s%d %d %d %d\n", gone ? "gone " : "", r[0], r[1], r[2], r[3]);
         epdd(c);
