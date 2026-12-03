@@ -31,14 +31,19 @@ $(OUT)/glassine-zpark: $(S)/glassine-zpark.c
 $(OUT)/glassine-rotd: $(S)/glassine-rotd.c
 	$(CC) $(CFLAGS) -o $@ $(S)/glassine-rotd.c -lm
 
-$(OUT)/glassine-predict: $(S)/glassine-predict.c $(S)/predict/store.c $(S)/predict/store.h $(S)/predict/text.h $(S)/predict/gpm.h
-	$(CC) $(CFLAGS) -o $@ $(S)/glassine-predict.c $(S)/predict/store.c -lm
+$(OUT)/glassine-predict: $(S)/glassine-predict.c $(S)/predict/store.c $(S)/predict/store.h $(S)/predict/text.h $(S)/predict/gpm.h $(S)/predict/judge.c $(S)/predict/judge.h
+	$(CC) $(CFLAGS) -o $@ $(S)/glassine-predict.c $(S)/predict/store.c $(S)/predict/judge.c -lm
 
 # The base models (docs/predictor.md): downloads pinned sources (180 MB for en, 510 MB for de),
 # builds in Docker, writes predict-models/LANG.gpm and its licence. Not part of all or check.
 PREDICT_LANGS ?= en de
 predict-model:
 	for l in $(PREDICT_LANGS); do sh tools/predict-model/build.sh $$l || exit 1; done
+
+# The judge models of the rerank request (docs/predictor.md, Judge models): the Tatoeba
+# sentences of each language, built in Docker to judge-models/LANG.gjm.
+judge-model:
+	for l in $(PREDICT_LANGS); do sh tools/judge-model/build.sh $$l || exit 1; done
 
 # needs GlassineOS/ui (pkg-config glassine-ui) and pango-dev
 $(OUT)/glassine-sleep-pill: $(S)/glassine-sleep-pill.c $(S)/wayland/swayd-size.c $(S)/wayland/swayd-size.h
@@ -82,4 +87,4 @@ clean:
 		$(OUT)/glassine-sleep-pill $(OUT)/libglassine-ink.so $(OUT)/glassine-rotd $(OUT)/glassine-predict \
 		$(OUT)/glassine-screen-picture
 
-.PHONY: all check clean predict-model
+.PHONY: all check clean predict-model judge-model

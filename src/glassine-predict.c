@@ -30,12 +30,15 @@
 #include <time.h>
 #include <unistd.h>
 #include "predict/gpm.h"
+#include "predict/judge.h"
 #include "predict/store.h"
 #include "predict/text.h"
 
 #define MAX_LINE 32768          /* bytes of one request line, escaped */
 #define CTX_TAIL 512            /* bytes of context the predictor looks at */
 #define NCAND 3
+#define MAX_READINGS 16     /* readings of one rerank request */
+#define READING_MAX 512     /* bytes of one reading */
 #define MAX_LANGS 4
 #define FLUSH_IDLE_MS 2000      /* learned words are written after this long without a request */
 #define FLUSH_MAX_MS 30000      /* or after this long in any case */
@@ -136,6 +139,58 @@ static struct model *model_get(const char *lang)
 	return m;
 }
 
+/* ---------------------------------------------------------------- the judges */
+
+/* LANG.gjm beside LANG.gpm (docs/predictor.md, Judge models): read-only mmap, checked as
+ * hostile input; none or a bad one: no reranking in that language */
+struct judge_slot {
+	char lang[STORE_LANG_MAX];
+	int missing;
+	void *map; size_t len;
+	struct judge j;
+};
+static struct judge_slot judges[8];
+static size_t njudges;
+
+static void judges_forget(void)
+{
+	for (size_t i = 0; i < njudges; i++)
+		if (!judges[i].missing) { judge_close(&judges[i].j); munmap(judges[i].map, judges[i].len); }
+	njudges = 0;
+}
+
+static const struct judge *judge_get(const char *lang)
+{
+	for (size_t i = 0; i < njudges; i++) if (!strcmp(judges[i].lang, lang)) return judges[i].missing ? NULL : &judges[i].j;
+	if (njudges == sizeof judges / sizeof *judges) {          /* forget the oldest */
+		if (!judges[0].missing) { judge_close(&judges[0].j); munmap(judges[0].map, judges[0].len); }
+		memmove(judges, judges + 1, sizeof judges - sizeof *judges);
+		njudges--;
+	}
+	struct judge_slot *m = &judges[njudges++];
+	memset(m, 0, sizeof *m);
+	snprintf(m->lang, sizeof m->lang, "%s", lang);
+	m->missing = 1;
+	if (!store_valid_lang(lang, 0)) return NULL;
+	char path[4096];
+	snprintf(path, sizeof path, "%s/%s.gjm", models_dir(), lang);
+	int fd = open(path, O_RDONLY | O_CLOEXEC);
+	struct stat st;
+	if (fd < 0) return NULL;
+	if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size < JUDGE_HEADER) { close(fd); return NULL; }
+	m->len = (size_t)st.st_size;
+	m->map = mmap(NULL, m->len, PROT_READ, MAP_SHARED, fd, 0);
+	close(fd);
+	if (m->map == MAP_FAILED) return NULL;
+	if (judge_open(&m->j, m->map, m->len)) {
+		fprintf(stderr, "glassine-predict: %s: not a usable judge\n", path);
+		munmap(m->map, m->len);
+		return NULL;
+	}
+	m->missing = 0;
+	return &m->j;
+}
+
 /* The installed languages: the valid models in the models directory, by code, at most
  * MAX_LANGS (the fallback while `languages` is unset and the keyboard's language has no
  * model). Read again, with every model, when the directory changes (a language installed
@@ -172,6 +227,7 @@ static void models_refresh(void)
 	for (size_t i = 0; i < nmodels; i++) if (!models[i].missing) munmap(models[i].map, models[i].len);
 	nmodels = 0;
 	ninst = -1;
+	judges_forget();
 }
 
 static int installed_langs(const char **langs)
@@ -842,7 +898,7 @@ static int valid_id(const char *id)
 	return 1;
 }
 
-#define MAXF 8
+#define MAXF 64                 /* a rerank has 7 + 3 x 16 */
 struct req { char *f[MAXF]; size_t len[MAXF]; int nf; };
 
 /* split a line at tabs; 0, or an error reason */
@@ -913,25 +969,122 @@ static int active_langs(const char *req, char *buf, size_t n, const char **langs
 	return k ? k : nl;
 }
 
+/* ---------------------------------------------------------------- rerank (version 3) */
+
+/* The weights of the rerank score (docs/predictor.md, Rerank): the ink's score, plus A times
+ * the character model's, plus W times (the judge's log-probability plus L per character);
+ * only readings whose ink is within M of the best ink compete. Measured on handwriting
+ * (GlassineOS/handwriting, lmjudge/check2): they are not settings. */
+#define RR_A 0.5
+#define RR_W 0.2
+#define RR_L 0.5
+#define RR_M 8.0
+
+/* rerank is off when predict.conf says `rerank = off` (also false, 0) */
+static int rerank_on(void)
+{
+	char v[64];
+	if (!conf_get("rerank", v, sizeof v)) return 1;
+	return !(!strcmp(v, "off") || !strcmp(v, "false") || !strcmp(v, "0"));
+}
+
+static int parse_num(const char *s, double *v)
+{
+	char *end;
+	if (!*s || strlen(s) > 32) return -1;
+	*v = strtod(s, &end);
+	return *end || !isfinite(*v) || fabs(*v) > 1e6 ? -1 : 0;
+}
+
+static size_t utf8_chars(const char *s)
+{
+	size_t n = 0;
+	for (; *s; s++) if (((unsigned char)*s & 0xC0) != 0x80) n++;
+	return n;
+}
+
+/* rerank ID LANGS FIELD LINELANG BEFORE K {TEXT INK CHAR}xK -> rerank ID ORDER MARGIN */
+static void do_rerank(struct req *r)
+{
+	const char *id = r->f[1];
+	if (proto < 3) { reply("error", id, "unknown-verb", NULL); return; }
+	char *e;
+	long k = strtol(r->f[6], &e, 10);
+	if (*e || k < 1 || k > MAX_READINGS || r->nf != 7 + 3 * (int)k) { reply("error", id, "bad-line", NULL); return; }
+	char lbuf[256];
+	const char *langs[MAX_LANGS];
+	int nl = active_langs(r->f[2], lbuf, sizeof lbuf, langs);
+	if (nl < 0) { reply("error", id, "bad-lang", NULL); return; }
+	int fl = field_flags(r->f[3]);
+	if (fl < 0) { reply("error", id, "bad-field", NULL); return; }
+	fl = field_resolve(fl);
+	const char *ll = r->f[4];
+	if (strcmp(ll, "-") && !store_valid_lang(ll, 0)) { reply("error", id, "bad-lang", NULL); return; }
+	double ink[MAX_READINGS], chs[MAX_READINGS], sc[MAX_READINGS];
+	const char *txt[MAX_READINGS];
+	for (long i = 0; i < k; i++) {
+		txt[i] = r->f[7 + 3 * i];
+		const char *ci = r->f[8 + 3 * i], *cc = r->f[9 + 3 * i];
+		if (strlen(txt[i]) > READING_MAX || parse_num(ci, &ink[i]) || (strcmp(cc, "-") ? parse_num(cc, &chs[i]) : (chs[i] = 0, 0))) {
+			reply("error", id, "bad-line", NULL);
+			return;
+		}
+	}
+	if (!(fl & F_SUGGEST) || !rerank_on()) {            /* private or no words here: nothing read, nothing said */
+		reply("drop", id, NULL, NULL);
+		return;
+	}
+	/* the judge: the line's language when it has one, else the first active language that has */
+	const struct judge *j = NULL;
+	if (strcmp(ll, "-")) j = judge_get(ll);
+	for (int i = 0; !j && i < nl; i++) j = judge_get(langs[i]);
+	int order[MAX_READINGS], ne = 0, ni = 0, rest[MAX_READINGS];
+	double best = -INFINITY;
+	for (long i = 0; i < k; i++) if (ink[i] > best) best = ink[i];
+	for (long i = 0; i < k; i++) {
+		if (!j || ink[i] < best - RR_M) { rest[ni++] = (int)i; continue; }
+		int nt = 0;
+		double lp = *txt[i] ? judge_logp(j, r->f[5], r->len[5], txt[i], strlen(txt[i]), &nt) : 0;
+		sc[i] = ink[i] + RR_A * chs[i] + RR_W * (lp + RR_L * (double)utf8_chars(txt[i]));
+		order[ne++] = (int)i;
+	}
+	/* by score, the earlier reading first on a tie (insertion: at most 16) */
+	for (int a = 1; a < ne; a++) {
+		int v = order[a], b = a;
+		while (b > 0 && sc[order[b - 1]] < sc[v]) { order[b] = order[b - 1]; b--; }
+		order[b] = v;
+	}
+	for (int a = 0; a < ni; a++) order[ne + a] = rest[a];
+	char ob[MAX_READINGS * 3 + 1], mb[32];
+	size_t o = 0;
+	for (long i = 0; i < k; i++) o += (size_t)snprintf(ob + o, sizeof ob - o, "%s%d", i ? "," : "", order[i]);
+	if (ne >= 2) snprintf(mb, sizeof mb, "%.3f", sc[order[0]] - sc[order[1]]);
+	else snprintf(mb, sizeof mb, "-");
+	reply("rerank", id, ob, mb);
+}
+
 static void handle(struct req *r, int superseded)
 {
 	const char *verb = r->f[0], *id = r->nf > 1 ? r->f[1] : "-";
 	static const struct { const char *verb; int nf, nf2; } verbs[] = {
-		{ "hello", 3, 3 }, { "predict", 6, 6 }, { "learn", 5, 7 }, { "remove", 4, 4 }, { "restore", 4, 4 } };
+		{ "hello", 3, 3 }, { "predict", 6, 6 }, { "learn", 5, 7 }, { "remove", 4, 4 }, { "restore", 4, 4 },
+		{ "rerank", 0, 0 } };
 	size_t v;
 	for (v = 0; v < sizeof verbs / sizeof *verbs && strcmp(verb, verbs[v].verb); v++) ;
 	if (!valid_id(id)) { reply("error", "-", "bad-id", NULL); return; }
 	if (v == sizeof verbs / sizeof *verbs) { reply("error", id, "unknown-verb", NULL); return; }
-	if (r->nf != verbs[v].nf && r->nf != verbs[v].nf2) { reply("error", id, "bad-line", NULL); return; }
+	if (v < 5 && r->nf != verbs[v].nf && r->nf != verbs[v].nf2) { reply("error", id, "bad-line", NULL); return; }
+	if (v == 5 && r->nf < 10) { reply("error", id, "bad-line", NULL); return; }
 	for (int i = 2; i < r->nf; i++)
 		if (unescape(r->f[i], &r->len[i]) || strlen(r->f[i]) != r->len[i]) { reply("error", id, "bad-escape", NULL); return; }
+	if (v == 5) { do_rerank(r); return; }
 
 	if (v == 0) {           /* hello ID VERSION: the client's newest; the answer is ours */
 		char *end;
 		long want = strtol(r->f[2], &end, 10);
 		if (*end || want < 1) { reply("error", id, "bad-line", NULL); return; }
-		proto = want >= 2 ? 2 : 1;
-		reply("hello", id, proto == 2 ? "2" : "1", NULL);
+		proto = want >= 3 ? 3 : want >= 2 ? 2 : 1;
+		reply("hello", id, proto == 3 ? "3" : proto == 2 ? "2" : "1", NULL);
 		return;
 	}
 	char lbuf[256];
@@ -1086,7 +1239,8 @@ static int usage(void)
 	      "       glassine-predict words removed [-s TEXT]\n"
 	      "       glassine-predict words remove|restore WORD\n"
 	      "       glassine-predict words erase\n"
-	      "       glassine-predict bench [-l] LANG[,LANG...] TEXTFILE\n", stderr);
+	      "       glassine-predict bench [-l] LANG[,LANG...] TEXTFILE\n"
+	      "       glassine-predict judge LANG   (BEFORE TAB TEXT lines in; log-probability and tokens out)\n", stderr);
 	return 2;
 }
 
@@ -1236,9 +1390,31 @@ static int bench(const char *list, const char *file, int learn)
 	return 0;
 }
 
+/* host check of a judge file: each line of stdin is BEFORE TAB TEXT (no escapes); out: ln P and the token count */
+static int judge_cmd(const char *lang)
+{
+	const struct judge *j = judge_get(lang);
+	if (!j) { fprintf(stderr, "glassine-predict: no usable judge for %s\n", lang); return 1; }
+	char *line = NULL;
+	size_t cap = 0;
+	ssize_t n;
+	while ((n = getline(&line, &cap, stdin)) > 0) {
+		if (line[n - 1] == '\n') line[--n] = 0;
+		char *t = strchr(line, '\t');
+		if (!t) { puts("error"); continue; }
+		*t++ = 0;
+		int nt;
+		double lp = judge_logp(j, line, strlen(line), t, strlen(t), &nt);
+		printf("%.17g\t%d\n", lp, nt);
+	}
+	free(line);
+	return 0;
+}
+
 int main(int argc, char **argv)
 {
 	if (argc == 1) return serve();
+	if (!strcmp(argv[1], "judge") && argc == 3) return judge_cmd(argv[2]);
 	if (!strcmp(argv[1], "words")) return words(argc - 2, argv + 2);
 	if (!strcmp(argv[1], "bench") && argc == 4) return bench(argv[2], argv[3], 0);
 	if (!strcmp(argv[1], "bench") && argc == 5 && !strcmp(argv[2], "-l")) return bench(argv[3], argv[4], 1);

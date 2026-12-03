@@ -1,0 +1,9 @@
+# The German judge model (see en.sources for the format).
+options -v 4000 -p 2 -q 1
+source tatoeba-all tatoeba-sentences.tar.bz2 88195994564c3363e4feac76837c7fd8564fcce124f77440980845ab3825a8e4 https://web.archive.org/web/20260323224434id_/https://downloads.tatoeba.org/exports/sentences.tar.bz2 deu
+licence Die Wahrscheinlichkeiten in dieser Datei stammen aus den deutschen Sätzen des
+licence Tatoeba-Projekts / The probabilities in this file are derived from the German sentences
+licence of the Tatoeba project (CC BY 2.0 FR, by the Tatoeba contributors, https://tatoeba.org).
+licence This model file is licensed CC BY 2.0 FR
+licence (https://creativecommons.org/licenses/by/2.0/fr/). Built with GlassineOS/shell
+licence tools/judge-model/build.sh from de.sources.

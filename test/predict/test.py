@@ -422,7 +422,7 @@ def pairs(reply):
 h = Home()
 p = Predictor(h)
 check("v2: hello 2", p.ask("hello\th\t2"), "hello\th\t2")
-check("v2: a newer version asked gets 2", p.ask("hello\th\t7"), "hello\th\t2")
+check("v3: a newer version asked gets 3", p.ask("hello\th\t7"), "hello\th\t3")
 check("v2: English context, English words", pairs(p.ask(predict("m1", "I would like to ", lang="en,de")))[:2],
       [("read", "en"), ("go", "en")])
 check("v2: German context, German words", pairs(p.ask(predict("m2", "Ich möchte ein ", lang="en,de")))[0], ("Buch", "de"))

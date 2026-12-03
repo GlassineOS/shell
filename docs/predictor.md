@@ -1,4 +1,4 @@
-# The word predictor (contract version 2)
+# The word predictor (contract version 3)
 
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 
@@ -38,12 +38,14 @@ hints, comma-separated, with the protocol's names (`normal`, `password`,
 
 ## Versions
 
-A client starts with `hello ID 2`; the reply names the version the predictor speaks from then on
+A client starts with `hello ID 3`; the reply names the version the predictor speaks from then on
 (the client's, or the newest the predictor has). Without a `hello`, or after `hello ID 1`, the
 predictor answers in version 1. Version 2 adds several languages at once: the requests are the
 same (a version 1 `LANG` is a list of one), and only the replies differ (marked "v2" below: each
 suggested word carries its language, `learn` names the language it learned in). Version 1 is
 still answered, so a version 1 client keeps working; its `remove` now removes in every language.
+Version 3 adds the `rerank` request (below) and changes no reply of version 2; before it,
+`rerank` is `error ID unknown-verb`.
 
 ## Requests
 
@@ -55,6 +57,7 @@ still answered, so a version 1 client keeps working; its `remove` now removes in
 | `learn ID LANGS FIELD WORD` | the same, with no context and nothing picked (version 1's form) |
 | `remove ID LANGS WORD` | `remove ID ok` |
 | `restore ID LANGS WORD` | `restore ID ok`, or `restore ID none` when WORD wasn't removed |
+| `rerank ID LANGS FIELD LINELANG BEFORE K {TEXT INK CHAR}×K` (version 3) | `rerank ID ORDER MARGIN`, or `drop ID` |
 | anything wrong | `error ID REASON` (`ID` is `-` when the line has no usable id) |
 
 **Active languages**, the first rule that applies:
@@ -116,6 +119,33 @@ first one waiting, after 64 waiting words, and at exit.
 3. Of the languages that know it (or of all, when none does), the one whose model best explains
    the words before it in `BEFORE` (as for the merge above).
 4. With no context: the first that knows it, else the first active language.
+
+**rerank** (version 3, spec 006 FR-011a; for the handwriting the keyboard's pen surface reads): the
+handwriting recognizer's readings of one line of ink, `K` of them (1 to 16), each its `TEXT` (at
+most 512 bytes), its `INK` score (the recognizer's log-probability of the text given the ink) and
+its `CHAR` score (the recognizer's character-model score of the text, contract 1.16 of
+`GlassineOS/handwriting`; `-` when it has none, counted as 0). `LINELANG` is the language the
+recognizer read the line in (`-` when it didn't say), `BEFORE` the text before the line as in
+`predict` (only its last two words count). The reply gives the readings' order, best first:
+`ORDER` is the numbers of the readings, 0 for the first of the request, comma-separated, each once
+(`2,0,1`); `MARGIN` is how far the first one's score lies above the second's (3 decimals), `-`
+when fewer than two readings competed. It reads nothing from and writes nothing to the learned
+words, and so is the same with learning off. The rule, with the weights fixed in the program:
+
+- the score of a reading is `INK + 0.5 × CHAR + 0.2 × (LP + 0.5 × N)`: `LP` the natural-log
+  probability of the text after `BEFORE` under the language's judge model (below; 0 for an empty
+  text), `N` its number of characters;
+- only readings whose `INK` is within 8 of the best `INK` compete, in order of score (the earlier
+  reading first on equal scores); the others follow in the order they came;
+- the judge is the model of `LINELANG` when it has one, else of the first active language that
+  has one; with none, the order is the request's own (`0,1,…`, `MARGIN` `-`);
+- a field that gets no suggestions (the private fields below, `digits`, `number`, `phone`,
+  `date`, `time`, `datetime`, and email and URL fields with `addresses` off) gets `drop ID`; so does
+  every field while `rerank = off` (below). The answer never waits for anything and takes
+  microseconds; a client that wants it later than its own deadline ignores it.
+
+Wrong lines: `bad-line` (a `K` outside 1 to 16, a number of fields that doesn't fit, a score that
+isn't a number or is infinite), `bad-lang`, `bad-field`, and the usual `bad-escape`.
 
 **remove** (FR-008a, the keyboard's hold on a suggestion): `WORD` is never suggested again in any
 language, whether it was learned or comes from a base model, and is not learned again; `LANGS` is
@@ -196,6 +226,7 @@ next request.
 |---|---|---|
 | `learning` | `off` (also `false`, `0`) stops learning everywhere; anything else is on | on |
 | `languages` | the active languages in order, `en,de` (spaces allowed); wins over the keyboard's list. An invalid list counts as unset | unset: the keyboard's layout language when its model is installed, else the installed languages ("Active languages") |
+| `rerank` | `off` (also `false`, `0`): no `rerank` answers (`drop`), and the keyboard shows the recognizer's own order; anything else is on | on |
 | `addresses` | email and URL fields: `off` no words and no learning; `suggest` words from the base model and the words already learned, nothing typed there is learned; `learn` words and learning as in a normal field. Anything else is `suggest` | `suggest` |
 
 Private hints win over `addresses` (an email field marked `sensitive_data` stays private), and a
@@ -240,6 +271,27 @@ valid model is ignored with one line on stderr. The format is the header of
 `src/predict/gpm.h`: the vocabulary sorted by folded word (a prefix is one binary search), each
 word's likeliest next words, and the likeliest next words after word pairs, with probabilities in
 one byte each. The ranking interpolates the three levels and adds the person's use of each word.
+
+### Judge models
+
+`rerank` needs, besides the learned words' base model, one more file per language:
+`/usr/share/glassine/predict/LANG.gjm` (the same directory, mapped read-only, with its licence
+in `LANG.gjm.license`). It is a subword model: the text is cut into word parts (byte-pair
+merges learned from the corpus, 4000 tokens) and each part is scored after the two before it
+(a trigram with Kneser-Ney discounts interpolated down to one token, every probability in one
+byte; trigrams seen twice or less are not kept). A file is about 6 MB. The file is not
+trusted: every offset, order and range is checked when it is opened, and a file that fails is
+ignored with one line on stderr (no reranking in that language). The format is documented
+in `tools/judge-model/judge.py`, which is also the reference implementation the program is tested
+against (`test/predict/test-judge.py`: the same numbers within 1e-9 on texts of the corpus and
+garbage). A language without a judge file reranks nothing.
+
+`make judge-model` (or `tools/judge-model/build.sh LANG [OUTDIR]`) builds `judge-models/LANG.gjm`
+from `tools/judge-model/LANG.sources` the same way as the base models: pinned downloads, Docker,
+the same sources give the same bytes. Its text is the sentences of Tatoeba only (CC BY 2.0 FR),
+the model is licensed the same. The sentences the models are tested with are not trained on:
+`tools/judge-model/holdout.sha256` lists the SHA-256 of every such text (public test texts and
+the invented lines of the names test), and the builder skips a sentence whose hash is there.
 
 ### Building one
 

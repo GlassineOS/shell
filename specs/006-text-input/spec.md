@@ -256,6 +256,16 @@ suggestions and no handwriting popup, and nothing is learned there.
 - **FR-011**: Recognition is the handwriting recognizer (`GlassineOS/handwriting` spec 001), a separate program
   on the device that the keyboard uses through its interface (strokes and context in,
   ranked candidates out, gestures reported); the keyboard never waits on it.
+- **FR-011a**: Reranking: the readings the recognizer returns for a line are put in the order
+  that suits the language best, by the word predictor (FR-005), and the best of that order is the
+  pending text (FR-012). It is on by default, off with the setting `rerank` (the keyboard shows the
+  recognizer's own order then); it is silent, changes no ink and removes no reading: the first
+  reading of the recognizer is always among the alternatives shown, and the person's tap or
+  edit always wins. It never delays the pending text by more than a short fixed time: a
+  predictor that is missing, slow or too old, a private field, one reading only, or an answer that
+  comes late or doesn't fit gives the recognizer's order. What the person confirms is stored
+  as the recognizer's contract says, with its place in the recognizer's own list; a reading the
+  predictor put first and the person accepted counts as a pick like any alternative.
 - **FR-012**: Pending text: a pause of a configurable length (default 0.8 s) after the
   last stroke triggers recognition; the best candidate shows in the field as pending
   text, the ink dims, and the best candidate with two alternatives shows along the

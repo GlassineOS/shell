@@ -1,0 +1,11 @@
+# The English judge model (glassine-predict rerank, docs/predictor.md, Judge models). Read by build.sh.
+# options: build.py's options for this language
+# source KIND FILE SHA256 URL [ARGS]: a pinned download; KIND and ARGS as in ../predict-model/extract.py
+# licence: the built model's licence and attributions (written beside it as LANG.gjm.license)
+options -v 4000 -p 2 -q 1
+source tatoeba eng_sentences.tsv.bz2 07f33d399f0a55b917202abbd901f23c39c54a6dd562252985ce8c7e168db6ef https://web.archive.org/web/20261105045929id_/https://downloads.tatoeba.org/exports/per_language/eng/eng_sentences.tsv.bz2
+licence The probabilities in this file are derived from the English sentences of the
+licence Tatoeba project (CC BY 2.0 FR, by the Tatoeba contributors, https://tatoeba.org).
+licence This model file is licensed CC BY 2.0 FR
+licence (https://creativecommons.org/licenses/by/2.0/fr/). Built with GlassineOS/shell
+licence tools/judge-model/build.sh from en.sources.
