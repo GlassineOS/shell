@@ -450,6 +450,25 @@ send home 0 0; sleep 0.5
 tap bar close; sleep 1.5
 expect "bar: the close button closes that window" "$(swaymsg -t get_tree -r | grep -c '"app_id": "closeme"')" "0"
 
+# The panel daemon is told the box of what is drawn of a popup, not of its surface (a clear
+# margin around the card): popup, shell and popup gone agree with what the screen shows
+sm -q "workspace number 1"; sleep 1
+BAR=$(swaymsg -t get_workspaces -r | python3 -c 'import json,sys; print([w["rect"]["y"]*2 for w in json.load(sys.stdin) if w["focused"]][0])')
+for th in white editorial stationery; do
+    $B/glassine-shell theme $th; sleep 1
+    for v in quick power notices; do
+        grim -t ppm -o HEADLESS-1 /tmp/pb0.ppm; EL=$(wc -l < /out/epdd-ctl.log)
+        $B/glassine-shell toggle $v; sleep 1.5
+        grim -t ppm -o HEADLESS-1 /tmp/pb1.ppm
+        $B/glassine-shell close; sleep 1
+        tail -n +$((EL + 1)) /out/epdd-ctl.log > /tmp/pb.log
+        PB=$(python3 $T/popbox.py /tmp/pb0.ppm /tmp/pb1.ppm /tmp/pb.log $BAR)
+        echo "     popup box $th $v: $PB"
+        expect "$th $v: the panel daemon is told the box drawn" "${PB%% *}" "same"
+    done
+done
+$B/glassine-shell theme white; sleep 1
+
 # Stills only when Overview opens: a copy of the screen holds the compositor's
 # next frames (a game or a video would stall), so none after a screen switch or
 # a popup's close, however long the screen then stays as it is
