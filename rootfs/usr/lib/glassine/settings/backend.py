@@ -1477,7 +1477,8 @@ class Real(Base):
         base = "/sys/class/power_supply/"
         for n in sorted(os.listdir(base)) if os.path.isdir(base) else []:
             p = base + n + "/"
-            if read(p + "type") != "Battery":
+            # (a peripheral's: its reads block on Bluetooth)
+            if read(p + "type") != "Battery" or read(p + "scope") == "Device":
                 continue
             pct = read_int(p + "capacity", -1)
             status = read(p + "status") or "Unknown"

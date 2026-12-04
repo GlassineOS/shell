@@ -963,6 +963,13 @@ static void read_status(void)
         if (fgets(t, sizeof t, f)) t[strcspn(t, "\n")] = 0;
         fclose(f);
         if (strcmp(t, "Battery")) continue;
+        /* a peripheral's (a gamepad's): not this device's, and its reads ask it over
+         * Bluetooth and block until it answers or the kernel gives up (seconds) */
+        snprintf(p, sizeof p, "/sys/class/power_supply/%s/scope", e->d_name);
+        f = fopen(p, "r");
+        t[0] = 0;
+        if (f) { if (fgets(t, sizeof t, f)) t[strcspn(t, "\n")] = 0; fclose(f); }
+        if (!strcmp(t, "Device")) continue;
         snprintf(p, sizeof p, "/sys/class/power_supply/%s/capacity", e->d_name);
         st.batt = read_int(p, -1);
         snprintf(p, sizeof p, "/sys/class/power_supply/%s/status", e->d_name);
