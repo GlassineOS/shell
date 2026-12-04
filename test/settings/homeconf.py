@@ -122,7 +122,7 @@ H.set_fav("foot", True, P)
 check("version only, no newline: favourites on a line of its own", get(), 'version = 1\nfavourites = ["foot"]\n')
 
 # refused: newer, broken, no version
-for what, text in (("a newer version", 'version = 2\nfavourites = ["a"]\n'),
+for what, text in (("a newer version", 'version = 3\nfavourites = ["a"]\n'),
                    ("a file it can't read", 'version = 1\nfavourites = ["a"\n'),
                    ("no version", 'favourites = ["a"]\n')):
     put(text)
@@ -132,6 +132,46 @@ for what, text in (("a newer version", 'version = 2\nfavourites = ["a"]\n'),
     except H.Refused as e:
         got = "refused" if str(e) else "refused, no reason"
     check("%s: refused" % what, (got, get()), ("refused", text))
+
+# version 2 (docs/home-conf.md of GlassineOS/home): [[node]] and [[page]] tables, kept byte for byte
+V2 = ('# glassine-home: the widgets, and the pages as trees of rows and columns.\n'
+      'version = 2\n'
+      'favourites = ["koreader", "firefox-esr"] # mine\n'
+      '\n[[widget]]\nuuid = "0f6d3c1e-2b8a-4c5d-9e7f-1a2b3c4d5e6f"\nwidget = "builtin/reading"\n'
+      '\n[[widget]]\nuuid = "8c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f"\nwidget = "home/app-category"\n'
+      'weight = 2\ngrow = true\nprops = { category = "Games" }\n'
+      '\n[[node]]\nid = "n1"\nkind = "col"\nland = "row"\n'
+      'kids = ["0f6d3c1e-2b8a-4c5d-9e7f-1a2b3c4d5e6f", "8c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f"]\n'
+      '\n[[page]]\nroot = "n1"\n')
+put(V2)
+check("v2: read", H.read(P), (["koreader", "firefox-esr"], True))
+H.set_fav("foot", True, P)
+check("v2: add: only the favourites value changes, nodes and pages byte for byte", get(),
+      V2.replace('["koreader", "firefox-esr"] # mine', '["koreader", "firefox-esr", "foot"] # mine'))
+H.set_fav("koreader", False, P)
+check("v2: remove", (H.read(P)[0], get().split("\n", 3)[3]), (["firefox-esr", "foot"], V2.split("\n", 3)[3]))
+put(V2.replace('favourites = ["koreader", "firefox-esr"] # mine\n', ''))
+H.set_fav("foot", True, P)
+check("v2: no favourites key: added after version", get(),
+      V2.replace('["koreader", "firefox-esr"] # mine', '["foot"]').replace(' # mine', ''))
+put(V2.replace("version = 2", "version = 1"))
+H.set_fav("foot", True, P)
+check("a version 1 file stays version 1", get().split("\n")[1], "version = 1")
+put(V2.replace("version = 2", "version = 3"))
+try:
+    H.set_fav("x", True, P)
+    got = "written"
+except H.Refused:
+    got = "refused"
+check("v3 with v2's tables: refused, untouched, and shows no favourites",
+      (got, get(), H.read(P)[0]), ("refused", V2.replace("version = 2", "version = 3"), []))
+put(V2.replace('kind = "col"', 'kind = "col'))
+try:
+    H.set_fav("x", True, P)
+    got = "written"
+except H.Refused:
+    got = "refused"
+check("a broken v2 file: refused, untouched", (got, get()), ("refused", V2.replace('kind = "col"', 'kind = "col')))
 
 # missing: the old list imported, then created with version + favourites only
 os.unlink(P)
