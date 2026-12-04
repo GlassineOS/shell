@@ -2,7 +2,7 @@
 
 ~/.config/glassine/home.conf ($XDG_CONFIG_HOME/glassine/home.conf) is Home's:
 a TOML subset with `version`, `favourites` (a list of desktop ids) and the
-`[[widget]]` tables. Settings changes only the `favourites` value and keeps
+`[[widget]]`, `[[node]]` and `[[page]]` tables (versions 1 and 2, docs/home-conf.md). Settings changes only the `favourites` value and keeps
 every other byte (a comment after it on its last line too); it writes a temporary file
 beside it, syncs and renames it, holding an exclusive flock on home.conf.lock (Home takes the same lock). A file
 with a newer version than VERSION, or one Settings can't read, is not written.
@@ -18,7 +18,8 @@ import re
 import tempfile
 import tomllib
 
-VERSION = 1                       # the newest layout version Settings knows (Home's CONF_VERSION)
+VERSION = 2                       # the newest layout version Settings knows (Home's CONF_VERSION)
+CREATE_VERSION = 1                # a new file holds only version + favourites: version 1, which Home reads and lays out
 
 
 def default_path():
@@ -220,7 +221,7 @@ def update(change, path=None):
             raise Refused("Home's layout file is not UTF-8 text; not changing it")
         if text is None:
             favs = change(read_old())
-            new = "version = %d\n" % VERSION + fav_line(favs)
+            new = "version = %d\n" % CREATE_VERSION + fav_line(favs)
         else:
             favs = change(list(_parse(text).get("favourites", [])))
             new = replace_favourites(text, favs)
