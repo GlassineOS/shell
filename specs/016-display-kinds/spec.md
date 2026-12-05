@@ -1,0 +1,38 @@
+# Feature Specification: The session on any display
+
+**Feature Branch**: `display-kind`
+**Status**: Draft
+**Input**: GlassineOS/images spec 005 (the desktop on PCs): the same session on a PC whose
+display the kernel drives, with no e-ink panel and no panel daemon.
+
+## Context
+
+The session was written for an e-ink panel: it starts the panel's daemon, gives the
+compositor one output that hands frames to it, and judges itself healthy only with the
+daemon up. A PC has an ordinary display. The programs of the desktop (compositor, window
+model, shell, keyboard, settings, setup) are the same; what differs is where the
+compositor's frames go. The system says which kind of display it has in
+`/etc/glassine/display.conf`, written by the device's stage (images spec 005 FR-003).
+
+## Requirements
+
+- **FR-001**: `/etc/glassine/display.conf` holds `kind=epd` or `kind=drm`. Without the
+  file, or with another value, the session is the e-ink session: nothing of it changes.
+- **FR-002**: With `kind=drm` the session starts the seat daemon and the compositor but no
+  panel daemon, the compositor uses its own display and input backends (no panel output),
+  and renders on the GPU unless a GPU session died in this boot (then in software, as on
+  e-ink devices). The panel's tuning (its defaults files, Mesa flags of one GPU, the grey
+  output) is not applied.
+- **FR-003**: With `kind=drm` the session does not end because there is no panel daemon,
+  and the deployment's health check (boot's `health.d`) does not ask for the daemon or the
+  panel link; it still asks for the compositor, the window model and the shell (or the
+  first-run setup), up and stable.
+- **FR-004**: Both sway configurations include `/etc/glassine/sway.d/*.conf`, after their
+  own lines, for what a device's stage says about its outputs (scale, transform). No
+  such file is needed.
+
+## Success criteria
+
+- **SC-001**: A test runs the session script with and without `kind=drm` and shows the
+  difference of FR-002 and that the e-ink session is unchanged.
+- **SC-002**: The health check's test covers FR-003.

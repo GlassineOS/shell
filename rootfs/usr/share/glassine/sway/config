@@ -115,3 +115,7 @@ exec /usr/bin/glassine-wvkbd
 # accessibility tree (restarted with sway's IPC)
 exec sh -c 'until /usr/bin/glassine-ink-discover; do sleep 5; done'
 include ~/.config/glassine/sway.d/*
+
+# the device's own output configuration (scale, transform) and the display kind's settings:
+# /etc/glassine/sway.d/*.conf, from its stage (a PC); none on an e-ink panel
+include /etc/glassine/sway.d/*.conf

@@ -36,4 +36,16 @@ stop /usr/bin/glassine-shell; stop /usr/bin/glassine-swayd
 /usr/bin/glassine-setup & sleep 0.3; : > /run/glassine-setup.active
 ok "first-run setup (a Python script) instead of the shell: healthy" "check"
 rm /run/glassine-setup.active
+# a display the kernel drives (a PC): no panel daemon is asked for
+stop /usr/sbin/glassine-epdd-desktop
+ok "no panel daemon, panel display: unhealthy, named" "! check && says glassine-epdd-desktop"
+rm -f /run/glassine-setup.active
+start /usr/bin/glassine-swayd; start /usr/bin/glassine-shell
+printf 'kind=drm\n' > /etc/glassine/display.conf
+ok "kind=drm, no panel daemon: healthy" "check"
+echo 'epd: DEAD LINK: GIVING UP' > /var/log/glassine-epdd-desktop.log
+ok "kind=drm: a panel link's log is not asked" "check"
+stop /usr/bin/glassine-shell
+ok "kind=drm, the shell missing: unhealthy" "! check && says glassine-shell"
+rm -f /etc/glassine/display.conf
 echo "$F failed"; [ $F = 0 ]
