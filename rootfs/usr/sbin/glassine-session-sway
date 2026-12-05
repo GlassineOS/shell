@@ -39,6 +39,12 @@
 # press; the 3-finger swipe is in sway, 0002-glassine-touch-gestures.patch).
 U=${GLASSINE_USER:-user}
 SWAY=/usr/bin/sway-glassine
+# the display the session draws on (/etc/glassine/display.conf, written by the device's
+# stage, spec 016): kind=epd (also without the file) = an e-ink panel through
+# glassine-epdd-desktop; kind=drm = a display the kernel drives (a PC): no panel daemon,
+# sway on its own DRM output
+DKIND=$(sed -n 's/^kind=//p' /etc/glassine/display.conf 2>/dev/null | tail -n 1)
+DRM=; [ "$DKIND" = drm ] && DRM=1
 EPID= SEPID= SPID= BGPID= SL=
 alive() { local s; { read -r s < /proc/$1/stat; } 2>/dev/null || return 1; s=${s##*) }; [ "${s%% *}" != Z ]; }
 END_TENTHS=20           # cleanup: sway, seatd, epdd, bgprio end within 2 s, else KILL
@@ -132,6 +138,7 @@ command -v seatd >/dev/null || { echo "glassine-session-sway: seatd missing (apk
 past() { local m; for m in $(seq $1 20); do [ -e /etc/glassine/defaults-$m ] && return 0; done; return 1; }
 glassine_defaults() {
     local f
+    [ -n "$DRM" ] && return 0     # the fast defaults are the panel's
     [ -n "$GLASSINE_NO_DEFAULTS" ] && return 0
     past 14 && return 0
     mkdir -p /etc/glassine
@@ -224,19 +231,23 @@ else
     echo "glassine-session-sway: eink.conf: none"
 fi
 
-export GLASSINE_EPDD_SRC=wl
-# the power mode's glassine-epdd-desktop options (touch boost, glassine-ddr); GLASSINE_EPDD's own come first and win
-B=$(/usr/sbin/glassine-ddr epdd-opts 2>/dev/null) && export GLASSINE_EPDD="${GLASSINE_EPDD:+$GLASSINE_EPDD }$B"
-[ -e /etc/glassine/sway-dry ] && export GLASSINE_EPDD_HV=0
-[ -e /etc/glassine/epd-gpu ] && export GLASSINE_EPDD_GPU=1
-echo "glassine-session-sway: $(date) glassine-epdd-desktop (wl$([ -e /etc/glassine/sway-dry ] && echo ', dry run'))"
-# glassine-epdd-desktop-wl: a build live-deployed beside the image's glassine-epdd-desktop,
-# used while it is newer than the
-# image's (the kit's glassine-epdd-desktop has the Wayland source too, and replaces an old -wl)
-EPDD=/usr/sbin/glassine-epdd-desktop; [ -x $EPDD-wl ] && [ $EPDD-wl -nt $EPDD ] && EPDD=$EPDD-wl
-[ -s /var/log/glassine-epdd-desktop.log ] && mv -f /var/log/glassine-epdd-desktop.log /var/log/glassine-epdd-desktop.log.1
-$EPDD >/var/log/glassine-epdd-desktop.log 2>&1 &
-EPID=$!
+if [ -z "$DRM" ]; then
+    export GLASSINE_EPDD_SRC=wl
+    # the power mode's glassine-epdd-desktop options (touch boost, glassine-ddr); GLASSINE_EPDD's own come first and win
+    B=$(/usr/sbin/glassine-ddr epdd-opts 2>/dev/null) && export GLASSINE_EPDD="${GLASSINE_EPDD:+$GLASSINE_EPDD }$B"
+    [ -e /etc/glassine/sway-dry ] && export GLASSINE_EPDD_HV=0
+    [ -e /etc/glassine/epd-gpu ] && export GLASSINE_EPDD_GPU=1
+    echo "glassine-session-sway: $(date) glassine-epdd-desktop (wl$([ -e /etc/glassine/sway-dry ] && echo ', dry run'))"
+    # glassine-epdd-desktop-wl: a build live-deployed beside the image's glassine-epdd-desktop,
+    # used while it is newer than the
+    # image's (the kit's glassine-epdd-desktop has the Wayland source too, and replaces an old -wl)
+    EPDD=/usr/sbin/glassine-epdd-desktop; [ -x $EPDD-wl ] && [ $EPDD-wl -nt $EPDD ] && EPDD=$EPDD-wl
+    [ -s /var/log/glassine-epdd-desktop.log ] && mv -f /var/log/glassine-epdd-desktop.log /var/log/glassine-epdd-desktop.log.1
+    $EPDD >/var/log/glassine-epdd-desktop.log 2>&1 &
+    EPID=$!
+else
+    echo "glassine-session-sway: $(date) display kind drm: no panel daemon"
+fi
 rm -f /run/seatd.sock
 seatd -g video >/var/log/seatd.log 2>&1 &
 SEPID=$!
@@ -286,6 +297,8 @@ if [ -e /var/lib/glassine/gles-running ]; then
 fi
 REN=pixman
 [ -e /etc/glassine/sway-gpu ] && [ ! -e $FALLBACK ] && REN=gles2
+# a PC's display: the GPU renders unless a GLES sway died this boot (then pixman, as below)
+[ -n "$DRM" ] && [ ! -e $FALLBACK ] && REN=gles2
 # Chromium (Flatpaks, e.g. io.github.ungoogled_software.ungoogled_chromium):
 # its launcher only reads the user's own ~/.var/app/ID/config/chromium-flags.conf.
 # Ours (a first line "# glassine...": GLASSINE_CHROMIUM_MARK or an older default) follows the renderer at every start: on a
@@ -338,6 +351,9 @@ chromium_defaults() {
 }
 [ "${GLASSINE_SESSION:-}" = setup ] || chromium_defaults
 start_sway() {
+    # an e-ink panel: the glassine-epd output backend is the only output (GLASSINE_EPD=1) and
+    # libinput the input; a PC: sway's own backends (DRM and libinput) on the first GPU
+    BACKEND='GLASSINE_EPD=1 WLR_BACKENDS=libinput'; [ -n "$DRM" ] && BACKEND=
     echo "glassine-session-sway: $(date) sway ($REN)"
     if [ "$REN" = gles2 ]; then mkdir -p /var/lib/glassine; date > /var/lib/glassine/gles-running; sync; fi
     [ -s /var/log/sway.log ] && mv -f /var/log/sway.log /var/log/sway.log.1
@@ -388,25 +404,33 @@ start_sway() {
     # epdd drive p90 28 -> 15 ms, +20 % panel frames, the app's own frames -13 %;
     # OpenMW -12 % . Apps only (GLASSINE_APP_: sway 0005), not sway;
     # the short profile (Chromium) stays unchunked (glassine-appenv)
-    [ "$REN" = gles2 ] && [ ! -e /etc/glassine/gpu-app-nol4 ] && GL="$GL GLASSINE_APP_FD_L4=1"
-    # grey: also the input matrices for its output transform (sway/config includes it)
-    rm -f /run/glassine-sway-input.conf
-    [ "$REN" = gles2 ] && [ -e /etc/glassine/sway-grey ] && GL="$GL GLASSINE_EPD_GREY=1" &&
-        ln -s /usr/share/glassine/sway/input-grey.conf /run/glassine-sway-input.conf
-    # its formula (wlroots 0003): luminance unless eink.conf says @grey=luma (glassine-epdd-desktop's
-    # own XRGB frames follow @grey live; sway's grey output only at its start)
-    [ "$REN" = gles2 ] && [ -e /etc/glassine/sway-grey ] && ! grep -qs '^@grey=luma$' /etc/glassine/eink.conf &&
-        GL="$GL GLASSINE_EPD_GREY_LUM=1"
-    [ "$REN" = gles2 ] && [ -e /etc/glassine/sway-latch ] && GL="$GL GLASSINE_FENCE_WAIT=1"
-    [ "$REN" = gles2 ] && grep -qs log /etc/glassine/sway-latch && GL="$GL GLASSINE_LATCH_LOG=1"
-    # /etc/glassine/sway-heap (with sway-gpu, a default since v11; ): sway renders into
-    # system dma-heap buffers (cached) instead of GBM (write-combined on msm), for
-    # glassine-epdd-desktop's ingest=cpu (our wlroots 0006, GLASSINE_EPD_HEAP=1). The heap node is
-    # root-only: group video (the desktop user's) may allocate from it until the
-    # next boot. sway falls back to GBM by itself (sway.log "glassine:") if it cannot
-    if [ "$REN" = gles2 ] && [ -e /etc/glassine/sway-heap ] && [ -e /dev/dma_heap/system ]; then
-        if chgrp video /dev/dma_heap/system && chmod 660 /dev/dma_heap/system; then GL="$GL GLASSINE_EPD_HEAP=1"
-        else echo "glassine-session-sway: /etc/glassine/sway-heap: /dev/dma_heap/system not opened to video: GBM"; fi
+    if [ -z "$DRM" ]; then
+        [ "$REN" = gles2 ] && [ ! -e /etc/glassine/gpu-app-nol4 ] && GL="$GL GLASSINE_APP_FD_L4=1"
+        # grey: also the input matrices for its output transform (sway/config includes it)
+        rm -f /run/glassine-sway-input.conf
+        [ "$REN" = gles2 ] && [ -e /etc/glassine/sway-grey ] && GL="$GL GLASSINE_EPD_GREY=1" &&
+            ln -s /usr/share/glassine/sway/input-grey.conf /run/glassine-sway-input.conf
+        # its formula (wlroots 0003): luminance unless eink.conf says @grey=luma (glassine-epdd-desktop's
+        # own XRGB frames follow @grey live; sway's grey output only at its start)
+        [ "$REN" = gles2 ] && [ -e /etc/glassine/sway-grey ] && ! grep -qs '^@grey=luma$' /etc/glassine/eink.conf &&
+            GL="$GL GLASSINE_EPD_GREY_LUM=1"
+        [ "$REN" = gles2 ] && [ -e /etc/glassine/sway-latch ] && GL="$GL GLASSINE_FENCE_WAIT=1"
+        [ "$REN" = gles2 ] && grep -qs log /etc/glassine/sway-latch && GL="$GL GLASSINE_LATCH_LOG=1"
+        # /etc/glassine/sway-heap (with sway-gpu, a default since v11; ): sway renders into
+        # system dma-heap buffers (cached) instead of GBM (write-combined on msm), for
+        # glassine-epdd-desktop's ingest=cpu (our wlroots 0006, GLASSINE_EPD_HEAP=1). The heap node is
+        # root-only: group video (the desktop user's) may allocate from it until the
+        # next boot. sway falls back to GBM by itself (sway.log "glassine:") if it cannot
+        if [ "$REN" = gles2 ] && [ -e /etc/glassine/sway-heap ] && [ -e /dev/dma_heap/system ]; then
+            if chgrp video /dev/dma_heap/system && chmod 660 /dev/dma_heap/system; then GL="$GL GLASSINE_EPD_HEAP=1"
+            else echo "glassine-session-sway: /etc/glassine/sway-heap: /dev/dma_heap/system not opened to video: GBM"; fi
+        fi
+    fi
+    # a PC: the Adreno 509's workarounds above (Mesa debug flags, the panel's grey output)
+    # and our Flatpak GL extension don't apply; the apps get the system's Mesa as it is
+    if [ -n "$DRM" ]; then
+        GL="GDK_DISABLE=gl,vulkan GSK_RENDERER=cairo"
+        [ "$REN" = gles2 ] && GL="GDK_DISABLE=vulkan GSK_RENDERER=ngl"
     fi
     # the pointer's theme and size (sway/config xcursor_theme; sway exports it only to
     # what it starts, not to D-Bus-activated apps): 24 at scale 2 = 48 px on the panel
@@ -423,7 +447,7 @@ start_sway() {
     # includes); at a whole factor (the panel's Default) nothing is set. Apps take it at
     # their next start; glassine-swayd and glassine-shell follow a change in the session
     su -l "$U" -c "export XDG_RUNTIME_DIR=/run/user/$UID_ XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=sway \
-        XDG_SESSION_DESKTOP=sway LIBSEAT_BACKEND=seatd GLASSINE_EPD=1 WLR_BACKENDS=libinput WLR_RENDERER=$REN \
+        XDG_SESSION_DESKTOP=sway LIBSEAT_BACKEND=seatd $BACKEND WLR_RENDERER=$REN \
         MOZ_ENABLE_WAYLAND=1 MOZ_USE_XINPUT2=1 GTK_MODULES=glassine-ink GTK_OVERLAY_SCROLLING=0 XCURSOR_THEME=Adwaita XCURSOR_SIZE=24 $GL; \
         D=\$(/usr/bin/glassine-swayd --dpi-scale 2>/dev/null) && [ -n \"\$D\" ] && export GDK_DPI_SCALE=\$D; \
         exec dbus-run-session -- $KEYRING $SWAY -c $CONF" >/var/log/sway.log 2>&1 &
@@ -440,7 +464,7 @@ while :; do
     # wait -n bounded by a sleep job: busybox ash can reap two children that
     # exit together (sway's su + glassine-bgprio, which ends with sway) in one wait,
     # and the next wait -n then sleeps forever (seen )
-    while alive $EPID && alive $SEPID && alive $SPID; do
+    while { [ -z "$EPID" ] || alive $EPID; } && alive $SEPID && alive $SPID; do
         sleep 5 & SL=$!
         wait -n
         kill $SL 2>/dev/null
@@ -449,7 +473,7 @@ while :; do
     done
     # a GLES sway died (a GPU hang ends its context; a quick death is a bad
     # driver or config): pixman for this boot, the user's apps are gone either way
-    [ "$REN" = gles2 ] && alive $EPID && alive $SEPID && ! alive $SPID || break
+    [ "$REN" = gles2 ] && { [ -z "$EPID" ] || alive $EPID; } && alive $SEPID && ! alive $SPID || break
     up=$(( $(date +%s) - SSTART ))
     why="sway with GLES exited after ${up} s"; grep -qiE "GPU reset|context lost|GPU hang" /var/log/sway.log && why="$why (GPU reset in its log)"
     gpu_fallback "$why"
