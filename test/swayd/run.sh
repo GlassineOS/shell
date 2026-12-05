@@ -231,6 +231,12 @@ expect "home app: the Wayland display alone counts: its lock freed, the script e
 kill $hp 2>/dev/null; wait $hp 2>/dev/null
 rm -f $HS/runs
 expect "home app: no session socket known: started once" "$(hr; echo "rc $? $(wc -l < $HS/runs)")" "rc 0 1"
+# as the app of its id where the app helper is installed (glassine-app-run: the app's own group)
+printf '#!/bin/sh\necho "$*" >> %s/apprun\nshift\nexec "$@"\n' $HS > $HS/bin/app-run; chmod +x $HS/bin/app-run
+rm -f $HS/runs $HS/apprun
+expect "home app: started through glassine-app-run, as its app id" "$(hr GLASSINE_APP_RUN=$HS/bin/app-run; echo "rc $? $(wc -l < $HS/runs) $(cat $HS/apprun)")" "rc 0 1 fakehome sh -c fakehome"
+rm -f $HS/runs
+expect "shellcheck: glassine-app-run, glassine-app-scope" "$(shellcheck -s sh /o/usr/bin/glassine-app-run /o/usr/sbin/glassine-app-scope 2>&1)" ""
 expect "sway config: starts the home app with glassine-home-start" "$(grep -c '^exec /usr/bin/glassine-home-start$' /o/usr/share/glassine/sway/config)" "1"
 expect "sway config: starts the calendar and contacts account service when installed" "$(grep -cxF "exec sh -c '[ ! -x /usr/bin/glassine-pim ] || exec /usr/bin/glassine-pim'" /o/usr/share/glassine/sway/config)" "1"
 # the hardware keyboard layout (glassine-kbd-layout): as the OSK's first language, or the

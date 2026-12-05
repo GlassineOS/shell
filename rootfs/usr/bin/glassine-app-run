@@ -1,0 +1,21 @@
+#!/bin/sh
+# glassine-app-run APP_ID CMD [ARG...]: runs CMD as the app APP_ID (the app model,
+# GlassineOS/docs decision 0019): this process goes into the app's own group
+# (glassine-app-scope, as root through doas; etc/doas.d/glassine.conf) and then
+# becomes CMD, with its environment, limits and process id. The session's services
+# know the app by that group; glassine-bgprio keeps it when the app is hidden.
+# Everything that starts an app uses it: glassine-shell's launches, glassine-home-start,
+# an app's session-bus service file, a command-line tool that has an app id.
+# APP_ID is the name of the app's desktop entry (see glassine-app-scope for what is
+# accepted). CMD runs in any case: without a group of its own (no cgroup v2, no
+# doas rule for this user, an id with no installed entry) it stays in its
+# starter's group, and services that want to know the app refuse it.
+[ $# -ge 2 ] || { echo "usage: glassine-app-run APP_ID CMD [ARG...]" >&2; exit 2; }
+id=$1
+shift
+if [ "$(id -u)" = 0 ]; then
+    /usr/sbin/glassine-app-scope "$id" $$
+else
+    doas -n /usr/sbin/glassine-app-scope "$id" $$
+fi > /dev/null 2>&1
+exec "$@"
