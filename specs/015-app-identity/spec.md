@@ -50,7 +50,10 @@ not ask for it, an id with no installed app),
 ## Requirements
 
 - **FR-001** The shell starts every app through the launch helper, under the id of the
-  app's desktop entry. The home app is started the same way.
+  app's desktop entry. The home app and the apps the session's key bindings start are
+  started the same way.
+- **FR-001a** The shell's own apps have reverse-DNS ids: Settings is
+  `org.glassine.Settings`.
 - **FR-002** The launch helper marks the process and then becomes the app: the app has
   the environment, the limits and the process id it would have had without the helper.
 - **FR-003** The mark is a process group named after the app id in the form launchers

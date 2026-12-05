@@ -2959,7 +2959,7 @@ static char **launch_argv(const App *a, const char *arg)
  * other app an absolute path of a regular file that is there (FR-045, FR-047). The page names are
  * Settings' own (settings/app.py: TOPICS, START, START_ALIAS; test/settings/files.py checks that
  * these lists are the same): a tab or sub-page, an alias, a tab's section as "power#2" */
-#define SETTINGS_ID "glassine-settings"
+#define SETTINGS_ID "org.glassine.Settings"   /* its desktop entry's name = its app id; the window says glassine-settings */
 static const char *const SETTINGS_TABS[] = { /* TOPICS */
     "eink", "apps", "power", "appearance", "wifi", "sound", "light", "bt", "accounts", "keyboard", "gestures", "time",
     "storage", "about", NULL };
@@ -3338,7 +3338,7 @@ static void raise_settings(void)
     be_read_desktop();
     for (int k = 0; k < ncl; k++) {
         const App *ap = app_of(cl[k].w);
-        if (!ap || strcmp(ap->id, "glassine-settings")) continue;
+        if (!ap || strcmp(ap->id, "org.glassine.Settings")) continue;
         if (cl[k].desk < 0) { be_restore(cl[k].w); return; }
         if (cl[k].desk != curdesk) be_goto_desk(cl[k].desk);
         be_activate(cl[k].w);

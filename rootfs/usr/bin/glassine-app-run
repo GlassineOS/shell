@@ -5,7 +5,8 @@
 # becomes CMD, with its environment, limits and process id. The session's services
 # know the app by that group; glassine-bgprio keeps it when the app is hidden.
 # Everything that starts an app uses it: glassine-shell's launches, glassine-home-start,
-# an app's session-bus service file, a command-line tool that has an app id.
+# the sway key bindings that start one, an app's session-bus service file, a
+# command-line tool that has an app id.
 # APP_ID is the name of the app's desktop entry (see glassine-app-scope for what is
 # accepted). CMD runs in any case: without a group of its own (no cgroup v2, no
 # doas rule for this user, an id with no installed entry) it stays in its

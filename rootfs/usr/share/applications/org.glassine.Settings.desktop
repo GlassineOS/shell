@@ -6,4 +6,4 @@ Exec=/usr/bin/glassine-settings
 Icon=preferences-system
 Categories=Settings;
 SingleMainWindow=true
-StartupWMClass=org.glassine.Settings
+StartupWMClass=glassine-settings

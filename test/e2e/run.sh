@@ -120,8 +120,8 @@ for a in "$@"; do printf '%s\n' "$a"; done > /out/argv-$id
 exec foot -a "$id" sleep 600
 S
 chmod +x $B/argsingle
-app glassine-settings "$B/argsingle glassine-settings"
-echo SingleMainWindow=true >> $HOME/.local/share/applications/glassine-settings.desktop
+app org.glassine.Settings "$B/argsingle org.glassine.Settings"
+echo SingleMainWindow=true >> $HOME/.local/share/applications/org.glassine.Settings.desktop
 
 cat > /tmp/sway.conf <<C
 output HEADLESS-1 resolution 1404x1872 scale 2 bg #ffffff solid_color
@@ -253,22 +253,22 @@ kill_ recq
 launch_arg recf here
 expect "no argument: the field code gives nothing" "$(argv recf)" "--open|--end|"
 kill_ recf
-launch_arg glassine-settings here updates
-expect "Settings: the page as its argument" "$(argv glassine-settings)" "updates|"
-kill_ glassine-settings; rm -f /tmp/running-glassine-settings
-launch_arg glassine-settings here network#1
-expect "Settings: an alias with a section is a page" "$(argv glassine-settings)" "network#1|"
-kill_ glassine-settings; rm -f /tmp/running-glassine-settings
+launch_arg org.glassine.Settings here updates
+expect "Settings: the page as its argument" "$(argv org.glassine.Settings)" "updates|"
+kill_ org.glassine.Settings; rm -f /tmp/running-org.glassine.Settings
+launch_arg org.glassine.Settings here network#1
+expect "Settings: an alias with a section is a page" "$(argv org.glassine.Settings)" "network#1|"
+kill_ org.glassine.Settings; rm -f /tmp/running-org.glassine.Settings
 # refused: nothing starts, no `next`, a log line
 : > /tmp/data/ok.epub; chmod +x /tmp/data/ok.epub    # (it could be run)
 for bad_ in "recn here book.epub:relative" "recn here /tmp/data/none.epub:nonexistent" \
-            "glassine-settings here ../x:not a page" "glassine-settings here /etc/passwd:a file for Settings" \
+            "org.glassine.Settings here ../x:not a page" "org.glassine.Settings here /etc/passwd:a file for Settings" \
             "recn over /tmp/data/ok.epub:neither new nor here" "recn here /tmp/data/ok.epub /tmp/data/ok.epub:two arguments" \
             "nosuchapp here /tmp/data/ok.epub:no such app" \
             "badq new:an Exec line with an unbalanced quote" "badf new:an Exec line of only a field code" \
             "recn here /tmp/data:a directory" "recn here /dev/null:a device" \
-            "glassine-settings here nope:an unknown Settings page" "glassine-settings here packages#1:a section of a sub-page" \
-            "glassine-settings here power#:a section without a number" \
+            "org.glassine.Settings here nope:an unknown Settings page" "org.glassine.Settings here packages#1:a section of a sub-page" \
+            "org.glassine.Settings here power#:a section without a number" \
             "badf here /tmp/data/ok.epub:an Exec line whose first word is the field code (the file would be the command)"; do
     a=${bad_%%:*} why=${bad_#*:}
     rm -f /out/argv-*; mark
@@ -288,20 +288,20 @@ def w(n):
 w(json.load(sys.stdin))'; }
 handover() { for i in $(seq 1 30); do [ -s /out/handover-$1 ] && break; sleep 0.1; done; tr '\n' '|' < /out/handover-$1 2>/dev/null; }
 sm -q "workspace number 1"; sleep 0.5
-launch_arg glassine-settings here
+launch_arg org.glassine.Settings here
 expect "Settings started beside the two on screen 1" "$(tree count)" "3 3 4"
 sm -q "workspace number 3"; sleep 0.8
 rm -f /out/handover-*; mark
-$B/glassine-shell launch glassine-settings new updates; sleep 2
+$B/glassine-shell launch org.glassine.Settings new updates; sleep 2
 expect "Settings open, launch new updates: no next, no placeholder, no new screen" \
     "$(since | grep -c next) $(logsince | grep -c 'placeholder for') $(tree count)" "0 0 3 3 4"
-expect "... its screen shown, its window focused" "$(cur) $(focused)" "1 2 3 focus 1 glassine-settings"
-expect "... the running Settings got the page" "$(handover glassine-settings)" "updates|"
+expect "... its screen shown, its window focused" "$(cur) $(focused)" "1 2 3 focus 1 org.glassine.Settings"
+expect "... the running Settings got the page" "$(handover org.glassine.Settings)" "updates|"
 sm -q "workspace number 2"; sleep 0.8
 rm -f /out/handover-*; mark
-$B/glassine-shell launch glassine-settings here power; sleep 2
+$B/glassine-shell launch org.glassine.Settings here power; sleep 2
 expect "Settings open, launch here power: focused the same way" \
-    "$(since | grep -c next) $(tree count) $(cur) $(focused) $(handover glassine-settings)" "0 3 3 4 1 2 3 focus 1 glassine-settings power|"
+    "$(since | grep -c next) $(tree count) $(cur) $(focused) $(handover org.glassine.Settings)" "0 3 3 4 1 2 3 focus 1 org.glassine.Settings power|"
 sm -q "workspace number 1"; sleep 0.5
 # Home shown over an empty screen, Settings open on another one: the launch hides Home (swayd drops the empty
 # screen) and the shell goes to Settings' screen; the two requests go to different sockets
@@ -309,11 +309,11 @@ mark; $B/glassine-shell launch extra new; waitapp extra
 kill_ extra
 expect "an empty screen under Home, Settings open on screen 1" "$(cur) $(homest 'home 1 hole 2')" "1 2 3 4 focus 2 home 1 hole 2"
 rm -f /out/handover-*; mark
-$B/glassine-shell launch glassine-settings new updates; sleep 2.5
+$B/glassine-shell launch org.glassine.Settings new updates; sleep 2.5
 expect "Home over an empty screen, launch new updates: Settings' screen shown, its window focused, no new screen" \
-    "$(cur) $(focused) $(since | grep -c next)" "1 2 3 focus 1 glassine-settings 0"
+    "$(cur) $(focused) $(since | grep -c next)" "1 2 3 focus 1 org.glassine.Settings 0"
 expect "... Home hidden, the empty screen gone" "$(homest 'home 0 hole 0') $(tree count)" "home 0 hole 0 3 3 4"
-expect "... the running Settings got the page" "$(handover glassine-settings)" "updates|"
+expect "... the running Settings got the page" "$(handover org.glassine.Settings)" "updates|"
 sm -q "workspace number 1"; sleep 0.5
 mark; $B/glassine-shell launch extra new; waitapp extra
 mark; $B/glassine-shell launch extra new; sleep 3
@@ -321,7 +321,7 @@ expect "an app that doesn't run once, open already: a second window on a new scr
     "$(since | grep -o 'next new') $(cur) $(geo | tr '|' '\n' | grep -c '^ *extra ')" "next new 1 2 3 4 5 focus 3 2"
 sm -q "workspace number 1"; sleep 0.8
 kill_ extra
-kill_ glassine-settings; rm -f /tmp/running-glassine-settings
+kill_ org.glassine.Settings; rm -f /tmp/running-org.glassine.Settings
 expect "the extra screens went with their apps" "$(cur) $(tree count)" "1 2 3 focus 1 2 3 4"
 
 # ---- an Exec line that can't run says why (the child's errno) ---------------------------------

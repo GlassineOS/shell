@@ -55,7 +55,7 @@ printf '[Desktop Entry]\nType=Application\nName=Quiet\nExec=true\nIcon=utilities
 # Settings: runs once (a second start turns its page, here: a second foot, closed by the test);
 # it maps after a moment, as a real app does (a window before its placeholder takes the screen it was started on)
 printf '#!/bin/sh\nsleep 0.5\nexec foot -a glassine-settings sleep 600\n' > $HOME/settings-standin; chmod +x $HOME/settings-standin
-printf '[Desktop Entry]\nType=Application\nName=Settings\nExec=%s/settings-standin\nIcon=preferences-system-symbolic\nSingleMainWindow=true\n' "$HOME" > $HOME/.local/share/applications/glassine-settings.desktop
+printf '[Desktop Entry]\nType=Application\nName=Settings\nExec=%s/settings-standin\nIcon=preferences-system-symbolic\nSingleMainWindow=true\nStartupWMClass=glassine-settings\n' "$HOME" > $HOME/.local/share/applications/org.glassine.Settings.desktop
 
 cat > /tmp/sway-$O.conf <<C
 output HEADLESS-1 resolution $RES scale 2 bg #ffffff solid_color

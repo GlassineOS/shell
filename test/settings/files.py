@@ -1,6 +1,6 @@
 """The files Settings shares with others: the gestures file (the sway session reads it;
 old action ids read as the new ones, never written) and the start page from its command
-line (glassine-shell launch glassine-settings new PAGE). Exit 1 on a failed check.
+line (glassine-shell launch org.glassine.Settings new PAGE). Exit 1 on a failed check.
    files.py REPO"""
 import os
 import re
