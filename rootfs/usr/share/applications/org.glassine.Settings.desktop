@@ -2,7 +2,7 @@
 Type=Application
 Name=Settings
 Comment=Wi-Fi, Bluetooth, sound, light & e-ink, power, keyboard, appearance, date & time, storage
-Exec=/usr/bin/glassine-settings
+Exec=/usr/bin/glassine-settings %u
 Icon=preferences-system
 Categories=Settings;
 SingleMainWindow=true

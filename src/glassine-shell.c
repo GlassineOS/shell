@@ -2958,7 +2958,9 @@ static char **launch_argv(const App *a, const char *arg)
 /* why ARG can't go to the app (NULL: it can): Settings takes the name of a page it opens on, every
  * other app an absolute path of a regular file that is there (FR-045, FR-047). The page names are
  * Settings' own (settings/app.py: TOPICS, START, START_ALIAS; test/settings/files.py checks that
- * these lists are the same): a tab or sub-page, an alias, a tab's section as "power#2" */
+ * these lists are the same): a tab or sub-page, an alias, a tab's section as "power#2", or the page of
+ * one app, "app:" and its desktop id (letters, digits and . _ + -, up to 200; an app Settings doesn't
+ * list opens the Apps list) */
 #define SETTINGS_ID "org.glassine.Settings"   /* its desktop entry's name = its app id; the window says glassine-settings */
 static const char *const SETTINGS_TABS[] = { /* TOPICS */
     "eink", "apps", "power", "appearance", "wifi", "sound", "light", "bt", "accounts", "keyboard", "gestures", "time",
@@ -2978,6 +2980,14 @@ static int in_list(const char *const *l, const char *w, size_t n)
 static int settings_page_ok(const char *arg)
 {
     size_t n = strlen(arg);
+    if (!strncmp(arg, "app:", 4)) {      /* an app's page: "app:" and its desktop id (Home's Configure) */
+        const char *id = arg + 4;
+        size_t k = strlen(id);
+        if (!k || k > 200 || !isalnum((unsigned char)id[0])) return 0;
+        for (const char *p = id; *p; p++)
+            if (!isalnum((unsigned char)*p) && !strchr("._+-", *p)) return 0;
+        return 1;
+    }
     if (!n || n > 64 || !isalnum((unsigned char)arg[0])) return 0;
     for (const char *p = arg; *p; p++)
         if (!isalnum((unsigned char)*p) && !strchr("-_#", *p)) return 0;

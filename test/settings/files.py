@@ -89,6 +89,12 @@ for page, want in (("updates", "pkg-updates"), ("packages", "packages"), ("power
                    ("pkg-updates#1", None), ("app", None)):
     check("start page %r" % page, A.start_page(page), want)
 
+for page, want in (("app:org.mozilla.firefox", "org.mozilla.firefox"), ("app:firefox-esr", "firefox-esr"), ("app:", None), ("app:../x", None),
+                   ("app:a b", None), ("app:-x", None), ("app:" + "a" * 201, None), ("apps/firefox", None), ("app", None), ("", None), (None, None)):
+    check("app argument %r" % (page if page is None or len(page) < 40 else page[:12] + "..."), A.app_arg(page), want)
+# a launch's argument reaches Settings: its desktop entry takes it (%u), the shell appends it to a line without one
+check("Settings' desktop entry takes the page argument", "Exec=/usr/bin/glassine-settings %u" in open(sys.argv[1] + "/rootfs/usr/share/applications/org.glassine.Settings.desktop").read().split("\n"), True)
+
 # the shell checks the page name before it starts Settings (launch_arg_bad in src/glassine-shell.c): its lists
 # are copies of these, kept the same here
 src = open(sys.argv[1] + "/src/glassine-shell.c").read()

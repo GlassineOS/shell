@@ -179,7 +179,9 @@ or opening an app hides it. Over a screen with no apps Home is shown without ask
 - **FR-045**: Home and the other apps open an app through the shell with the app's desktop id, where it goes (`new`:
   a screen of its own right after the current one, or the empty screen under Home; `here`: beside the apps on the
   current screen) and at most one argument: an absolute path of a regular file that exists, opened with the app, or, for the
-  Settings app, the name of a Settings page to open.
+  Settings app, the name of a Settings page to open (a tab, a sub-page, a tab's section such as `power#2`, or `app:` and
+  an app's desktop id for that app's page; Settings opens its Apps list for an app it does not list). The argument always
+  reaches Settings: its desktop entry's command line takes it as the URL field code.
 - **FR-046**: The shell hands a file to the app the way the app's desktop entry asks for files (its single-file,
   file-list or URL field codes); an entry without one gets the file as its last argument. The command line is never
   given to a shell, so no character in a file name has a meaning beyond the name. Apps installed as Flatpaks go the
@@ -187,7 +189,7 @@ or opening an app hides it. Over a screen with no apps Home is shown without ask
   has no program word before the field code is refused when it is given a file (FR-047), never run with the file as
   the command.
 - **FR-047**: A launch with an argument that is not an absolute path of an existing regular file (or, for Settings, not
-  the name of a page Settings opens on), or with more than one argument, starts nothing, changes nothing about
+  the name of a page Settings opens on, `app:` with an id of other characters than letters, digits and `. _ + -`, or longer than 200 included), or with more than one argument, starts nothing, changes nothing about
   where the next window goes, and is
   logged with the reason.
 - **FR-048**: Where the window goes is settled before the app starts, so its launch placeholder already sits there.

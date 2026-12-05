@@ -259,6 +259,9 @@ kill_ org.glassine.Settings; rm -f /tmp/running-org.glassine.Settings
 launch_arg org.glassine.Settings here network#1
 expect "Settings: an alias with a section is a page" "$(argv org.glassine.Settings)" "network#1|"
 kill_ org.glassine.Settings; rm -f /tmp/running-org.glassine.Settings
+launch_arg org.glassine.Settings here app:org.mozilla.firefox
+expect "Settings: an app's page (app:DESKTOP-ID) as its argument" "$(argv org.glassine.Settings)" "app:org.mozilla.firefox|"
+kill_ org.glassine.Settings; rm -f /tmp/running-org.glassine.Settings
 # refused: nothing starts, no `next`, a log line
 : > /tmp/data/ok.epub; chmod +x /tmp/data/ok.epub    # (it could be run)
 for bad_ in "recn here book.epub:relative" "recn here /tmp/data/none.epub:nonexistent" \
@@ -269,6 +272,8 @@ for bad_ in "recn here book.epub:relative" "recn here /tmp/data/none.epub:nonexi
             "recn here /tmp/data:a directory" "recn here /dev/null:a device" \
             "org.glassine.Settings here nope:an unknown Settings page" "org.glassine.Settings here packages#1:a section of a sub-page" \
             "org.glassine.Settings here power#:a section without a number" \
+            "org.glassine.Settings here app::an app page without an id" "org.glassine.Settings here app:../x:an app id with a slash" \
+            "org.glassine.Settings here apps/firefox:the old app page form" "org.glassine.Settings here app:-x:an app id starting with a dash" \
             "badf here /tmp/data/ok.epub:an Exec line whose first word is the field code (the file would be the command)"; do
     a=${bad_%%:*} why=${bad_#*:}
     rm -f /out/argv-*; mark
