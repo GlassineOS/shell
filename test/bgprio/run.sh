@@ -21,8 +21,9 @@ cp /usr/bin/foot /tmp/glassine-epdd-desktop # a desktop name longer than comm ke
 # glassine-zram stub: records the calls; a park takes 61 s (to be stopped by a thaw)
 mkdir -p /usr/sbin && printf '#!/bin/sh\necho "$*" >> /tmp/zram.calls\n[ "$1" = park ] && exec sleep 61\nexit 0\n' > /usr/sbin/glassine-zram && chmod 755 /usr/sbin/glassine-zram
 # sway and its apps run as a desktop user, as in the session (bgprio only touches that user's processes)
-adduser -D -u 1000 desk
-printf '#!/usr/bin/python3\nimport os, sys\nos.setgroups([]); os.setgid(1000); os.setuid(1000)\nos.environ.update(HOME="/home/desk", USER="desk")\nos.execvp(sys.argv[1], sys.argv[1:])\n' > /tmp/asuser; chmod 755 /tmp/asuser
+# (in the group desktop, as an image's desktop user: the doas rules are that group's)
+adduser -D -u 1000 desk; addgroup desktop; addgroup desk desktop
+printf '#!/usr/bin/python3\nimport grp, os, sys\nos.setgroups([grp.getgrnam("desktop").gr_gid]); os.setgid(1000); os.setuid(1000)\nos.environ.update(HOME="/home/desk", USER="desk")\nos.execvp(sys.argv[1], sys.argv[1:])\n' > /tmp/asuser; chmod 755 /tmp/asuser
 # a setuid-root runner, as doas: what it starts has every uid 0
 printf '#include <unistd.h>\nint main(int c, char **v) { (void)c; if (setgid(0) || setuid(0)) return 1; execvp(v[1], v + 1); return 127; }\n' > /tmp/asroot.c
 gcc -o /tmp/asroot /tmp/asroot.c && chmod 4755 /tmp/asroot || exit 1
@@ -42,12 +43,10 @@ w(json.load(sys.stdin))' $1; }
 # the cgroup a process is in (its path, without the first "/")
 where() { sed -n 's|^0::/||p' /proc/$1/cgroup 2>/dev/null | grep . || echo "?"; }
 
-# the app groups' helpers, installed as in an image; doas: a setuid stand-in that says
-# who asked ($DOAS_USER), as doas does
+# the app groups' helpers and the doas rules, installed as in an image
 install -m 755 /rootfs/usr/sbin/glassine-app-scope /usr/sbin/glassine-app-scope
 install -m 755 /rootfs/usr/bin/glassine-app-run /usr/bin/glassine-app-run
-printf '#include <pwd.h>\n#include <stdlib.h>\n#include <unistd.h>\nint main(int c, char **v) { struct passwd *p = getpwuid(getuid());\n    if (c < 3 || !p || setenv("DOAS_USER", p->pw_name, 1) || setgid(0) || setuid(0)) return 1;\n    execv(v[2], v + 2); return 127; }\n' > /tmp/doas.c
-gcc -o /usr/bin/doas /tmp/doas.c && chmod 4755 /usr/bin/doas || exit 1
+install -D -m 644 /rootfs/etc/doas.d/glassine.conf /etc/doas.d/glassine.conf
 DH=$(awk -F: '$1 == "desk" { print $6 }' /etc/passwd)
 mkdir -p /usr/share/applications "$DH/.local/share/applications"
 printf '[Desktop Entry]\nType=Application\nName=Notes\nExec=footc\n' > /usr/share/applications/org.example.my-notes.desktop
@@ -69,6 +68,16 @@ sleep 600 & PY=$!
 $S org.example.my-notes $PY
 expect "app-scope from an app group: the new group beside it, not inside" "$(where $PY)" "init/$LX-$PY.scope"
 kill $PX $PY; wait $PX $PY 2>/dev/null
+# through doas, as glassine-app-run asks: a desktop user's own process goes, root's doesn't;
+# a user outside the group desktop gets no group, and the command runs all the same
+expect "app-run by a desktop user: the command runs in the app's group" \
+    "$(/tmp/asuser glassine-app-run org.example.my-notes sh -c 'sed "s/[0-9]*.scope$/N.scope/" /proc/self/cgroup')" "0::/init/$LX-N.scope"
+expect "doas by a desktop user for root's process: refused" \
+    "$(/tmp/asuser doas -n $S org.example.my-notes $$ 2>&1 | sed 's/[0-9][0-9]*/N/')" "glassine-app-scope: process N is not desk's"
+expect "app-run by a user outside the group desktop: no group, the command runs" "$(python3 -c '
+import os
+os.setgroups([]); os.setgid(1001); os.setuid(1001)
+os.execvp("glassine-app-run", ["glassine-app-run", "org.example.my-notes", "cat", "/proc/self/cgroup"])')" "0::/init"
 swaymsg -q "workspace number 1; exec foot -a A sleep 600"; sleep 1.2
 swaymsg -q "workspace number 4; exec /tmp/glassine-epdd-desktop -a D sleep 600"; sleep 1.2
 printf 'import os, time\nx = os.urandom(64 << 20)    # 64 MiB of anon memory, not zero pages\ntime.sleep(600)\n' > /tmp/hog.py

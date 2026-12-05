@@ -49,7 +49,7 @@ case ${cg##*/} in app-*.scope) cg=${cg%/*} ;; esac
 [ -d "$C$cg" ] || no "no cgroup v2 tree at $C"
 esc=$(printf '%s' "$id" | sed 's/-/\\x2d/g')
 dir=$C$cg/app-glassine-$esc-$pid.scope
-for old in "$C$cg"/app-glassine-"$esc"-*.scope; do
+for old in "$C$cg/app-glassine-$esc-"*.scope; do
     [ "$old" != "$dir" ] && [ -d "$old" ] && rmdir "$old" 2>/dev/null
 done
 # (a group made here can be removed as empty before the process is in: again)

@@ -374,11 +374,19 @@ static int move_to(int pid, const char *group)
     snprintf(s, sizeof s, "%d", pid);
     scope_of(pid, leaf, sizeof leaf);
     if (*leaf) {
-        snprintf(p, sizeof p, CG_ROOT "%s/%s", group, leaf);
-        if (mkdir(p, 0755) && errno != EEXIST) return -1;
-        snprintf(p, sizeof p, CG_ROOT "%s/%s/cgroup.procs", group, leaf);
-    } else
-        snprintf(p, sizeof p, CG_ROOT "%s/cgroup.procs", group);
+        char d[768];
+        snprintf(d, sizeof d, CG_ROOT "%s/%s", group, leaf);
+        snprintf(p, sizeof p, "%s/cgroup.procs", d);
+        /* (glassine-app-scope removes its app's empty groups: one made here can go before
+         * the process is in, so once more) */
+        for (int k = 0; k < 2; k++) {
+            if (mkdir(d, 0755) && errno != EEXIST) return -1;
+            if (!write_str(p, s)) return 0;
+            if (errno != ENOENT) break;
+        }
+        return -1;
+    }
+    snprintf(p, sizeof p, CG_ROOT "%s/cgroup.procs", group);
     return write_str(p, s);
 }
 
