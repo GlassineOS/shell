@@ -67,6 +67,16 @@ def start_page(page):
         return None
     return base + hash_ + sec
 
+def app_arg(page):
+    """the desktop id of an "app:ID" page argument, None: not one (the shell's charset: letters, digits, . _ + -)"""
+    if not page or not page.startswith("app:"):
+        return None
+    aid = page[4:]
+    if not aid or len(aid) > 200 or not aid[0].isalnum() or not re.fullmatch(r"[A-Za-z0-9._+-]+", aid):
+        return None
+    return aid
+
+
 class Layout:
     """the design's G: the card, tabs and page metrics for a W x H window.
     head_h is the voice's (KS headH: 80 / 86 / 92); a window narrower than 560 or
@@ -1228,6 +1238,8 @@ class App(Gtk.Application):
         page = args[0] if args else None
         ask = args[1] if page == "wifi-ask" and len(args) > 1 else None   # wifi-ask SSID [--eap] [--uuid U] (glassine-nm-agent)
         app = args[1] if page == "app" and len(args) > 1 else None        # app ID (the launcher: hold a tile)
+        if app_arg(page) is not None:                 # "app:ID" (glassine-shell launch ... new app:ID, Home's Configure)
+            page, app = "app", app_arg(page)
         page = start_page(page) if page not in ("app", "wifi-ask") else page
         if not self.win:
             self.ui = UI(self.be, lambda: self.win and self.win.redraw())
