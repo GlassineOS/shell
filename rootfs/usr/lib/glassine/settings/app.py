@@ -54,7 +54,7 @@ TOPICS = [t[0] for t in pages.TABS]
 # the pages Settings opens on from its command line (glassine-shell launch org.glassine.Settings new PAGE,
 # spec 001 FR-045): the tabs and the sub-pages that need nothing chosen first; a tab's section as "power#2"
 START = TOPICS + ["packages", "pkg-updates", "pkg-changes", "origins", "render-apps", "light-range", "time-zone", "bt-add", "accounts"]
-START_ALIAS = {"network": "wifi", "bluetooth": "bt", "display": "eink", "clock": "time", "updates": "pkg-updates"}
+START_ALIAS = {"network": "wifi", "bluetooth": "bt", "display": pages.FIRST, "clock": "time", "updates": "pkg-updates"}
 
 
 def start_page(page):
@@ -249,7 +249,7 @@ class UI:
 
     def __init__(self, be, redraw):
         self.be, self.redraw = be, redraw
-        self.page = "eink"
+        self.page = pages.FIRST
         self.kfocus = None               # t13: the Tab focus (an index into the drawn targets)
         self.pp = {}                     # page (a section's sub-page too: "eink#1") -> its page number (fit), or "focus"
         self.pick = None                 # the choice page: {key, title, opts, cur, set, from}
@@ -1248,7 +1248,7 @@ class App(Gtk.Application):
             self.win.show_all()
             self.watch_theme()
             self.watch_size()
-            self.ui.go(page if page and page not in ("app", "wifi-ask") else "eink")
+            self.ui.go(page if page and page not in ("app", "wifi-ask") else pages.FIRST)
         elif page and page not in ("app", "wifi-ask"):
             self.ui.go(page)
         if app:

@@ -7,18 +7,33 @@ opens the "pick" page: its options as radio rows.
 from . import blocks as B
 from .theme import NAMES
 from .backend import KBD_LAYOUTS, app_content
+import os
 from . import packages
 from . import accounts
 from . import predict
 from . import outputs
 from . import displays
 
-# the tabs on the card's right edge: (page, icon, label)
-TABS = [("eink", "contrast", "E-ink"), ("apps", "apps", "Apps"), ("power", "battery_5_bar", "Power"),
+def _panel():
+    """an e-ink panel is in use: /etc/glassine/display.conf says anything but kind=drm (spec 016)"""
+    try:
+        for ln in open(os.environ.get("GLASSINE_DISPLAY_CONF", "/etc/glassine/display.conf"), encoding="utf-8"):
+            if ln.strip() == "kind=drm":
+                return False
+    except OSError:
+        pass
+    return True
+
+
+PANEL = _panel()
+# the tabs on the card's right edge: (page, icon, label); the E-ink tab only with a panel
+TABS = [t for t in [("eink", "contrast", "E-ink"), ("apps", "apps", "Apps"), ("power", "battery_5_bar", "Power"),
         ("appearance", "palette", "Appearance"), ("wifi", "wifi", "Wi-Fi"), ("sound", "volume_up", "Sound"),
         ("light", "light_mode", "Light"), ("bt", "bluetooth", "Bluetooth"), ("accounts", "calendar_month", "Accounts"),
         ("keyboard", "keyboard", "Keyboard"),
         ("gestures", "swipe", "Gestures"), ("time", "schedule", "Date & time"), ("storage", "hard_drive", "Storage"), ("about", "info", "About")]
+        if PANEL or t[0] != "eink"]
+FIRST = TABS[0][0]       # the page Settings opens on
 PARENT = {"wifi-net": "wifi", "wifi-new": "wifi", "bt-dev": "bt", "bt-add": "bt", "app": "apps", "origins": "apps", "render-apps": "eink",
           "light-range": "light", "screen-size": "appearance", "time-zone": "time", "time-city": "time-zone",
           "packages": "apps", "pkg-search": "packages", "pkg": "packages", "pkg-changes": "packages",
