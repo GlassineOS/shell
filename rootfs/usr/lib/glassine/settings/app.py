@@ -981,12 +981,27 @@ class Renderer:
         return None, None
 
 
+def first_size():
+    """The window's size before sway has configured it: the output's logical size (the compositor's
+    configure wins as soon as it arrives), the design size W0 x H0 only with no monitor known.
+    A fixed design size here made the first frame the wrong size on any output not at scale 2."""
+    try:
+        d = Gdk.Display.get_default()
+        m = d.get_primary_monitor() or d.get_monitor(0)
+        g = m.get_geometry()
+        if g.width > 0 and g.height > 0:
+            return g.width, g.height
+    except Exception:
+        pass
+    return W0, H0
+
+
 class Window(Gtk.ApplicationWindow):
     def __init__(self, app, ui):
         super().__init__(application=app, title="Settings")
         self.ui = ui
         self.r = Renderer(ui)
-        self.set_default_size(W0, H0)
+        self.set_default_size(*first_size())
         self.area = Gtk.DrawingArea()
         self.area.set_can_focus(True)
         self.area.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK | Gdk.EventMask.KEY_PRESS_MASK |
