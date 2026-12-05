@@ -1,5 +1,5 @@
 #!/bin/sh
-# (see test.sh) inside the container, as root: /src = src, /t = this dir
+# (see test.sh) inside the container, as root: /src = src, /rootfs = rootfs, /t = this dir
 set -u
 C=/sys/fs/cgroup
 # the container's cgroup as a root of its own: processes out of it, the cpu
@@ -39,7 +39,36 @@ def w(n):
     if n.get("app_id")==sys.argv[1]: print(n["pid"], n["id"])
     for c in n.get("nodes",[])+n.get("floating_nodes",[]): w(c)
 w(json.load(sys.stdin))' $1; }
-where() { for g in glassine-bg/frozen glassine-bg glassine-fg init; do grep -qx "$1" $C/$g/cgroup.procs 2>/dev/null && { echo $g; return; }; done; echo "?"; }
+# the cgroup a process is in (its path, without the first "/")
+where() { sed -n 's|^0::/||p' /proc/$1/cgroup 2>/dev/null | grep . || echo "?"; }
+
+# the app groups' helpers, installed as in an image; doas: a setuid stand-in that says
+# who asked ($DOAS_USER), as doas does
+install -m 755 /rootfs/usr/sbin/glassine-app-scope /usr/sbin/glassine-app-scope
+install -m 755 /rootfs/usr/bin/glassine-app-run /usr/bin/glassine-app-run
+printf '#include <pwd.h>\n#include <stdlib.h>\n#include <unistd.h>\nint main(int c, char **v) { struct passwd *p = getpwuid(getuid());\n    if (c < 3 || !p || setenv("DOAS_USER", p->pw_name, 1) || setgid(0) || setuid(0)) return 1;\n    execv(v[2], v + 2); return 127; }\n' > /tmp/doas.c
+gcc -o /usr/bin/doas /tmp/doas.c && chmod 4755 /usr/bin/doas || exit 1
+DH=$(awk -F: '$1 == "desk" { print $6 }' /etc/passwd)
+mkdir -p /usr/share/applications "$DH/.local/share/applications"
+printf '[Desktop Entry]\nType=Application\nName=Notes\nExec=footc\n' > /usr/share/applications/org.example.my-notes.desktop
+printf '[Desktop Entry]\nType=Application\nName=Mine\nExec=footc\n' > "$DH/.local/share/applications/org.example.Mine.desktop"
+S=/usr/sbin/glassine-app-scope
+sleep 600 & PX=$!
+$S 2>/dev/null; expect "app-scope without arguments: usage (exit 2)" "$?" 2
+$S 'org.example/x' $PX 2>/dev/null; expect "app-scope: an id with a slash: refused" "$?" 1
+$S '.hidden' $PX 2>/dev/null; expect "app-scope: an id starting with a dot: refused" "$?" 1
+$S org.example.Nope $PX 2>/dev/null; expect "app-scope: no installed entry of that id: refused" "$?" 1
+$S org.example.Mine $PX 2>/dev/null; expect "app-scope: an entry in a user's own folder only: refused" "$?" 1
+$S org.example.my-notes abc 2>/dev/null; expect "app-scope: not a process id: refused" "$?" 1
+DOAS_USER=desk $S org.example.my-notes $PX 2>/dev/null; expect "app-scope through doas: another user's process: refused" "$?" 1
+expect "app-scope: a refused process stays where it was" "$(where $PX)" "init"
+LX='app-glassine-org.example.my\x2dnotes'
+$S org.example.my-notes $PX; expect "app-scope as root: any process (exit 0)" "$?" 0
+expect "app-scope: the group is inside the process's group, named after the id (- as \\x2d) and the pid" "$(where $PX)" "init/$LX-$PX.scope"
+sleep 600 & PY=$!
+$S org.example.my-notes $PY
+expect "app-scope from an app group: the new group beside it, not inside" "$(where $PY)" "init/$LX-$PY.scope"
+kill $PX $PY; wait $PX $PY 2>/dev/null
 swaymsg -q "workspace number 1; exec foot -a A sleep 600"; sleep 1.2
 swaymsg -q "workspace number 4; exec /tmp/glassine-epdd-desktop -a D sleep 600"; sleep 1.2
 printf 'import os, time\nx = os.urandom(64 << 20)    # 64 MiB of anon memory, not zero pages\ntime.sleep(600)\n' > /tmp/hog.py
@@ -115,6 +144,22 @@ expect "freeze footc: C frozen once demoted (no freeze_after wait)" "$(where $PC
 swaymsg -q "workspace number 3"; sleep 0.5
 expect "C back in front: thawed" "$(where $PC)" "init"
 grep -q "frozen glassine-epdd-d" /tmp/bgprio.log && { echo "FAIL a desktop name was frozen"; fail=1; } || echo "ok   log: the desktop name never frozen"
+# F: started as an app (glassine-app-run, by the desktop user through doas): in a group
+# of its own, whose name goes with it into the background, the freezer and back
+mkdir "$C/init/$LX-99999.scope"       # a group an earlier run of the app left empty
+swaymsg -q "workspace number 6; exec glassine-app-run org.example.my-notes /tmp/footc -a F sleep 600"; sleep 1.5
+set -- $(pid_of F); PF=$1
+LF="$LX-$PF.scope"
+expect "F (glassine-app-run): in its app's group, in front" "$(where $PF)" "init/$LF"
+expect "F runs as the desktop user" "$(awk '/^Uid:/ { print $2 }' /proc/$PF/status)" "1000"
+PFC=$(pgrep -P $PF | head -1)
+expect "F's child: in F's group (inherited)" "$(where $PFC)" "init/$LF"
+expect "app-scope: the empty groups of earlier runs of the app are removed" "$(ls -d $C/init/app-*.scope | wc -l)" "1"
+swaymsg -q "workspace number 2"; sleep 5
+expect "F hidden (freeze footc): frozen, in a group of the same name" "$(where $PF) $(where $PFC)" "glassine-bg/frozen/$LF glassine-bg/frozen/$LF"
+swaymsg -q "workspace number 6"; sleep 0.5
+expect "F back in front: thawed, its group's name kept" "$(where $PF) $(where $PFC)" "init/$LF init/$LF"
+swaymsg -q "workspace number 2"
 # E: a terminal with a root child (doas apk from the settings app), and one more
 # started once E is demoted (it inherits E's group: it records where it started)
 printf '%s\n' '/tmp/asroot sleep 601 &' 'while [ ! -e /tmp/go ]; do sleep 0.2; done' \
@@ -140,6 +185,8 @@ expect "before the stop: A, C, D in the background (or frozen)" "$(hidden $PA) $
 kill $BG; sleep 0.5
 expect "SIGTERM: bgprio exited" "$(kill -0 $BG 2>/dev/null && echo running || echo exited)" "exited"
 expect "SIGTERM: everything back in front" "$(where $PA) $(where $PC) $(where $PD) $(where $PE)" "init init init init"
+expect "SIGTERM: F back in front in its app's group" "$(where $PF)" "init/$LF"
+expect "SIGTERM: no empty app group left behind" "$(ls -d $C/init/app-*.scope $C/glassine-bg/app-*.scope $C/glassine-bg/frozen/app-*.scope $C/glassine-fg/app-*.scope 2>/dev/null | tr '\n' ' ')" "$C/init/$LF "
 grep -q "stopped, everything back in front" /tmp/bgprio.log && echo "ok   log: stopped" || { echo "FAIL no stop log"; fail=1; }
 expect "SIGTERM: the thaw socket removed" "$([ -e /run/glassine-bgprio.sock ] && echo there || echo gone)" "gone"
 $B 2>/tmp/bgprio2.log &

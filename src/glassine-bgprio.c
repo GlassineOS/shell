@@ -29,6 +29,18 @@
  * SCHED_IDLE: autogroups put terminal-started apps in groups of their own, and
  * nice only counts within a group.
  *
+ * App groups (the app model, GlassineOS/docs decision 0019): an app started through
+ * glassine-app-run is in a cgroup of its own, named after its app id
+ * (app-glassine-<App.Id>-<n>.scope), as the last name of its path. That name is the
+ * app's identity for the session's services, so it stays with the process: where
+ * this file says a process moves to a group, one in an app group moves to the
+ * group of the same name inside that group (made when needed; cgroup v2 can neither
+ * move nor rename a cgroup). glassine-bg, glassine-bg/frozen, glassine-fg and the
+ * home group hand their children no controllers, so they may hold processes and app
+ * groups side by side, and an app group is a name only: weight, clamps and the
+ * freeze are its outer group's. App groups left empty are removed on every RESCAN_S
+ * pass and at the exit.
+ *
  * bg_uclamp_max: schedutil adds its 25 % headroom first and clamps after, so
  * with 79 % background work alone never asks for the top frequency of a cluster
  * (79 x 1.25 < 100); how far below the top it lands depends on the CPU's
@@ -260,6 +272,52 @@ static void apply_bg_clamp(void)
     bg_clamp_set = bg_clamp;
 }
 
+/* an app's group: "app-....scope" (see the head of this file) */
+static int is_scope(const char *name)
+{
+    size_t n = strlen(name);
+    return n > 10 && n < 256 && !strncmp(name, "app-", 4) && !strcmp(name + n - 6, ".scope");
+}
+
+/* the app group pid is in: the last name of its cgroup path, "" when that is no app group */
+static void scope_of(int pid, char *leaf, size_t n)
+{
+    char p[64], l[768];
+    leaf[0] = 0;
+    snprintf(p, sizeof p, "/proc/%d/cgroup", pid);
+    FILE *f = fopen(p, "r");
+    while (f && fgets(l, sizeof l, f))
+        if (!strncmp(l, "0::", 3)) {
+            l[strcspn(l, "\n")] = 0;
+            const char *s = strrchr(l + 3, '/');
+            s = s ? s + 1 : l + 3;
+            if (is_scope(s)) snprintf(leaf, n, "%.*s", (int)n - 1, s);
+            break;
+        }
+    if (f) fclose(f);
+}
+
+/* the app groups nobody is in any more, in every group we move processes between
+ * (rmdir refuses one that still has a process) */
+static void sweep_scopes(void)
+{
+    const char *const tiers[] = { home, BG_GROUP, FROZEN_GROUP, FG_GROUP };
+    for (unsigned t = 0; t < sizeof tiers / sizeof *tiers; t++) {
+        char d[320];
+        snprintf(d, sizeof d, CG_ROOT "%s", tiers[t]);
+        DIR *dd = opendir(d);
+        struct dirent *e;
+        if (!dd) continue;
+        while ((e = readdir(dd))) {
+            char p[640];
+            if (!is_scope(e->d_name)) continue;
+            snprintf(p, sizeof p, "%s/%s", d, e->d_name);
+            rmdir(p);
+        }
+        closedir(dd);
+    }
+}
+
 static int setup_cgroup(void)
 {
     char line[256];
@@ -307,13 +365,20 @@ static void set_ioprio(int pid, int idle)
     closedir(d);
 }
 
-/* move a whole process ("" = back to our own cgroup, where the desktop runs) */
+/* move a whole process ("" = back to our own cgroup, where the desktop runs); one in
+ * an app group goes to the group of that name inside `group` */
 static int move_to(int pid, const char *group)
 {
-    char p[544], s[16];
+    char p[1024], s[16], leaf[256];
     if (!*group) group = home;
     snprintf(s, sizeof s, "%d", pid);
-    snprintf(p, sizeof p, CG_ROOT "%s/cgroup.procs", group);
+    scope_of(pid, leaf, sizeof leaf);
+    if (*leaf) {
+        snprintf(p, sizeof p, CG_ROOT "%s/%s", group, leaf);
+        if (mkdir(p, 0755) && errno != EEXIST) return -1;
+        snprintf(p, sizeof p, CG_ROOT "%s/%s/cgroup.procs", group, leaf);
+    } else
+        snprintf(p, sizeof p, CG_ROOT "%s/cgroup.procs", group);
     return write_str(p, s);
 }
 
@@ -458,7 +523,12 @@ static int still_frozen(int pid, int pidfd)
     snprintf(p, sizeof p, "/proc/%d/cgroup", pid);
     FILE *f = fopen(p, "r");
     while (f && fgets(l, sizeof l, f))
-        if (!strncmp(l, "0::", 3)) { l[strcspn(l, "\n")] = 0; in = !strcmp(l + 3, FROZEN_GROUP); break; }
+        if (!strncmp(l, "0::", 3)) {
+            l[strcspn(l, "\n")] = 0;
+            in = !strcmp(l + 3, FROZEN_GROUP) ||    /* or in an app group inside it */
+                 (!strncmp(l + 3, FROZEN_GROUP "/", sizeof FROZEN_GROUP) && is_scope(l + 3 + sizeof FROZEN_GROUP));
+            break;
+        }
     if (f) fclose(f);
     return in && !syscall(SYS_pidfd_send_signal, pidfd, 0, NULL, 0);
 }
@@ -637,33 +707,47 @@ static void park_due(void)
     logf_("parking %s (%d): %d process(es) -> glassine-zram park", comm[owner], owner, n - 2);
 }
 
-static void read_group(const char *group, char mark)
+/* the processes of the cgroup at path dir: arr[pid] = mark (bg: also when they got there) */
+static void read_cg(const char *dir, char *arr, char mark, int bg)
 {
-    char p[320], line[32];
-    snprintf(p, sizeof p, CG_ROOT "%s/cgroup.procs", group);
+    char p[1024], line[32];
+    snprintf(p, sizeof p, "%s/cgroup.procs", dir);
     FILE *f = fopen(p, "r");
     if (!f) return;
     while (fgets(line, sizeof line, f)) {
         int pid = atoi(line);
         if (pid > 0 && pid < pid_max) {
-            inbg[pid] = mark;
-            if (bgsince[pid] == 0) bgsince[pid] = now();
+            arr[pid] = mark;
+            if (bg && bgsince[pid] == 0) bgsince[pid] = now();
         }
     }
     fclose(f);
 }
 
+/* a group's processes: its own and those of the app groups inside it */
+static void read_tier(const char *group, char *arr, char mark, int bg)
+{
+    char d[320];
+    snprintf(d, sizeof d, CG_ROOT "%s", group);
+    read_cg(d, arr, mark, bg);
+    DIR *dd = opendir(d);
+    struct dirent *e;
+    if (!dd) return;
+    while ((e = readdir(dd))) {
+        char p[640];
+        if (!is_scope(e->d_name)) continue;
+        snprintf(p, sizeof p, "%s/%s", d, e->d_name);
+        read_cg(p, arr, mark, bg);
+    }
+    closedir(dd);
+}
+
+static void read_group(const char *group, char mark) { read_tier(group, inbg, mark, 1); }
+
 static void read_fg(void)
 {
-    char line[32];
     memset(infg, 0, pid_max);
-    FILE *f = fopen(CG_ROOT FG_GROUP "/cgroup.procs", "r");
-    if (!f) return;
-    while (fgets(line, sizeof line, f)) {
-        int pid = atoi(line);
-        if (pid > 0 && pid < pid_max) infg[pid] = 1;
-    }
-    fclose(f);
+    read_tier(FG_GROUP, infg, 1, 0);
 }
 
 static void read_bg(void)
@@ -682,6 +766,7 @@ static void release_all(void)
         if (inbg[pid]) promote(pid, 0);
         if (infg[pid] && !move_to(pid, "")) infg[pid] = 0;
     }
+    sweep_scopes();
 }
 
 /* ---- the desktop's own processes ---------------------------------------- */
@@ -1359,6 +1444,7 @@ int main(int argc, char **argv)
         } else if (now() >= next) {
             read_conf();
             pass(1);
+            sweep_scopes();
             writeback_due();
             park_due();
             next = now() + RESCAN_S;
