@@ -1126,7 +1126,7 @@ def hibernate_ready(hib=HIBERNATE, deploy=DEPLOY_CONF):
 
 
 CORE_PKGS = ("foot", "thunar", "nautilus", "gnome-software", "glassine-settings", "glassine-settings")
-CORE_IDS = ("io.github.kolunmi.Bazaar", "org.gnome.Software", "org.gnome.Nautilus", "thunar", "foot", "glassine-settings")
+CORE_IDS = ("io.github.kolunmi.Bazaar", "org.gnome.Software", "org.gnome.Nautilus", "thunar", "foot", "org.glassine.Settings")
 SETUP_CONF, PACKS_CONF = "/etc/glassine/setup.conf", "/usr/share/glassine/setup/packs.conf"
 
 

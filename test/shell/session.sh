@@ -55,7 +55,7 @@ printf '[Desktop Entry]\nType=Application\nName=Quiet\nExec=true\nIcon=utilities
 # Settings: runs once (a second start turns its page, here: a second foot, closed by the test);
 # it maps after a moment, as a real app does (a window before its placeholder takes the screen it was started on)
 printf '#!/bin/sh\nsleep 0.5\nexec foot -a glassine-settings sleep 600\n' > $HOME/settings-standin; chmod +x $HOME/settings-standin
-printf '[Desktop Entry]\nType=Application\nName=Settings\nExec=%s/settings-standin\nIcon=preferences-system-symbolic\nSingleMainWindow=true\n' "$HOME" > $HOME/.local/share/applications/glassine-settings.desktop
+printf '[Desktop Entry]\nType=Application\nName=Settings\nExec=%s/settings-standin\nIcon=preferences-system-symbolic\nSingleMainWindow=true\nStartupWMClass=glassine-settings\n' "$HOME" > $HOME/.local/share/applications/org.glassine.Settings.desktop
 
 cat > /tmp/sway-$O.conf <<C
 output HEADLESS-1 resolution $RES scale 2 bg #ffffff solid_color
@@ -80,7 +80,10 @@ WL=$XDG_RUNTIME_DIR/wayland-1
 export GLASSINE_HOME_APP_ID=test-home
 XDG_RUNTIME_DIR=$RT2 WAYLAND_DISPLAY=$WL $B/glassine-swayd -v 2>/out/swayd-$O.log &
 SWAYDPID=$!
-GLASSINE_SHELL_HITS=$HITS $B/glassine-shell -v >$L 2>&1 &
+# every launch goes through the app helper (glassine-app-run: the app's own group): a stand-in
+# that logs the app id and the pid it becomes the command with
+printf '#!/bin/sh\necho "$$ $*" >> /tmp/app-run.log\nshift\nexec "$@"\n' > /tmp/app-run; chmod +x /tmp/app-run; rm -f /tmp/app-run.log
+GLASSINE_APP_RUN=/tmp/app-run GLASSINE_SHELL_HITS=$HITS $B/glassine-shell -v >$L 2>&1 &
 SHELLPID=$!
 mkfifo $XDG_RUNTIME_DIR/vptr
 $B/vptr $XDG_RUNTIME_DIR/vptr $LW $LH 2>/out/vptr-$O.log &
@@ -389,7 +392,10 @@ kill $TP; rm -f /run/glassine-bgprio.sock /tmp/thaw.log
 key Escape; sleep 0.5
 mark; $B/glassine-shell launch quiet new; sleep 1; sent "launch ID new: next new before the app" "next new"
 mark; $B/glassine-shell launch quiet here; sleep 1; sent "launch ID here: next here" "next here"
+rm -f /tmp/app-run.log
 mark; $B/glassine-shell launch extra new; sleep 3
+expect "launch: through glassine-app-run, as the app's desktop id, its command line after it" "$(cut -d' ' -f2- /tmp/app-run.log)" "extra foot -a extra sleep 600"
+expect "launch through glassine-app-run: the placeholder's pid is the app's" "$(grep -c "placeholder for Extra.* $(cut -d' ' -f1 /tmp/app-run.log)\b" $L)" "1"
 sent "launch ID new: next new reaches glassine-swayd" "next new"
 expect "launch ID new: next new is sent before the placeholder is made" "$(grep -o 'tile: next new\|placeholder for Extra' $L | tail -2 | cut -c1-4 | tr '\n' ' ')" "tile plac "
 expect "launch ID new: the new window gets a screen of its own" "$(swaymsg -t get_tree -r | python3 -c '

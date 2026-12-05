@@ -119,7 +119,7 @@ class Agent:
                                    "org.freedesktop.Notifications", "Notify",
                                    GLib.Variant("(susssasa{sv}i)", ("Wi-Fi", 0, "network-wireless-symbolic", title, body,
                                                                     ["default", "Enter password"],
-                                                                    {"desktop-entry": GLib.Variant("s", "glassine-settings")}, 0)),
+                                                                    {"desktop-entry": GLib.Variant("s", "org.glassine.Settings")}, 0)),
                                    None, Gio.DBusCallFlags.NONE, 5000, None)
             self.notices[uuid] = (r.unpack()[0], ssid, eap)
             log("notice", r.unpack()[0], title)

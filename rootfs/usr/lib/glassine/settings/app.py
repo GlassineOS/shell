@@ -51,7 +51,7 @@ OUTLINE = os.environ.get("GLASSINE_SETTINGS_OUTLINE") == "1"   # draw the widget
 RUN = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
 THEME_FILE = RUN + "/glassine-shell.theme"
 TOPICS = [t[0] for t in pages.TABS]
-# the pages Settings opens on from its command line (glassine-shell launch glassine-settings new PAGE,
+# the pages Settings opens on from its command line (glassine-shell launch org.glassine.Settings new PAGE,
 # spec 001 FR-045): the tabs and the sub-pages that need nothing chosen first; a tab's section as "power#2"
 START = TOPICS + ["packages", "pkg-updates", "pkg-changes", "origins", "render-apps", "light-range", "time-zone", "bt-add", "accounts"]
 START_ALIAS = {"network": "wifi", "bluetooth": "bt", "display": "eink", "clock": "time", "updates": "pkg-updates"}

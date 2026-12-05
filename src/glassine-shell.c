@@ -2799,9 +2799,24 @@ static int unboost_tree(pid_t root)
     return n;
 }
 
-static pid_t run_launch(char **argv)
+/* starts argv as the app ID (its desktop id), detached; its pid (0: unknown). Through
+ * glassine-app-run where that is installed ($GLASSINE_APP_RUN: another one): the app runs in a
+ * group of its own, named after its id, which the session's services know it by (the app model,
+ * GlassineOS/docs decision 0019). The pid is the app's all the same: the helper becomes it */
+#define APP_RUN "/usr/bin/glassine-app-run"
+static pid_t run_launch(const char *id, char **argv)
 {
     app_env();
+    const char *ar = getenv("GLASSINE_APP_RUN");
+    if (!ar || !*ar) ar = APP_RUN;
+    char **wrapped = NULL;
+    if (!access(ar, X_OK)) {
+        guint n = g_strv_length(argv);
+        wrapped = g_new0(char *, n + 3);
+        wrapped[0] = (char *)ar;
+        wrapped[1] = (char *)id;
+        memcpy(wrapped + 2, argv, n * sizeof *argv);
+    }
     if (verbose) {
         gchar *j = g_strjoinv("\" \"", argv);
         LOG("run: \"%s\"", j);
@@ -2827,6 +2842,7 @@ static pid_t run_launch(char **argv)
             dup2(fd, 0); dup2(fd, 1);
             for (int i = 3; i < 256; i++) if (i != ef[1]) close(i);
             if (bmin && set_umin(0, bmin)) bmin = 0;
+            if (wrapped) execv(ar, wrapped);    /* (not there after all: started without it) */
             execvp(argv[0], argv);          /* never a shell: a file name stays one word (FR-046) */
             int e = errno;
             if (ef[1] >= 0 && write(ef[1], &e, sizeof e) != sizeof e) {}
@@ -2857,6 +2873,7 @@ static pid_t run_launch(char **argv)
         waitpid(p, NULL, 0);
     }
     if (pf[0] >= 0) close(pf[0]);
+    g_free(wrapped);
     return g > 0 ? g : 0;
 }
 
@@ -2942,7 +2959,7 @@ static char **launch_argv(const App *a, const char *arg)
  * other app an absolute path of a regular file that is there (FR-045, FR-047). The page names are
  * Settings' own (settings/app.py: TOPICS, START, START_ALIAS; test/settings/files.py checks that
  * these lists are the same): a tab or sub-page, an alias, a tab's section as "power#2" */
-#define SETTINGS_ID "glassine-settings"
+#define SETTINGS_ID "org.glassine.Settings"   /* its desktop entry's name = its app id; the window says glassine-settings */
 static const char *const SETTINGS_TABS[] = { /* TOPICS */
     "eink", "apps", "power", "appearance", "wifi", "sound", "light", "bt", "accounts", "keyboard", "gestures", "time",
     "storage", "about", NULL };
@@ -2995,7 +3012,7 @@ static const char *launch_arg_bad(const App *a, const char *arg)
  * said; frees argv */
 static void launch_run(App *a, char **argv)
 {
-    be_placeholder(a, run_launch(argv));
+    be_placeholder(a, run_launch(a->id, argv));
     g_strfreev(argv);
     /* recent: this one first */
     char p[512], l[128], buf[4096];
@@ -3041,7 +3058,7 @@ static void launch_where(App *a, const char *where, const char *arg)
      * and exits, so no "next" and no placeholder (it would hold an empty screen): run
      * it all the same, then go to the window it has */
     if (a->single && focus_window_of(a)) {
-        run_launch(argv);
+        run_launch(a->id, argv);
         g_strfreev(argv);
         LOG("launch %s: runs once and has a window: focused, no new place", a->id);
         return;
@@ -3321,7 +3338,7 @@ static void raise_settings(void)
     be_read_desktop();
     for (int k = 0; k < ncl; k++) {
         const App *ap = app_of(cl[k].w);
-        if (!ap || strcmp(ap->id, "glassine-settings")) continue;
+        if (!ap || strcmp(ap->id, "org.glassine.Settings")) continue;
         if (cl[k].desk < 0) { be_restore(cl[k].w); return; }
         if (cl[k].desk != curdesk) be_goto_desk(cl[k].desk);
         be_activate(cl[k].w);

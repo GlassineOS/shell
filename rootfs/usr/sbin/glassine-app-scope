@@ -1,0 +1,63 @@
+#!/bin/sh
+# glassine-app-scope APP_ID PID: puts the process PID into the app group of APP_ID
+# (the app model, GlassineOS/docs decision 0019). Root's half of glassine-app-run,
+# which desktop users run through doas (etc/doas.d/glassine.conf).
+#
+# The group is a cgroup v2 group named app-glassine-<App.Id>-<PID>.scope (the form
+# systemd's launchers use; a "-" of the id is written \x2d), made inside the group
+# PID is in now; from an app group, beside it. The session's services read an app's
+# id from the last name of its cgroup path, and glassine-bgprio keeps that name when
+# it moves the process between its groups. Empty app groups of the same id found
+# there are removed.
+#
+# The cgroup tree is root's and no part of it is handed to a user, so this is the
+# only way into an app group. What it accepts:
+#   APP_ID  letters, digits, "." "_" "-", at most 200 characters, with a desktop
+#           entry APP_ID.desktop in /usr/share/applications or
+#           /usr/local/share/applications (root's folders; a user's own are not read)
+#   PID     through doas: a process of the user who asked ($DOAS_USER); root: any
+# It is a naming convention, not a boundary: whoever runs programs as that user can
+# start one under an installed app's id.
+# Exit 0 moved, 1 not moved (says why), 2 usage.
+set -u
+C=/sys/fs/cgroup
+APPS="/usr/share/applications /usr/local/share/applications"
+no() { echo "glassine-app-scope: $*" >&2; exit 1; }
+[ $# -eq 2 ] || { echo "usage: glassine-app-scope APP_ID PID" >&2; exit 2; }
+id=$1 pid=$2
+case $id in '' | [!A-Za-z0-9]* | *[!A-Za-z0-9._-]*) no "not an app id: $id" ;; esac
+[ ${#id} -le 200 ] || no "not an app id: too long"
+case $pid in '' | *[!0-9]* | 0*) no "not a process id: $pid" ;; esac
+[ ${#pid} -le 10 ] || no "not a process id: $pid"
+entry=
+for d in $APPS; do
+    [ -f "$d/$id.desktop" ] && entry=$d/$id.desktop && break
+done
+[ -n "$entry" ] || no "no installed app $id (no $id.desktop in $APPS)"
+[ -r "/proc/$pid/status" ] || no "no process $pid"
+if [ -n "${DOAS_USER:-}" ]; then
+    want=$(id -u "$DOAS_USER" 2>/dev/null) || no "no user $DOAS_USER"
+    # Uid: real, effective, saved, file -- all the asker's
+    have=$(awk '/^Uid:/ { print ($2 == $3 && $3 == $4 && $4 == $5) ? $2 : "mixed" }' "/proc/$pid/status" 2>/dev/null)
+    [ "$have" = "$want" ] || no "process $pid is not $DOAS_USER's"
+fi
+cg=$(sed -n 's/^0:://p' "/proc/$pid/cgroup" 2>/dev/null)
+[ -n "$cg" ] || no "process $pid has no cgroup v2 group"
+case $cg in *..*) no "process $pid is outside this cgroup tree" ;; esac
+case ${cg##*/} in app-*.scope) cg=${cg%/*} ;; esac
+[ "$cg" = / ] && cg=
+[ -d "$C$cg" ] || no "no cgroup v2 tree at $C"
+esc=$(printf '%s' "$id" | sed 's/-/\\x2d/g')
+dir=$C$cg/app-glassine-$esc-$pid.scope
+for old in "$C$cg/app-glassine-$esc-"*.scope; do
+    [ "$old" != "$dir" ] && [ -d "$old" ] && rmdir "$old" 2>/dev/null
+done
+# (a group made here can be removed as empty before the process is in: again)
+n=0
+while [ $n -lt 3 ]; do
+    mkdir "$dir" 2>/dev/null || [ -d "$dir" ] || break
+    if { echo "$pid" > "$dir/cgroup.procs"; } 2>/dev/null; then exit 0; fi
+    n=$((n + 1))
+done
+rmdir "$dir" 2>/dev/null
+no "can't move process $pid into $dir"

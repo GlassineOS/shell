@@ -124,7 +124,7 @@ for i in $(seq 50); do [ -e /tmp/.X11-unix/X91 ] && break; sleep 0.2; done
 DISPLAY=:91 GDK_BACKEND=x11 GDK_SCALE=2 GDK_DPI_SCALE=1.5 timeout -s KILL 300 python3 /t/dpi.py $P 2>/out/err.txt || { fail=1; cat /out/err.txt; }
 DISPLAY=:91 GDK_BACKEND=x11 timeout -s KILL 120 python3 /t/accounts_im.py $P 2>/out/err.txt || { fail=1; cat /out/err.txt; }
 kill $xv 2>/dev/null
-# Settings opened on the page Home asks for (glassine-shell launch glassine-settings new updates)
+# Settings opened on the page Home asks for (glassine-shell launch org.glassine.Settings new updates)
 for t in ${THEMES:-white}; do
     python3 $S --demo --render /out/shots/$t-start-updates.png --page pkg-updates --theme $t 2>/out/err.txt || { echo "FAIL $t pkg-updates"; cat /out/err.txt; fail=1; }
 done
