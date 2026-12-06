@@ -177,8 +177,13 @@ class Real(Demo):
         s.net, s.joined, s.wpw = None, self._current_ssid(), ""
         rec = [p["id"] for p in self._packs if p.get("rec")]
         s.packs = [p for p in (conf.get("packs") or "").split() if any(q["id"] == p for q in self._packs)] or rec
-        s.layout = conf.get("layout") or ("de" if _read("/etc/glassine/osk-layers").startswith("german") else "en-us")
-        s.lang = conf.get("language") or s.lang
+        # the installer's answers (spec 018) select the language and the layout where the setup offers
+        # them; what setup.conf holds wins
+        ans = N.installer_answers()
+        lang = {c.lower(): c for c, _, _ in D.LANGS}.get(ans.get("language", ""))
+        kbd = ans.get("keyboard") if ans.get("keyboard") in [l for l, _, _ in D.LAYOUTS] else None
+        s.layout = conf.get("layout") or kbd or ("de" if _read("/etc/glassine/osk-layers").startswith("german") else "en-us")
+        s.lang = conf.get("language") or lang or s.lang
         s.voice = conf.get("voice") or s.voice
         # what the steps not asked again keep: the zone, NTP, the desktop user's clock + OSK
         self._zone = _read("/etc/timezone") or conf.get("zone") or "UTC"

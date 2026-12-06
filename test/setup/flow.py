@@ -157,9 +157,37 @@ check(r.max_scroll == 0, "look: at Default in portrait nothing moves (%d)" % r.m
 import os  # noqa: E402
 import time  # noqa: E402
 
-rb = backend.Real()
-rb._idle = staticmethod(lambda fn: fn())          # no main loop: run at once
-rapp = A.Setup(rb, lambda: None)
+# the installer's answers (spec 018): selected, the steps still asked; unknown ids and `none` change nothing
+os.makedirs("/etc/glassine", exist_ok=True)
+
+
+def start_real(answers):
+    if answers is None:
+        os.path.exists("/etc/glassine/settings-applied") and os.remove("/etc/glassine/settings-applied")
+    else:
+        open("/etc/glassine/settings-applied", "w").write(answers)
+    b = backend.Real()
+    b._idle = staticmethod(lambda fn: fn())
+    return A.Setup(b, lambda: None)
+
+
+a0 = start_real(None)
+check(a0.s.layout == "en-us" and a0.s.lang == "en-GB", "real: no installer answers: US layout, the default language (%s, %s)" % (a0.s.layout, a0.s.lang))
+a1 = start_real("language=de\nkeyboard=de\n")
+check(a1.s.layout == "de" and a1.s.lang == "de", "real: installer answers de/de preselected (%s, %s)" % (a1.s.layout, a1.s.lang))
+check("location" in a1.steps and "keyboard" in a1.steps, "real: the Location and Keyboard steps are still asked (%s)" % " ".join(a1.steps))
+a2 = start_real("language=en-us\nkeyboard=en-gb\n")
+check(a2.s.layout == "en-gb" and a2.s.lang == "en-US", "real: en-us language matches the setup's code case-insensitively (%s, %s)" % (a2.s.layout, a2.s.lang))
+a3 = start_real("language=es\nkeyboard=es\n")
+check(a3.s.layout == "en-us" and a3.s.lang == "es", "real: a layout the setup lacks is left alone, the language kept (%s, %s)" % (a3.s.layout, a3.s.lang))
+a4 = start_real("none\n")
+check(a4.s.layout == "en-us" and a4.s.lang == "en-GB", "real: `none` changes nothing (%s, %s)" % (a4.s.layout, a4.s.lang))
+open("/etc/glassine/setup.conf", "w").write("language=fr\nlayout=fr\n")
+a5 = start_real("language=de\nkeyboard=de\n")
+check(a5.s.layout == "fr" and a5.s.lang == "fr", "real: setup.conf wins over the installer's answers (%s, %s)" % (a5.s.layout, a5.s.lang))
+os.remove("/etc/glassine/setup.conf")
+rapp = start_real(None)
+rb = rapp.be
 s = rapp.s
 check(len(rapp.packs) == 5 and all(p["status"] == "offered" for p in rapp.packs), "real: the 5 offered packs (%d)" % len(rapp.packs))
 check(s.packs == ["web"], "real: the suggested pack preselected (%s)" % s.packs)
