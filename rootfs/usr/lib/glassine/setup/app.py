@@ -925,12 +925,27 @@ class Renderer:
             P.rule(self.cr, x, y, w, k["sep"])
 
 
+def first_size():
+    """The window's size before sway has configured it: the output's logical size (the compositor's
+    configure wins as soon as it arrives), the design size W0 x H0 only with no monitor known.
+    A fixed design size here made the first frame the wrong size on any output not at scale 2."""
+    try:
+        d = Gdk.Display.get_default()
+        m = d.get_primary_monitor() or d.get_monitor(0)
+        g = m.get_geometry()
+        if g.width > 0 and g.height > 0:
+            return g.width, g.height
+    except Exception:
+        pass
+    return W0, H0
+
+
 class Window(Gtk.Window):
     def __init__(self, app):
         super().__init__(title="GlassineOS setup")
         self.app = app
         self.r = Renderer(app)
-        self.set_default_size(W0, H0)
+        self.set_default_size(*first_size())
         self.area = Gtk.DrawingArea()
         self.area.set_can_focus(True)
         self.area.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK | Gdk.EventMask.KEY_PRESS_MASK |
