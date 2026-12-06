@@ -176,6 +176,9 @@ check(a0.s.layout == "en-us" and a0.s.lang == "en-GB", "real: no installer answe
 a1 = start_real("language=de\nkeyboard=de\n")
 check(a1.s.layout == "de" and a1.s.lang == "de", "real: installer answers de/de preselected (%s, %s)" % (a1.s.layout, a1.s.lang))
 check("location" in a1.steps and "keyboard" in a1.steps, "real: the Location and Keyboard steps are still asked (%s)" % " ".join(a1.steps))
+import subprocess  # noqa: E402
+out = subprocess.run([sys.executable, P + "/rootfs/usr/bin/glassine-setup", "--prefill"], capture_output=True, text=True).stdout.split("\n")
+check(out[:2] == ["language=de", "layout=de"] and "keyboard" in out[2], "real: glassine-setup --prefill says what it opens with (%s)" % out)
 a2 = start_real("language=en-us\nkeyboard=en-gb\n")
 check(a2.s.layout == "en-gb" and a2.s.lang == "en-US", "real: en-us language matches the setup's code case-insensitively (%s, %s)" % (a2.s.layout, a2.s.lang))
 a3 = start_real("language=es\nkeyboard=es\n")

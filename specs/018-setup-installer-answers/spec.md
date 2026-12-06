@@ -29,7 +29,8 @@ and a change is just as easy.
   without it: the layout the OSK configuration implies, else US, and its default language.
 - **FR-004**: What `setup.conf` already holds wins over the installer's answers: a setup that
   has run once (and asks again only what a reset removed) keeps the person's own choices.
-- **FR-005**: The setup only reads the file. It writes the person's confirmed choices to
+- **FR-005**: `glassine-setup --prefill` prints the language, layout and steps the setup would open with, without a window, so that a test of a whole system can see them; `glassine-setup --render OUT.png --step S` (without `--demo`) draws that step from the real system's state.
+- **FR-006**: The setup only reads the file. It writes the person's confirmed choices to
   `setup.conf` and the places it always wrote them to, as before.
 
 ## Success criteria
