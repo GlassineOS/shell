@@ -24,8 +24,15 @@ FAILED=/run/glassine-session-failed
 # /run/glassine-setup.needs: the list for the setup (root reads the saved Wi-Fi);
 # /run/glassine-setup.active: for the health check while it runs.
 setup_needs() { [ -x /usr/bin/glassine-setup ] && /usr/bin/glassine-setup --needs 2>/dev/null; }
+# /run/glassine/no-setup (spec 017): the system that started this session says it has no setup
+# (a live session: its account is made for it); the file exists only for the running system.
 N=
-getent passwd glassine-setup >/dev/null && N=$(setup_needs)
+if [ -e /run/glassine/no-setup ]; then
+    echo "glassine-session: $(date) /run/glassine/no-setup: no first-run setup"
+    [ -n "$U" ] || echo "glassine-session: no account; running as the default name"
+else
+    getent passwd glassine-setup >/dev/null && N=$(setup_needs)
+fi
 if [ -n "$N" ]; then
     trap 'pkill -u glassine-setup 2>/dev/null; rm -f /run/glassine-setup.active; exit 0' TERM INT
     tries=0
