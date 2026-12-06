@@ -1,7 +1,10 @@
 #!/usr/bin/python3
 """glassine-setup: the first-run setup (see /usr/lib/glassine/setup/app.py).
     glassine-setup --needs      print what is still missing (needs.py), one per line;
-                                nothing = the setup has nothing to ask"""
+                                nothing = the setup has nothing to ask
+    glassine-setup --prefill    print what the setup would open with, `language=`, `layout=` and
+                                `steps=` (spec 018: the installer's answers selected); no window
+    glassine-setup --render OUT.png --step S   the real system's step as a picture (no --demo)"""
 import os
 import sys
 # the package beside this script (…/bin -> …/lib/glassine: the device, or a checkout); the voices
@@ -10,6 +13,11 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..
 if sys.argv[1:2] == ["--needs"]:
     from setup.needs import needs  # noqa: E402
     print("\n".join(needs()))
+    sys.exit(0)
+if sys.argv[1:2] == ["--prefill"]:
+    from setup import app as A, backend  # noqa: E402
+    st = A.Setup(backend.Real(), lambda: None)
+    print("language=%s\nlayout=%s\nsteps=%s" % (st.s.lang, st.s.layout, ",".join(st.steps)))
     sys.exit(0)
 from setup.app import main  # noqa: E402
 

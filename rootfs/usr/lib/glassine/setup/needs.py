@@ -49,6 +49,21 @@ def read_conf(path=SETUP_CONF):
     return out
 
 
+def installer_answers():
+    """the language and keyboard layout the installer's answers left in
+    /etc/glassine/settings-applied (spec 018): {"language": ID, "keyboard": ID}, the keys it has
+    (the file holds `none` when there was no record)"""
+    out = {}
+    try:
+        for line in open(p("/etc/glassine/settings-applied"), encoding="utf-8"):
+            k, _, v = line.strip().partition("=")
+            if k in ("language", "keyboard") and v:
+                out[k] = v.lower()
+    except OSError:
+        pass
+    return out
+
+
 def desktop_user():
     """(name, home) of the first account with a uid in [1000, 65534), or None"""
     try:
