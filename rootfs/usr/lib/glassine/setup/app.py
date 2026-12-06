@@ -45,7 +45,7 @@ STEPS = needs_mod.ALL_STEPS                       # every step; Setup.steps = th
 SNAMES = {"welcome": "Welcome", "look": "Look", "location": "Location", "keyboard": "Keyboard", "network": "Network",
           "account": "Account", "software": "Software", "review": "Review"}
 PAGES = {
-    "welcome": ("Welcome to GlassineOS", "A Linux system for e-ink tablets. Setup takes about five minutes, and nothing is written until the last step."),
+    "welcome": ("Welcome to GlassineOS", "A Linux system for reading, writing and notes. Setup takes about five minutes, and nothing is written until the last step."),
     "look": ("Choose a look", "The voice sets type, edges and words. This page already follows your choice."),
     "location": ("Where are you?", "Sets the time zone, the clock and how dates and numbers are written."),
     "keyboard": ("Keyboard layout", "For an attached keyboard and the on-screen one. Keys you type light up below."),
