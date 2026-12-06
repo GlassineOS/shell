@@ -1073,6 +1073,16 @@ def _int(s, default):
         return default
 
 
+def machine_model(dmi="/sys/class/dmi/id/product_name", dt="/proc/device-tree/model"):
+    """the machine's model for About: the firmware's product name (DMI, a PC), else the
+    device tree's model (a tablet), else a dash"""
+    for path in (dmi, dt):
+        m = read(path).replace("\0", "").strip()
+        if m and m.lower() not in ("default string", "to be filled by o.e.m.", "system product name"):
+            return m
+    return "–"
+
+
 def read_int(path, default=0):
     try:
         return int(read(path, str(default)))
@@ -2349,7 +2359,7 @@ class Real(Base):
         ip = ""
         if self.conn and self.wifi_dev:
             ip = self.net_info(self.conn)["ip"]
-        return [("Model", "E-ink tablet"), ("Hostname", os.uname().nodename),
+        return [("Model", machine_model()), ("Hostname", os.uname().nodename),
                 ("Kernel", os.uname().release), ("Boot slot", slot.group(1).upper() if slot else "–"),
                 ("Image", read("/etc/glassine-ml-id") or "–"), ("Battery health", self.batt.get("health_v", "–")),
                 ("IP address", ip or "–"), ("Uptime", uptime)]

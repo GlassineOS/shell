@@ -14,6 +14,10 @@ out=$(GLASSINE_DISPLAY_CONF=/t/display-drm.conf PYTHONPATH=$P/rootfs/usr/lib/gla
 [ "$out" = "False apps False" ] && echo "ok   kind=drm: no E-ink tab, opens on apps" || { echo "FAIL kind=drm tabs: $out"; fail=1; }
 out=$(GLASSINE_DISPLAY_CONF=/nonexistent PYTHONPATH=$P/rootfs/usr/lib/glassine:/ui/python python3 -c 'import settings.pages as p; print(p.PANEL, p.FIRST)' 2>&1)
 [ "$out" = "True eink" ] && echo "ok   no display.conf: the E-ink tab first" || { echo "FAIL default tabs: $out"; fail=1; }
+# About > Model: the DMI product name on a PC, else the device tree's model, else a dash
+printf 'Surface Go 3\n' > /tmp/dmi; printf 'Boox Note Air\0' > /tmp/dt; : > /tmp/none
+out=$(PYTHONPATH=$P/rootfs/usr/lib/glassine:/ui/python python3 -c 'import settings.backend as b; print(b.machine_model("/tmp/dmi", "/tmp/dt"), "|", b.machine_model("/tmp/none", "/tmp/dt"), "|", b.machine_model("/tmp/none", "/tmp/none"))' 2>&1)
+[ "$out" = "Surface Go 3 | Boox Note Air | –" ] && echo "ok   About model: DMI, then device tree, then a dash" || { echo "FAIL About model: $out"; fail=1; }
 # the design's tiled windows: the panel 702x884, halves with a 2 px gap
 # (land: the panel turned, below the bar; opt-in: WINS="... land")
 size() { case $1 in full) echo 702x884 ;; column) echo 350x884 ;; row) echo 702x441 ;; quarter) echo 350x441 ;; land) echo 936x650 ;; lhalf) echo 462x650 ;; esac; }
