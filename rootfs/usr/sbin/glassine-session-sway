@@ -408,8 +408,11 @@ start_sway() {
         [ "$REN" = gles2 ] && [ ! -e /etc/glassine/gpu-app-nol4 ] && GL="$GL GLASSINE_APP_FD_L4=1"
         # grey: also the input matrices for its output transform (sway/config includes it)
         rm -f /run/glassine-sway-input.conf
+        # the panel's touch and pen mapping first (a PC gets its own below), the grey
+        # matrices after it override it
+        cat /usr/share/glassine/sway/input-epd.conf > /run/glassine-sway-input.conf
         [ "$REN" = gles2 ] && [ -e /etc/glassine/sway-grey ] && GL="$GL GLASSINE_EPD_GREY=1" &&
-            ln -s /usr/share/glassine/sway/input-grey.conf /run/glassine-sway-input.conf
+            cat /usr/share/glassine/sway/input-grey.conf >> /run/glassine-sway-input.conf
         # its formula (wlroots 0003): luminance unless eink.conf says @grey=luma (glassine-epdd-desktop's
         # own XRGB frames follow @grey live; sway's grey output only at its start)
         [ "$REN" = gles2 ] && [ -e /etc/glassine/sway-grey ] && ! grep -qs '^@grey=luma$' /etc/glassine/eink.conf &&
@@ -429,6 +432,10 @@ start_sway() {
     # a PC: the Adreno 509's workarounds above (Mesa debug flags, the panel's grey output)
     # and our Flatpak GL extension don't apply; the apps get the system's Mesa as it is
     if [ -n "$DRM" ]; then
+        # touch and pen go to the built-in panel with identity calibration (the sway configs
+        # include this file; the panel's EPD-1 mapping does not exist here)
+        rm -f /run/glassine-sway-input.conf
+        cat /usr/share/glassine/sway/input-pc.conf > /run/glassine-sway-input.conf
         GL="GDK_DISABLE=gl,vulkan GSK_RENDERER=cairo"
         [ "$REN" = gles2 ] && GL="GDK_DISABLE=vulkan GSK_RENDERER=ngl"
     fi

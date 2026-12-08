@@ -30,9 +30,17 @@ compositor's frames go. The system says which kind of display it has in
 - **FR-004**: Both sway configurations include `/etc/glassine/sway.d/*.conf`, after their
   own lines, for what a device's stage says about its outputs (scale, transform). No
   such file is needed.
+- **FR-005**: Touch and the pen follow the display kind. On `kind=epd` (also without the
+  file) both are mapped to the panel's output `EPD-1` with the panel's rotation matrices.
+  On `kind=drm` no `EPD-1` mapping exists: both are mapped to the built-in screen (the
+  first `eDP-*`, `LVDS-*` or `DSI-*` output, also when it is not the only one) with identity
+  calibration, and stay unmapped (sway's default: the whole layout) when the PC has no
+  built-in screen.
 
 ## Success criteria
 
 - **SC-001**: A test runs the session script with and without `kind=drm` and shows the
   difference of FR-002 and that the e-ink session is unchanged.
+- **SC-003**: The same test shows FR-005: the e-ink session's input configuration holds
+  exactly the `EPD-1` mapping, a PC's none, and the mapping tool picks the built-in screen.
 - **SC-002**: The health check's test covers FR-003.
