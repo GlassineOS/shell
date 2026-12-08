@@ -78,6 +78,7 @@ check:
 	sh test/keyring/test.sh
 	sh test/session-dispatch/run.sh
 	sh test/session-nosetup/run.sh
+	sh test/session-gpu-reset/run.sh
 	sh test/bgprio/test.sh
 	sh test/pkgindex/test.sh
 	sh test/zram/test.sh

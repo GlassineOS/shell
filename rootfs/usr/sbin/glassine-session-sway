@@ -13,7 +13,10 @@
 # by glassine-epdd-desktop's GPU ingest), else pixman. A GLES sway that dies is restarted
 # here at once with pixman (glassine-epdd-desktop and seatd keep running, the death is not
 # counted by glassine-session), for the rest of this boot only: /run/glassine/gpu-fallback
-# says when and why (glassine-settings shows it; turning the switch on clears it).
+# says when and why (glassine-settings shows it; turning the switch on clears it). A sway
+# that lived through a GPU reset (wlroots' "innocent" one: sway re-creates its renderer) and
+# died GLES_RESET_S or more after it, after GLES_GOOD_S of running, is not counted against the
+# GPU: it is restarted with GLES (/var/log/sway.log.gles-exit keeps the dead one's log).
 # /etc/glassine/sway-gpu is the user's and never removed here (until
 # the fallback deleted it and kept a marker in /var/lib: every later boot and
 # image ran pixman until switched back by hand; the GPU recovery patches
@@ -279,6 +282,26 @@ gpu_fallback() {
     rm -f /var/lib/glassine/gles-running
     echo "glassine-session-sway: $(date) $1: pixman for this boot ($FALLBACK)"
 }
+# What a dead GLES sway's log says about the GPU (gles_exit_kind LOG UP_S), by its last GPU line (wlroots'
+# "GPU reset (innocent|guilty|unknown)", sway's "Re-creating renderer after GPU reset", "context lost",
+# "GPU hang"; the lines start with the seconds since sway's start, hh:mm:ss.mmm):
+#   none      no such line
+#   guilty    sway's own context was reset (guilty or unknown), or it lost its context: the GPU took it down
+#   near      a reset (even an innocent one, which sway survives by re-creating its renderer) less than
+#             GLES_RESET_S before the exit: the exit belongs to it
+#   survived  a reset more than GLES_RESET_S before the exit: sway lived through it, the exit has another cause
+GLES_RESET_S=60
+gles_exit_kind() {
+    awk -v up="$2" -v win=$GLES_RESET_S '
+        /GPU reset|context lost|GPU hang/ {
+            n++; t = -1
+            if (match($0, /^[0-9][0-9]:[0-9][0-9]:[0-9][0-9]/)) { split(substr($0, RSTART, 8), h, ":"); t = h[1] * 3600 + h[2] * 60 + h[3] }
+            if (t >= 0 && t > last) last = t
+            if (t < 0) last = up
+            if ($0 ~ /GPU reset \((guilty|unknown)\)|context lost|GPU hang/) severe = 1
+        }
+        END { print !n ? "none" : severe ? "guilty" : up - last <= win ? "near" : "survived" }' "$1" 2>/dev/null || echo none
+}
 # an older sticky fallback removed the user's sway-gpu: give it back once
 if [ -e /var/lib/glassine/gpu-fallback ]; then
     : > /etc/glassine/sway-gpu; rm -f /var/lib/glassine/gpu-fallback
@@ -482,7 +505,24 @@ while :; do
     # driver or config): pixman for this boot, the user's apps are gone either way
     [ "$REN" = gles2 ] && { [ -z "$EPID" ] || alive $EPID; } && alive $SEPID && ! alive $SPID || break
     up=$(( $(date +%s) - SSTART ))
-    why="sway with GLES exited after ${up} s"; grep -qiE "GPU reset|context lost|GPU hang" /var/log/sway.log && why="$why (GPU reset in its log)"
+    # (its log is truncated by the next start_sway: kept for whoever looks at the death)
+    cp /var/log/sway.log /var/log/sway.log.gles-exit 2>/dev/null
+    kind=$(gles_exit_kind /var/log/sway.log $up)
+    why="sway with GLES exited after ${up} s"
+    case $kind in
+        guilty) why="$why (GPU reset in its log: its context was lost)" ;;
+        near) why="$why (GPU reset in its log, less than ${GLES_RESET_S} s before)" ;;
+        survived) why="$why (it had survived a GPU reset in its log)" ;;
+    esac
+    # a GLES sway that lived through an (innocent) reset and then ran GLES_GOOD_S more without
+    # a reset near its end was not taken down by the GPU: GLES again, this boot's pixman is for
+    # a GPU that takes sway down (a second quick death after this one falls back as before)
+    if [ "$kind" = survived ] && [ $up -ge $GLES_GOOD_S ]; then
+        echo "glassine-session-sway: $(date) $why: GLES again (not the GPU's doing)"
+        pkill -u "$U" 2>/dev/null; sleep 1
+        start_sway
+        continue
+    fi
     gpu_fallback "$why"
     pkill -u "$U" 2>/dev/null; sleep 1
     REN=pixman
