@@ -71,6 +71,11 @@ gets the same turn again.
   output name and which signed sensor axes point to the screen's right and bottom edges,
   from a device configuration file. Without a matching accelerometer the daemon still
   applies fixed turns and looks for the sensor again every few seconds.
+- **FR-009**: On a PC (no e-ink daemon) the turn is the compositor's output transform
+  alone: the e-ink step is skipped when its FIFO is absent, `OUTPUT=internal` turns the
+  built-in screen (the first `eDP-*`, `LVDS-*` or `DSI-*` output; all outputs without
+  one), and `MODE=poll` reads the accelerometer's raw values on a timer for sensor-hub
+  sensors that have no usable IIO buffer. Touch and pen, mapped to the output, turn with it.
 - **FR-008**: A replay of a recorded sample stream prints the decisions (for tuning, and
   the host tests); a dry run logs without turning anything.
 
@@ -80,7 +85,7 @@ gets the same turn again.
 |---|---|---|---|
 | `/etc/glassine/rotation`: `auto` \| `lock` \| `lock N` | owned (shell; the root helper writes it) | 1 | FR-001; README "Runtime interfaces" |
 | `/run/glassine-rotation`: the applied turn, one number | owned (shell; the bar and the window model read it) | 1 | FR-003; README |
-| `/etc/glassine/rotd.conf`: `KEY=value` (`SENSOR`, `OUTPUT`, `AXES`, `RATE_HZ`, `HOLD_MS`) | owned (shell); a device's image stage ships it | 1 | `src/glassine-rotd.c` header, README |
+| `/etc/glassine/rotd.conf`: `KEY=value` (`SENSOR`, `OUTPUT`, `MODE`, `AXES`, `RATE_HZ`, `HOLD_MS`) | owned (shell); a device's image stage ships it | 1 | `src/glassine-rotd.c` header, README |
 | OpenRC service `glassine-rotd` | owned (shell); the image adds it to a runlevel | 1 | README |
 | `rotate` on `/run/glassine-epdd-desktop.ctl` | consumed (`GlassineOS/epd`) | — | — |
 | `output NAME transform N` on the sway IPC socket | consumed (sway as the images ship it) | sway 1.10 | — |

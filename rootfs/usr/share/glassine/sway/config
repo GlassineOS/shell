@@ -42,21 +42,16 @@ mouse_warping none
 
 # touch (the touchscreen itself) and the pen, both in panel coordinates ->
 # portrait
-input type:touch {
-    map_to_output EPD-1
-    calibration_matrix 0 1 0 -1 0 1
-}
-input type:tablet_tool {
-    map_to_output EPD-1
-    calibration_matrix 0 -1 1 1 0 0
-}
 # touchpads scroll like the touchscreen: the content follows the fingers
 # ("haptic" / natural scrolling). The ProtoArc XK01's pad
 # is a mouse to libinput (wheel events), so it is named; real mice keep their
 # wheel direction
 input type:touchpad natural_scroll enabled
 input 13652:62981:ProtoArc_XK01_TP_Mouse natural_scroll enabled
-# the grey output's matrices (input-grey.conf), when glassine-session-sway links it
+# touch and the pen: on the e-ink panel both in panel coordinates -> portrait, mapped to
+# EPD-1 (input-epd.conf); on a PC (display kind drm) mapped to the built-in panel with
+# identity calibration (input-pc.conf); then the grey output's matrices (input-grey.conf)
+# when /etc/glassine/sway-grey is on. glassine-session-sway writes the file by display kind
 include /run/glassine-sway-input.conf
 
 include /usr/share/glassine/sway/keys.conf

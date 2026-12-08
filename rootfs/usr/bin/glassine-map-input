@@ -1,0 +1,15 @@
+#!/bin/sh
+# Maps touch and pen to the built-in panel of a PC (eDP-*, LVDS-*, DSI-*), so that with
+# an external monitor they stay on it. Without such an output (a desktop) nothing is
+# mapped: sway then spreads them over the layout, right for a single screen.
+# Runs in sway (exec), again whenever the outputs change.
+apply() {
+    OUT=$(swaymsg -r -t get_outputs 2>/dev/null | grep -o '"name": *"[^"]*"' | sed 's/.*: *"\(.*\)"/\1/' | grep -E '^(eDP|LVDS|DSI)-' | head -n 1)
+    [ -n "$OUT" ] || return 0
+    for T in touch tablet_tool; do
+        swaymsg input type:$T map_to_output "$OUT" >/dev/null 2>&1
+        swaymsg input type:$T calibration_matrix 1 0 0 0 1 0 >/dev/null 2>&1
+    done
+}
+apply
+swaymsg -m -t subscribe '["output"]' 2>/dev/null | while read -r _; do apply; done
