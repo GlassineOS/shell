@@ -9,7 +9,9 @@
  * (its right edge down) needs the content turned counter-clockwise = 270, turned
  * counter-clockwise = 90, upside down = 180.
  *
- * A turn: "rotate" to the e-ink daemon's control FIFO first (it keeps the old picture
+ * A turn: "rotate" to the e-ink daemon's control FIFO first (only if that FIFO exists:
+ * a PC has no e-ink daemon and the turn is just sway's output transform; touch and pen
+ * mapped to the output follow it) (it keeps the old picture
  * until sway and the apps have redrawn, then shows the turned screen in one full
  * refresh), then `output OUTPUT transform N` on sway's IPC, then the turn into STATE.
  *
@@ -29,7 +31,11 @@
  * The device: /etc/glassine/rotd.conf, KEY=value lines ('#' comments), all optional:
  *   SENSOR=NAME     the accelerometer's IIO name (sysfs `name`); default: the first
  *                   IIO device with an in_accel_x scan element
- *   OUTPUT=NAME     the sway output to turn (default `*`: all)
+ *   OUTPUT=NAME     the sway output to turn (default `*`: all); `internal`: the first
+ *                   built-in output (eDP-*, LVDS-*, DSI-*), else all (a PC)
+ *   MODE=poll       read in_accel_{x,y,z}_raw on a timer (RATE_HZ) instead of an IIO
+ *                   buffer: for sensor-hub (HID) accelerometers, which need a trigger
+ *                   and a timestamp layout for a buffer. Default: the IIO buffer
  *   AXES=R D        the sensor axes, each [+-]x|y|z, that read +g when the screen's
  *                   right edge (R) or bottom edge (D) points down; default "-x y"
  *                   (the Android axis convention: x right, y up)
@@ -60,6 +66,7 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/time.h>
+#include <sys/timerfd.h>
 #include <sys/un.h>
 #include <time.h>
 #include <unistd.h>
@@ -78,6 +85,7 @@ static int dry, verbose;
 
 /* the device configuration */
 static char sensor[64], output[64] = "*";
+static int poll_mode;                   /* MODE=poll: read in_accel_*_raw on a timer, no IIO buffer */
 static int ax_r = -1, ax_d = 2;         /* axis index + 1, negative: inverted (x=1 y=2 z=3) */
 static int rate_hz = 4, hold_ms = 500;
 
@@ -143,6 +151,7 @@ static void conf_load(void)
         if (n >= 2 && (*v == '"' || *v == '\'') && v[n - 1] == *v) { v[n - 1] = 0; v++; }
         if (!strcmp(k, "SENSOR")) snprintf(sensor, sizeof sensor, "%s", v);
         else if (!strcmp(k, "OUTPUT") && *v) snprintf(output, sizeof output, "%s", v);
+        else if (!strcmp(k, "MODE")) poll_mode = !strcmp(v, "poll");
         else if (!strcmp(k, "RATE_HZ") && atoi(v) > 0) rate_hz = atoi(v);
         else if (!strcmp(k, "HOLD_MS") && atoi(v) >= 0) hold_ms = atoi(v);
         else if (!strcmp(k, "AXES")) {
@@ -183,7 +192,7 @@ static int rot_step(struct rot *s, double r, double d, int64_t t)
 }
 
 /* ---- the sensor ---------------------------------------------------------------- */
-struct accel { char sys[480]; int num; double scale; int fd; char rate_attr[48], rate0[32]; };
+struct accel { char sys[480]; int num; double scale, offset; int fd; char rate_attr[48], rate0[32]; };
 
 static int accel_find(struct accel *a)
 {
@@ -201,7 +210,7 @@ static int accel_find(struct accel *a)
         if (rd(p, name, sizeof name)) continue;
         if (*sensor ? strcmp(name, sensor) != 0 : 0) continue;
         if (!*sensor) {
-            snprintf(p, sizeof p, "%s/%s/scan_elements/in_accel_x_en", dir, e->d_name);
+            snprintf(p, sizeof p, "%s/%s/%s", dir, e->d_name, poll_mode ? "in_accel_x_raw" : "scan_elements/in_accel_x_en");
             if (access(p, F_OK)) continue;
         }
         snprintf(a->sys, sizeof a->sys, "%s/%s", dir, e->d_name);
@@ -215,6 +224,22 @@ static int accel_find(struct accel *a)
     rd(p, b, sizeof b);
     a->scale = atof(b);
     if (a->scale <= 0) a->scale = SCALE_DEFAULT;
+    snprintf(p, sizeof p, "%s/in_accel_offset", a->sys);
+    a->offset = !rd(p, b, sizeof b) ? atof(b) : 0;
+    return 0;
+}
+
+/* poll mode: one sample (m/s^2) from in_accel_{x,y,z}_raw; -1: not readable (the sensor
+ * is off or going away: no sample) */
+static int accel_poll_read(const struct accel *a, double *g)
+{
+    static const char ax[3] = { 'x', 'y', 'z' };
+    for (int i = 0; i < 3; i++) {
+        char p[512], b[32];
+        snprintf(p, sizeof p, "%s/in_accel_%c_raw", a->sys, ax[i]);
+        if (rd(p, b, sizeof b) || !*b) return -1;
+        g[i] = (atof(b) + a->offset) * a->scale;
+    }
     return 0;
 }
 
@@ -229,6 +254,18 @@ static int accel_attr(struct accel *a, const char *attr, const char *val)
 static int accel_start(struct accel *a)
 {
     char rate[16], dev[192], p[512];
+    if (poll_mode) {
+        /* no buffer, no trigger: a timer reads the raw values (what a sensor hub's HID
+         * accelerometer gives without any IIO buffer setup) */
+        int tf = timerfd_create(CLOCK_MONOTONIC, TFD_NONBLOCK | TFD_CLOEXEC);
+        if (tf < 0) return -1;
+        long ms = 1000 / (rate_hz > 0 ? rate_hz : 4);
+        struct itimerspec its = { { ms / 1000, (ms % 1000) * 1000000 }, { ms / 1000, (ms % 1000) * 1000000 } };
+        if (timerfd_settime(tf, 0, &its, NULL)) { close(tf); return -1; }
+        a->rate_attr[0] = 0;
+        a->fd = tf;
+        return 0;
+    }
     accel_attr(a, "buffer/enable", "0");
     accel_attr(a, "scan_elements/in_timestamp_en", "0");
     if (accel_attr(a, "scan_elements/in_accel_x_en", "1") || accel_attr(a, "scan_elements/in_accel_y_en", "1") ||
@@ -253,6 +290,7 @@ static int accel_start(struct accel *a)
 static void accel_stop(struct accel *a)
 {
     if (a->fd < 0) return;
+    if (poll_mode) { close(a->fd); a->fd = -1; return; }
     accel_attr(a, "buffer/enable", "0");
     if (*a->rate_attr && *a->rate0) accel_attr(a, a->rate_attr, a->rate0);
     close(a->fd);
@@ -325,6 +363,42 @@ static int sway_cmd(const char *cmd)
     }
     close(fd);
     return ok;
+}
+
+/* OUTPUT=internal: the built-in screen of a PC, the first output named eDP-*, LVDS-* or
+ * DSI-* in sway's GET_OUTPUTS reply; "*" (all outputs) without one or without sway */
+static const char *out_name(char *buf, size_t len)
+{
+    if (strcmp(output, "internal")) return output;
+    snprintf(buf, len, "*");
+    int fd = sway_connect();
+    if (fd < 0) return buf;
+    uint32_t zero = 0, type = 3;
+    char hdr[14], *rep = malloc(65536);
+    memcpy(hdr, "i3-ipc", 6);
+    memcpy(hdr + 6, &zero, 4);
+    memcpy(hdr + 10, &type, 4);
+    if (rep && write(fd, hdr, 14) == 14) {
+        ssize_t n = 0, k;
+        uint32_t want = 0;
+        while (n < 65535 && (k = read(fd, rep + n, 65535 - n)) > 0) {
+            n += k;
+            if (n >= 14 && !want) memcpy(&want, rep + 6, 4);
+            if (want && n >= (ssize_t)want + 14) break;
+        }
+        rep[n > 0 ? n : 0] = 0;
+        for (char *p = n > 14 ? rep + 14 : NULL; p && (p = strstr(p, "\"name\"")); p += 6) {
+            char nm[64];
+            if (sscanf(p + 6, " : \"%63[^\"]\"", nm) == 1 &&
+                (!strncmp(nm, "eDP-", 4) || !strncmp(nm, "LVDS-", 5) || !strncmp(nm, "DSI-", 4))) {
+                snprintf(buf, len, "%s", nm);
+                break;
+            }
+        }
+    }
+    free(rep);
+    close(fd);
+    return buf;
 }
 
 static void epdd(const char *cmd)
@@ -469,7 +543,16 @@ int main(int argc, char **argv)
             n -= !pf.revents;
         }
 
-        if (n > 0 && pf.revents & POLLIN) {
+        if (n > 0 && pf.revents & POLLIN && poll_mode) {
+            uint64_t ticks;
+            double g[3], r, d;
+            if (read(a.fd, &ticks, sizeof ticks) > 0 && !accel_poll_read(&a, g)) {
+                plane(g, &r, &d);
+                if (verbose && t >= vlog) { stamp(); fprintf(stderr, "right %.2f down %.2f m/s2\n", r, d); vlog = t + 1000; }
+                int o = rot_step(&s, r, d, t);
+                if (o >= 0) pending = o;
+            }
+        } else if (n > 0 && pf.revents & POLLIN) {
             int32_t v[3 * 16];
             ssize_t k = read(a.fd, v, sizeof v);
             if (k < 0 && errno != EAGAIN && errno != EINTR) {
@@ -495,7 +578,8 @@ int main(int argc, char **argv)
 
         if (pending >= 0 && t >= turn_at) {
             char cmd[128];
-            snprintf(cmd, sizeof cmd, "output %s transform %d", output, pending);
+            char on[64];
+            snprintf(cmd, sizeof cmd, "output %s transform %d", out_name(on, sizeof on), pending);
             if (pending != said_turn) { stamp(); fprintf(stderr, "transform %d\n", pending); said_turn = pending; }
             if (dry) pending = -1;
             else {

@@ -101,5 +101,25 @@ ROTD=$!; sleep 2
 echo auto > /tmp/rotation; sleep 6.5
 expect "no sensor: lock 270 applied, auto retries quietly" "$(xform) $(grep -c 'no accelerometer' /tmp/rotd2.log) $(kill -0 $ROTD && echo alive)" "270 1 alive"
 kill $ROTD $FEED $SWAYPID 2>/dev/null
-[ $fail = 0 ] || { echo "--- sway.log"; tail -20 /tmp/sway.log; echo "--- rotd.log"; cat /tmp/rotd.log; echo "--- rotd2.log"; cat /tmp/rotd2.log; }
+
+# ---- a PC: a sensor-hub accelerometer without an IIO buffer (MODE=poll, in_accel_*_raw),
+# no e-ink daemon (its FIFO gone), the turn on the built-in output (OUTPUT=internal)
+kill %1 2>/dev/null; rm -f /run/glassine-epdd-desktop.ctl
+P=$F/iio:device5
+mkdir -p $P; echo poll-accel > $P/name; echo 0.001 > $P/in_accel_scale
+setraw() { echo $1 > $P/in_accel_x_raw; echo $2 > $P/in_accel_y_raw; echo $3 > $P/in_accel_z_raw; }
+setraw 9807 0 0
+printf 'SENSOR=poll-accel\nOUTPUT=internal\nMODE=poll\nAXES=-y x\n' > /tmp/pc.conf
+rm -f /tmp/fakesway.log; python3 /t/fakesway.py /tmp/fake.sock & FAKE=$!; sleep 1
+echo auto > /tmp/rotation; rm -f /tmp/state2
+SWAYSOCK=/tmp/fake.sock GLASSINE_ROTD_SYSROOT=/tmp/fs /tmp/rotd -v -c /tmp/pc.conf -m /tmp/rotation -s /tmp/state2 2>/tmp/rotd3.log &
+ROTD=$!; sleep 2
+expect "poll mode: portrait, no turn, the sensor's buffer files untouched" "$(cat /tmp/state2 2>/dev/null || echo none) $(ls $P | grep -c buffer)" "none 0"
+setraw 0 -9807 0; sleep 2
+expect "poll mode: turned clockwise -> output eDP-1 (the built-in one, not HDMI) transform 270" "$(cat /tmp/fakesway.log) $(cat /tmp/state2)" "output eDP-1 transform 270 270"
+echo "lock 90" > /tmp/rotation; sleep 2
+expect "lock 90 on a PC: no e-ink FIFO needed" "$(tail -1 /tmp/fakesway.log)" "output eDP-1 transform 90"
+grep -q "right .* down .* m/s2" /tmp/rotd3.log || { echo "FAIL poll mode -v logs the gravity"; fail=1; }
+kill $ROTD $FAKE 2>/dev/null
+[ $fail = 0 ] || { echo "--- sway.log"; tail -20 /tmp/sway.log; echo "--- rotd3.log"; cat /tmp/rotd3.log; echo "--- rotd.log"; cat /tmp/rotd.log; echo "--- rotd2.log"; cat /tmp/rotd2.log; }
 exit $fail
