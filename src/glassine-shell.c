@@ -1526,7 +1526,7 @@ static const struct { const char *what, *name, *sub, *ic; } PWR[8] = {
     { "hibernate", "Hibernate", "Off without closing apps, the power key resumes", "media-playback-pause-symbolic" },
     { "reboot", "Restart", NULL, "system-reboot-symbolic" },     /* sub: soft or cold (pwr_restart_sub) */
     { "poweroff", "Power off", "The last page stays on the panel", "system-shutdown-symbolic" },
-    { "android", "Android", "Second system", "phone-symbolic" },
+    { "android", "Android", "This once — the next\nrestart returns here", "phone-symbolic" },
     { "recovery", "TWRP", "Recovery, for updates", "applications-engineering-symbolic" },
     { "menu", "Start menu", "Choose what starts", "view-list-bullet-symbolic" },
     { "reboot-full", "Restart fully", "Starts the hardware and the system again", "view-refresh-symbolic" },
@@ -1904,10 +1904,20 @@ static void view_power(Gc *g)
         ui_box(g, bx, y, cw, 64, &T->btn);
         ui_icon(g, PWR[i].ic, 22, bx + 12 + 11, y + 32, T->ink);
         ui_text_w(g, &nf, PWR[i].name, &nh);
-        ui_text_w(g, &sf, PWR[i].sub, &sh);
-        double ty = y + (64 - nh - 2 - sh) / 2;
+        /* a line with a \n takes two (Android: "This once ..."), each drawn as it is: no
+         * wrapping, so every output density draws the same card */
+        ui_text_w(g, &sf, "Ag", &sh);
+        const char *nl = strchr(PWR[i].sub, '\n');
+        double ty = y + (64 - nh - 2 - sh * (nl ? 2 : 1)) / 2;
         ui_text(g, &nf, PWR[i].name, bx + 12 + 22 + 10, ty, 0, cw - 56, T->ink, NULL);
-        ui_text(g, &sf, PWR[i].sub, bx + 12 + 22 + 10, ty + nh + 2, 0, cw - 56, T->sub, NULL);
+        if (nl) {
+            char l1[96];
+            snprintf(l1, sizeof l1, "%.*s", (int)(nl - PWR[i].sub), PWR[i].sub);
+            ui_text(g, &sf, l1, bx + 12 + 22 + 10, ty + nh + 2, 0, cw - 56, T->sub, NULL);
+            ui_text(g, &sf, nl + 1, bx + 12 + 22 + 10, ty + nh + 2 + sh, 0, cw - 56, T->sub, NULL);
+        } else {
+            ui_text(g, &sf, PWR[i].sub, bx + 12 + 22 + 10, ty + nh + 2, 0, cw - 56, T->sub, NULL);
+        }
         hit(bx, y, cw, 64, A_P_ACT, i, 0);
     }
     y += 64 + 18;

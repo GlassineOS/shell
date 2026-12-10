@@ -12,6 +12,14 @@ cp $O/usr/sbin/glassine-checkpass $O/usr/sbin/glassine-settings-root $O/usr/sbin
 chmod +x /usr/sbin/glassine-checkpass /usr/sbin/glassine-settings-root /usr/sbin/glassine-power-root
 printf '#!/bin/sh\necho "$*" >> /tmp/ran\n' > /usr/sbin/glassine; chmod +x /usr/sbin/glassine
 for b in glassine-slot glassine-reboot-clean flatpak; do cp /usr/sbin/glassine /usr/sbin/$b; done
+# glassine-loader-mark: can-request WORD answers by /tmp/can.WORD (0: yes; none: 3), others succeed
+cat > /usr/sbin/glassine-loader-mark <<'EOT'
+#!/bin/sh
+echo "mark $*" >> /tmp/ran
+[ "$1" = can-request ] && exit $(cat /tmp/can.$2 2>/dev/null || echo 3)
+exit 0
+EOT
+chmod +x /usr/sbin/glassine-loader-mark
 F=0
 ok() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; F=$((F+1)); fi; }
 R=/usr/sbin/glassine-settings-root; P=/usr/sbin/glassine-power-root
@@ -24,17 +32,29 @@ ok "kid: apk-del, apk-upgrade refused" "as kid $R apk-del foo; a=\$?; as kid $R 
 ok "kid: timezone, ntp, gpu, freeze, ddr, uninstall refused" "for v in 'timezone Europe/Berlin' 'ntp off' 'gpu panel on' 'freeze x off' 'ddr saver' 'uninstall a.b'; do as kid $R \$v; [ \$? = 77 ] || exit 1; done; true"
 ok "kid: nothing changed on disk" "[ ! -e /etc/timezone ] && [ ! -e /etc/glassine/ntp-off ]"
 ok "kid: rotation, apk-update, apk-ack work" "as kid $R rotation 90 && [ \"\$(cat /etc/glassine/rotation)\" = 'lock 90' ] && as kid $R apk-update && as kid $R apk-ack && ran update"
-ok "android without slots.conf: refused (3), no slot write" "as kid $P android; [ \$? = 3 ] && ! ran set-active"
+# android is ONE time (spec 019): the loader's request, never a slot write
 mkdir -p /etc/glassine; printf '# the second system\nANDROID_SLOT=a\n' > /etc/glassine/slots.conf; cp /usr/sbin/glassine /usr/sbin/reboot
-ok "kid: android and recovery need no password" "as kid $P android && as kid $P recovery && ran 'set-active a --successful' && ran recovery"
+: > /tmp/ran
+ok "android where the loader takes neither request: refused (3), no slot write, no reboot, no screen" "as kid $P android; [ \$? = 3 ] && ! ran set-active && ! ran reboot && ! ran screen && ! ran '^other:android'"
+echo 0 > /tmp/can.other:android; : > /tmp/ran
+ok "android where the loader takes the one-time request: reboot-clean other:android; no slot write" "as kid $P android && [ \"\$(cat /tmp/ran)\" = 'mark can-request other:android
+other:android' ] && ! ran set-active"
+ok "kid: android and recovery need no password" "as kid $P recovery && ran recovery"
+echo 0 > /tmp/can.menu; rm -f /tmp/can.other:android; : > /tmp/ran
+ok "android where only the start menu is taken: reboot-clean menu (the person picks Android there), no slot write" "as kid $P android && [ \"\$(tail -n 1 /tmp/ran)\" = menu ] && ! ran set-active && ! ran screen"
+rm -f /tmp/can.menu
 ok "kid: menu needs no password, the start menu request through glassine-reboot-clean" "as kid $P menu && grep -qx menu /tmp/ran"
 printf '#!/bin/sh\necho "$*" >> /tmp/ran\nexit 3\n' > /usr/sbin/glassine-reboot-clean
 ok "menu where the loader takes no request: 3, as glassine-reboot-clean says" "as kid $P menu; [ \$? = 3 ]"
 cp /usr/sbin/glassine /usr/sbin/glassine-reboot-clean
+# the permanent switch is another verb, behind a word the power menu never sends
+: > /tmp/ran
+ok "android-default without the word 'confirmed': refused (2), nothing ran" "as kid $P android-default; a=\$?; as kid $P android-default yes; [ \$a\$? = 22 ] && ! ran ."
+ok "android-default confirmed: the slot switch" "as kid $P android-default confirmed && ran 'set-active a --successful'"
 echo 'ANDROID_SLOT=a;x' > /etc/glassine/slots.conf
-ok "android: a malformed slot is refused" "as kid $P android; [ \$? = 3 ]"
+ok "android-default: a malformed slot is refused" "as kid $P android-default confirmed; [ \$? = 3 ]"
 printf '#!/bin/sh\nexit 1\n' > /usr/sbin/glassine-slot; echo ANDROID_SLOT=b > /etc/glassine/slots.conf; : > /tmp/ran
-ok "android: a failed slot write doesn't reboot" "as kid $P android; [ \$? = 1 ] && ! ran ."
+ok "android-default: a failed slot write doesn't reboot" "as kid $P android-default confirmed; [ \$? = 1 ] && ! ran ."
 ok "the session verb is gone" "as anna $P session sway; [ \$? != 0 ] && ! ran sway"
 ok "admin: timezone without a password" "as anna $R timezone Europe/Berlin && [ \"\$(cat /etc/timezone)\" = Europe/Berlin ]"
 ok "admin: apk-add still needs the password" "as anna $R apk-add foo; [ \$? = 77 ] && ! ran 'add'"
@@ -91,11 +111,15 @@ ok "screen: Restart shows it first (restart)" "as kid $P reboot && first 'screen
 : > /tmp/ran
 ok "screen: Restart fully shows it first (restart)" "as kid $P reboot-full && first 'screen restart'"
 cp /usr/sbin/glassine /usr/sbin/glassine-slot; echo ANDROID_SLOT=a > /etc/glassine/slots.conf; : > /tmp/ran
-ok "screen: Android after the slot switch (other)" "as kid $P android && first 'set-active a --successful' && grep -qx 'screen other' /tmp/ran"
+ok "screen: Android once shows it after the loader's answer, before the reboot request" "echo 0 > /tmp/can.other:android; : > /tmp/ran; as kid $P android && first 'mark can-request other:android' && grep -qx 'screen other' /tmp/ran"
+rm -f /tmp/can.other:android; : > /tmp/ran
+ok "screen: Android refused (the loader takes none) shows nothing" "as kid $P android; ! grep -q screen /tmp/ran"
+cp /usr/sbin/glassine /usr/sbin/glassine-slot; : > /tmp/ran
+ok "screen: the permanent switch shows it after the slot switch (other)" "as kid $P android-default confirmed && first 'set-active a --successful' && grep -qx 'screen other' /tmp/ran"
 printf '#!/bin/sh\nexit 1\n' > /usr/sbin/glassine-slot; : > /tmp/ran
-ok "screen: a failed Android switch shows nothing" "as kid $P android; ! grep -q screen /tmp/ran"
+ok "screen: a failed permanent switch shows nothing" "as kid $P android-default confirmed; ! grep -q screen /tmp/ran"
 rm -f /etc/glassine/slots.conf; : > /tmp/ran
-ok "screen: no second system shows nothing" "as kid $P android; ! grep -q screen /tmp/ran"
+ok "screen: no second system shows nothing" "as kid $P android-default confirmed; ! grep -q screen /tmp/ran"
 : > /tmp/ran
 ok "screen: recovery and menu leave it to the session's stop (their request may be refused)" "as kid $P recovery && as kid $P menu && ! grep -q screen /tmp/ran"
 rm -f /usr/sbin/glassine-shutdown-screen /usr/sbin/poweroff /usr/sbin/glassine-switch-hook
