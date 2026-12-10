@@ -117,7 +117,8 @@ ROTD=$!; sleep 2
 expect "poll mode: portrait, no turn, the sensor's buffer files untouched" "$(cat /tmp/state2 2>/dev/null || echo none) $(ls $P | grep -c buffer)" "none 0"
 setraw 0 -9807 0; sleep 2
 expect "poll mode: turned clockwise -> output eDP-1 (the built-in one, not HDMI) transform 270" "$(cat /tmp/fakesway.log) $(cat /tmp/state2)" "output eDP-1 transform 270 270"
-echo "lock 90" > /tmp/rotation; sleep 2
+echo "lock 90" > /tmp/rotation
+for _ in $(seq 20); do [ "$(tail -1 /tmp/fakesway.log)" = "output eDP-1 transform 90" ] && break; sleep 0.5; done
 expect "lock 90 on a PC: no e-ink FIFO needed" "$(tail -1 /tmp/fakesway.log)" "output eDP-1 transform 90"
 grep -q "right .* down .* m/s2" /tmp/rotd3.log || { echo "FAIL poll mode -v logs the gravity"; fail=1; }
 kill $ROTD $FAKE 2>/dev/null
