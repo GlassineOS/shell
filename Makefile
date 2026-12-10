@@ -61,6 +61,7 @@ $(OUT)/libglassine-ink.so: $(S)/wayland/glassine-ink-gtk.c $(S)/wayland/protocol
 # keyboard looks in rootfs/ are GlassineOS/ui's (tools/gen-apps; test/ui.sh finds ui).
 check:
 	python3 "$$(sh test/ui.sh)/tools/gen-apps" --check rootfs
+	python3 "$$(sh test/ui.sh)/tools/gen-rules" --check rootfs
 	sh test/sleep-pill/test.sh
 	sh test/shutdown-screen/test.sh
 	sh test/ink/test.sh

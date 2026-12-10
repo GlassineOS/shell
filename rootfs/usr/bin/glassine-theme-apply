@@ -36,6 +36,9 @@ gtk4() {
         flatpak override --user --filesystem=xdg-config/gtk-4.0:ro
     return 0
 }
+# gsk SCHEMA KEY VALUE: the same for another schema; a schema this system lacks is skipped
+gsk() { gsettings list-keys "$1" 2>/dev/null | grep -qx "$2" || return 0
+        [ "$(gsettings get "$1" "$2" 2>/dev/null)" = "$3" ] || gsettings set "$1" "$2" "$3"; }
 gs() { [ "$(gsettings get org.gnome.desktop.interface "$1" 2>/dev/null)" = "$2" ] ||
            gsettings set org.gnome.desktop.interface "$1" "$2"; }
 # the text size as a factor ("1.25"); a double reads back in its own digits, so compare as numbers
@@ -52,10 +55,15 @@ gs gtk-theme "'glassine-$t'"
 gs font-name "'$font'"
 gs icon-theme "'glassine-mono'"
 gs monospace-font-name "'IBM Plex Mono 10'"
-gs cursor-blink false
 gs cursor-theme "'Adwaita'"
 gs cursor-size 24
 gsnum text-scaling-factor "$(text_factor)"
-gs enable-animations false
+# >>> gen-rules: GlassineOS/ui tools/gen-rules writes these lines (its voices/rules.json, targets.gsettings)
+gsk org.gnome.desktop.interface enable-animations "false"
+gsk org.gnome.desktop.interface cursor-blink "false"
+gsk org.gnome.desktop.interface overlay-scrolling "false"
+gsk org.gnome.desktop.interface font-antialiasing "'grayscale'"
+gsk org.gnome.desktop.a11y.interface reduced-motion "'reduce'"
+# <<< gen-rules
 gtk4
 exit 0

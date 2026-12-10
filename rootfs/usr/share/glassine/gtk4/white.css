@@ -39,6 +39,11 @@
 @define-color accent_color #111111;
 * { transition: none; animation: none; }
 .card, row.card, list.boxed-list, popover > contents { box-shadow: 0 0 0 1px #111111; }
+/* A ring (box-shadow spread, border or outline) on a ROUNDED box costs 55-80 ms of GPU
+ * per frame on GTK 4.24 (against 0.6 ms on a square box; Gelly 81 -> 0.6 ms, measured):
+ * every box that carries a ring is square. Rounded clips without a ring stay cheap. */
+.card, row.card, list.boxed-list, list.boxed-list > row, list.rich-list > row, list.boxed-list > row.expander row.header,
+popover > contents, popover.menu > contents { border-radius: 0; }
 
 /* Plain windows (with glassine-epdd-desktop compositing): no client-side shadow
  * margin, no rounded corners, no window border — square and opaque. */
@@ -51,7 +56,8 @@ window.csd, window.solid-csd { border: none; }
 /* no compositor announced (glassine-epdd-desktop): GTK4 marks windows solid-csd and
  * libadwaita pads them 4 px for resize handles, drawn as a dark frame */
 window.solid-csd { padding: 0; }
-dialog.floating sheet, floating-sheet > sheet, .floating sheet { border-radius: 0; }
+dialog.floating sheet, floating-sheet > sheet, .floating sheet,
+dialog.bottom sheet, bottom-sheet > sheet { border-radius: 0; }
 
 /* No soft shadows (e-ink renders blur as grey dither): libadwaita's knobs, toasts,
  * sheets and raised bars get a hairline instead; dimming, scroll edge and page
