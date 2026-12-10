@@ -4,6 +4,8 @@
 # deployment (GlassineOS/boot glassine-switch-hook; absent on the plain layout).
 # Anyone: sleep, hibernate, poweroff, reboot, reboot-full, restart-check, android, recovery, menu (no prompt: like the
 # recovery, the loader's start menu offers only this machine's own systems and recovery).
+# `android` is ONE time: the next restart comes back to GlassineOS. The permanent switch is
+# `android-default`, which the power menu never runs (it needs a confirmed second word).
 # The shutdown screen (spec 009) first, before anything that takes time; only where the
 # shutdown can't be refused any more (recovery and menu get it from the session's stop).
 SCREEN=${GLASSINE_SHUTDOWN_SCREEN:-/usr/sbin/glassine-shutdown-screen}
@@ -41,8 +43,25 @@ case "$1" in
 	hibernate) # glassine-powerd: the pill, the light and radios off, then glassine-hibernate now
 		/usr/sbin/glassine-hibernate check >/dev/null || exit 3
 		exec kill -USR2 $(pidof glassine-powerd) ;;
-	android)  # the device's second system: its package names the slot in slots.conf (ANDROID_SLOT=a|b);
-	          # made active and marked successful, so the boot loader keeps it (GlassineOS/boot glassine-slot)
+	android)  # the device's second system, ONCE (spec 019): the loader's one-time request
+	          # (glassine-loader-mark request other:android, then a plain reboot): the boot loader
+	          # starts it this time and writes no slot or GPT, so the next restart is the ordinary
+	          # one. Where the loader takes no such request but its start menu (an older loader):
+	          # the start menu at the next start, the person picks Android there. Else refused (3):
+	          # never a slot write here
+		m=/usr/sbin/glassine-loader-mark
+		if [ -x "$m" ] && "$m" can-request other:android >/dev/null 2>&1; then
+			screen other
+			exec /usr/sbin/glassine-reboot-clean other:android
+		elif [ -x "$m" ] && "$m" can-request menu >/dev/null 2>&1; then
+			exec /usr/sbin/glassine-reboot-clean menu
+		fi
+		echo "$0: this machine's loader can't start the second system once" >&2; exit 3 ;;
+	android-default) # the PERMANENT switch to the second system (its package names the slot in slots.conf,
+	          # ANDROID_SLOT=a|b): made active and marked successful, so the boot loader keeps it and the
+	          # GlassineOS loader no longer runs (GlassineOS/boot glassine-slot). Not in the power menu;
+	          # for a settings page with a confirmation that names the way back, which passes `confirmed`
+		[ "$2" = confirmed ] || { echo "$0: android-default is the permanent switch: needs the word 'confirmed'" >&2; exit 2; }
 		s=$(sed -n 's/^ANDROID_SLOT=\([ab]\)$/\1/p' "${GLASSINE_SLOTS_CONF:-/etc/glassine/slots.conf}" 2>/dev/null | tail -n 1)
 		[ -n "$s" ] || { echo "$0: no second system on this device" >&2; exit 3; }
 		/usr/sbin/glassine-slot set-active "$s" --successful || exit
@@ -53,5 +72,5 @@ case "$1" in
 	          # loader record, then a plain reboot; as recovery, no staged switch); exit 3 where the
 	          # loader takes no such request, nothing written
 		exec /usr/sbin/glassine-reboot-clean menu ;;
-	*) echo "usage: $0 sleep|hibernate|poweroff|reboot|reboot-full|restart-check|android|recovery|menu" >&2; exit 2 ;;
+	*) echo "usage: $0 sleep|hibernate|poweroff|reboot|reboot-full|restart-check|android|recovery|menu (android-default confirmed: the permanent switch)" >&2; exit 2 ;;
 esac

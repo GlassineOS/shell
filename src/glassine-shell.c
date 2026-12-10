@@ -1526,7 +1526,7 @@ static const struct { const char *what, *name, *sub, *ic; } PWR[8] = {
     { "hibernate", "Hibernate", "Off without closing apps, the power key resumes", "media-playback-pause-symbolic" },
     { "reboot", "Restart", NULL, "system-reboot-symbolic" },     /* sub: soft or cold (pwr_restart_sub) */
     { "poweroff", "Power off", "The last page stays on the panel", "system-shutdown-symbolic" },
-    { "android", "Android", "Second system", "phone-symbolic" },
+    { "android", "Android", "This once — the next restart returns here", "phone-symbolic" },
     { "recovery", "TWRP", "Recovery, for updates", "applications-engineering-symbolic" },
     { "menu", "Start menu", "Choose what starts", "view-list-bullet-symbolic" },
     { "reboot-full", "Restart fully", "Starts the hardware and the system again", "view-refresh-symbolic" },
@@ -1904,10 +1904,14 @@ static void view_power(Gc *g)
         ui_box(g, bx, y, cw, 64, &T->btn);
         ui_icon(g, PWR[i].ic, 22, bx + 12 + 11, y + 32, T->ink);
         ui_text_w(g, &nf, PWR[i].name, &nh);
+        /* a long line takes two (Android: "This once ..."), decided by its length, not by a
+         * measured width, so every output density draws the same card */
         ui_text_w(g, &sf, PWR[i].sub, &sh);
-        double ty = y + (64 - nh - 2 - sh) / 2;
+        const int two = strlen(PWR[i].sub) > 24;
+        double ty = y + (64 - nh - 2 - sh * (two ? 2 : 1)) / 2;
         ui_text(g, &nf, PWR[i].name, bx + 12 + 22 + 10, ty, 0, cw - 56, T->ink, NULL);
-        ui_text(g, &sf, PWR[i].sub, bx + 12 + 22 + 10, ty + nh + 2, 0, cw - 56, T->sub, NULL);
+        if (two) ui_text_wrap(g, &sf, PWR[i].sub, bx + 12 + 22 + 10, ty + nh + 2, cw - 56, 2, 0, T->sub);
+        else ui_text(g, &sf, PWR[i].sub, bx + 12 + 22 + 10, ty + nh + 2, 0, cw - 56, T->sub, NULL);
         hit(bx, y, cw, 64, A_P_ACT, i, 0);
     }
     y += 64 + 18;
