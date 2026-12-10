@@ -282,7 +282,14 @@ try:
     ui.go("account")
     r2.set_password("alice", "new-password")
     p.call("Accounts", "SyncNow", "s", aid)
-    ok = pump(lambda: "Sign in again" in acts(ui), 60)
+    nudge = [time.monotonic()]
+
+    def refused():
+        if time.monotonic() - nudge[0] > 5:        # a sync still running when the password changed ignored the first one: once more
+            nudge[0] = time.monotonic()
+            p.call("Accounts", "SyncNow", "s", aid)
+        return "Sign in again" in acts(ui)
+    ok = pump(refused, 60)
     if not ok:
         print("  service:", p.call("Accounts", "GetAccount", "s", aid)["status"], "page:", ui.page, (ui.acc.account(aid) or {}).get("status"))
     check("a revoked password: Sign in again on the page", ok)
