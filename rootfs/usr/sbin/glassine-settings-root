@@ -23,13 +23,17 @@
 # freeze NAME off|auto|always : /etc/glassine/bgprio.conf's nofreeze/freeze rule for
 # NAME (a process name or a Flatpak app id; auto = neither);
 # glassine-bgprio re-reads it on its next rescan (<= 30 s)
+# flatpak-updates automatic|notify|off : /etc/glassine/flatpak-updates, the policy of the hourly job
+# glassine-flatpak-update (images stage glassine-common): install the
+# updates of system-wide Flatpak apps, only list them, or leave them;
+# the job reads it at its next run
 # auth : an administrator's password on stdin (glassine-checkpass);
 # good = the password commands below work for this user
 # for 5 minutes. Exit 1 wrong. auth-check admin|password:
 # exit 0 if the command would run now, else 77.
 # Who may run what (lib/glassine/admin-auth.sh): anyone = apk-update,
 # apk-ack, pkg-changes, restart-desktop, rotation; admin = timezone, ntp, ddr, gpu,
-# freeze, uninstall; password = apk-add, apk-del, apk-upgrade.
+# freeze, uninstall, flatpak-updates; password = apk-add, apk-del, apk-upgrade.
 . /usr/lib/glassine/admin-auth.sh
 # apk: glassine's wrapper when installed (it unlocks / for the run), else apk-tools
 apk_run() {
@@ -91,6 +95,11 @@ case "$1" in
 			off) : > /etc/glassine/ntp-off ;;
 			*) echo "ntp on|off" >&2; exit 2 ;;
 		esac ;;
+	flatpak-updates)
+		auth_need_admin
+		case "$2" in automatic|notify|off) ;; *) echo "flatpak-updates automatic|notify|off" >&2; exit 2 ;; esac
+		mkdir -p /etc/glassine
+		echo "$2" > /etc/glassine/flatpak-updates.new && mv -f /etc/glassine/flatpak-updates.new /etc/glassine/flatpak-updates ;;
 	ddr)
 		auth_need_admin
 		exec /usr/sbin/glassine-ddr "$2" ;;
@@ -138,5 +147,5 @@ case "$1" in
 			}
 			{ print }
 			END { if (kw != "") print kw " " n }' $c > $c.glassine && cat $c.glassine > $c && rm -f $c.glassine ;;
-	*) echo "usage: $0 timezone REGION/CITY | ntp on|off | ddr LEVEL | gpu panel|sway on|off | freeze NAME off|auto|always | apk-add|apk-del|apk-upgrade NAME... | apk-update | apk-ack | pkg-changes | restart-desktop | auth | auth-check admin|password" >&2; exit 2 ;;
+	*) echo "usage: $0 timezone REGION/CITY | ntp on|off | ddr LEVEL | gpu panel|sway on|off | freeze NAME off|auto|always | flatpak-updates automatic|notify|off | apk-add|apk-del|apk-upgrade NAME... | apk-update | apk-ack | pkg-changes | restart-desktop | auth | auth-check admin|password" >&2; exit 2 ;;
 esac
