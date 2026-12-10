@@ -58,6 +58,8 @@ APP_SHARED_WS = HOME + "/.config/glassine/app-shared-workspace"
 APP_OWN_WS_OLD = HOME + "/.config/glassine/app-own-workspace"      # the old opt-in: no meaning now
 CLOCK12 = HOME + "/.config/glassine-shell/clock12"
 ROOT = "/usr/sbin/glassine-settings-root"
+FP_UPDATES_CONF = "/etc/glassine/flatpak-updates"       # the hourly job's policy word (images: glassine-flatpak-update)
+FP_PENDING = "/var/lib/glassine/flatpak-updates-pending"  # notify only: the app ids with an update, one per line
 AUTH_REFUSED = 77                                # the helpers' "needs an administrator's password"
 # a managed light never goes below this (%): in the dark the screen must stay readable
 # (glassine-powerd and glassine-shell keep the same floor)
@@ -459,6 +461,8 @@ class Base:
         # sizes {output key: percent}, the text size in percent
         self.displays, self.ui_sizes, self.text_size = [], {}, 100
         self.zone, self.h24, self.ntp, self.synced = ("Europe", "Berlin"), True, True, ""
+        # Flatpak updates (spec 020): the policy word and how many apps wait (notify only)
+        self.fp_updates, self.fp_pending = "automatic", 0
         # storage, about
         self.space, self.folders, self.space_at = [], None, ""
 
@@ -1024,6 +1028,7 @@ class Demo(Base):
     def set_zone(self, region, city): self.zone = (region, city); self.changed()
     def set_h24(self, on): self.h24 = on; self.changed()
     def set_ntp(self, on): self.ntp = on; self.changed()
+    def set_fp_updates(self, v): self.fp_updates = v; self.changed()
 
 
 # ---- the device -------------------------------------------------------------------
@@ -1088,6 +1093,21 @@ def read_int(path, default=0):
         return int(read(path, str(default)))
     except ValueError:
         return default
+
+
+def fp_policy(raw):
+    """the first word of the policy file as the job reads it: automatic (also no file, an unknown word), notify, off"""
+    w = (raw or "").split("\n", 1)[0].strip()
+    return w if w in ("notify", "off") else "automatic"
+
+
+def fp_pending_count(path):
+    """how many apps the job found with an update (notify only)"""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return len({ln.strip() for ln in f if ln.strip()})
+    except OSError:
+        return 0
 
 
 def hib_minutes(v):
@@ -1438,6 +1458,8 @@ class Real(Base):
             r, _, c = rel.partition("/")
             self.zone = (r, c)
         self.ntp = not os.path.exists("/etc/glassine/ntp-off")
+        self.fp_updates = fp_policy(read(FP_UPDATES_CONF))
+        self.fp_pending = fp_pending_count(FP_PENDING)
         st = "/var/lib/glassine/ntp-synced"
         self.synced = time.strftime("%-d %b at %H:%M", time.localtime(os.stat(st).st_mtime)) if os.path.exists(st) else ""
         self.read_battery()
@@ -2255,6 +2277,11 @@ class Real(Base):
         self.ntp = on
         self.changed()
         self.bg(self._root, "ntp", "on" if on else "off")
+
+    def set_fp_updates(self, v):
+        self.fp_updates = v
+        self.changed()
+        self.bg(self._root, "flatpak-updates", v)
 
     def osk_show(self, on):
         if on and not self.osk_auto:                # Keyboard > Show when typing is off

@@ -30,6 +30,7 @@ ran() { grep -q "$1" /tmp/ran 2>/dev/null; }
 ok "kid: apk-add refused with 77, nothing ran" "as kid $R apk-add foo; [ \$? = 77 ] && ! ran 'add'"
 ok "kid: apk-del, apk-upgrade refused" "as kid $R apk-del foo; a=\$?; as kid $R apk-upgrade; [ \$a\$? = 7777 ] && ! ran del"
 ok "kid: timezone, ntp, gpu, freeze, ddr, uninstall refused" "for v in 'timezone Europe/Berlin' 'ntp off' 'gpu panel on' 'freeze x off' 'ddr saver' 'uninstall a.b'; do as kid $R \$v; [ \$? = 77 ] || exit 1; done; true"
+ok "kid: flatpak-updates refused with 77, nothing written" "as kid $R flatpak-updates off; [ \$? = 77 ] && [ ! -e /etc/glassine/flatpak-updates ]"
 ok "kid: nothing changed on disk" "[ ! -e /etc/timezone ] && [ ! -e /etc/glassine/ntp-off ]"
 ok "kid: rotation, apk-update, apk-ack work" "as kid $R rotation 90 && [ \"\$(cat /etc/glassine/rotation)\" = 'lock 90' ] && as kid $R apk-update && as kid $R apk-ack && ran update"
 # android is ONE time (spec 019): the loader's request, never a slot write
@@ -57,6 +58,8 @@ printf '#!/bin/sh\nexit 1\n' > /usr/sbin/glassine-slot; echo ANDROID_SLOT=b > /e
 ok "android-default: a failed slot write doesn't reboot" "as kid $P android-default confirmed; [ \$? = 1 ] && ! ran ."
 ok "the session verb is gone" "as anna $P session sway; [ \$? != 0 ] && ! ran sway"
 ok "admin: timezone without a password" "as anna $R timezone Europe/Berlin && [ \"\$(cat /etc/timezone)\" = Europe/Berlin ]"
+ok "admin: flatpak-updates writes the word, atomically" "for w in notify off automatic; do as anna $R flatpak-updates \$w && [ \"\$(cat /etc/glassine/flatpak-updates)\" = \$w ] || exit 1; done; [ ! -e /etc/glassine/flatpak-updates.new ]"
+ok "admin: flatpak-updates refuses any other word (2), file kept" "as anna $R flatpak-updates weekly; a=\$?; as anna $R flatpak-updates; [ \$a\$? = 22 ] && [ \"\$(cat /etc/glassine/flatpak-updates)\" = automatic ]"
 ok "admin: apk-add still needs the password" "as anna $R apk-add foo; [ \$? = 77 ] && ! ran 'add'"
 ok "auth-check: admin yes, password no, for an admin" "as anna $R auth-check admin && { as anna $R auth-check password; [ \$? = 77 ]; }"
 ok "auth-check: both no for a kid" "as kid $R auth-check admin; a=\$?; as kid $R auth-check password; [ \$a\$? = 7777 ]"

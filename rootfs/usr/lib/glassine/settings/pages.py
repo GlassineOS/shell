@@ -82,6 +82,19 @@ CONTENT_NOTE = "Fluidity says how motion is drawn. Content says what counts as m
 ADDRS = [("off", "Off"), ("suggest", "Suggest"), ("learn", "Suggest & learn")]
 ADDR_SUB = {"off": "No suggestions in these fields", "suggest": "Suggestions, but nothing typed there is learned",
             "learn": "Learned like any other field"}
+FP_UPDATES = [("automatic", "Automatic"), ("notify", "Notify only"), ("off", "Off")]
+FP_UPDATES_SUB = {"automatic": "Flatpak apps for everyone update on their own, about once a day while online",
+                  "notify": "Nothing installs by itself; the apps with an update are listed here",
+                  "off": "Flatpak apps stay as they are until you update them"}
+
+
+def fp_updates_sub(mode, pending):
+    sub = FP_UPDATES_SUB[mode]
+    if mode == "notify" and pending:
+        sub = "%d app%s ha%s an update. Update them in your app store" % (pending, "" if pending == 1 else "s", "s" if pending == 1 else "ve")
+    return sub
+
+
 AHEADS = [("predict", "Predict"), ("run", "Early"), ("off", "After read")]
 AHEAD_SUB = {"predict": "Sway draws so its frame lands just before the panel needs it",
              "run": "Sway draws the next frame as soon as one arrives",
@@ -503,6 +516,7 @@ def build(ui, be):
         # Packages at the top of Apps, the Apps tab stays lit
         add(B.Item("Packages", "Alpine packages, also software without a store page", icon="deployed_code", chev=True,
                    fn=lambda: ui.go("packages"), sum_txt="Packages"))
+        add(B.Segments("Flatpak updates", fp_updates_sub(be.fp_updates, be.fp_pending), FP_UPDATES, be.fp_updates, be.set_fp_updates))
         add(B.Item("Where apps come from", " · ".join(o[0] for o in ORIGINS.values()), icon="help", chev=True,
                    fn=lambda: ui.go("origins")))
         if custom:

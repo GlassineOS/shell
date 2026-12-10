@@ -126,6 +126,7 @@ TMPDIR=/tmp python3 /t/kb_typing.py $P || fail=1
 sh /t/theme_apply.sh $P || fail=1
 python3 /t/sizes.py $P /out || fail=1
 python3 /t/accounts.py $P || fail=1
+python3 /t/fpupdates.py $P || fail=1
 # the windows drawn by GTK on their own X server (xvfb-run waits forever in a container without init)
 Xvfb :91 -screen 0 1872x1872x24 -nolisten tcp >/dev/null 2>&1 &
 xv=$!
