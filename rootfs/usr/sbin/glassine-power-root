@@ -42,7 +42,10 @@ case "$1" in
 	sleep)    exec kill -USR1 $(pidof glassine-powerd) ;;               # glassine-powerd sleeps as on the power key
 	hibernate) # glassine-powerd: the pill, the light and radios off, then glassine-hibernate now
 		/usr/sbin/glassine-hibernate check >/dev/null || exit 3
-		exec kill -USR2 $(pidof glassine-powerd) ;;
+		# A machine without glassine-powerd (a PC: acpid only) has no one to signal: the step
+		# itself runs here, as root (its device hooks, if the board has any, run inside it)
+		pd=$(pidof glassine-powerd) || exec /usr/sbin/glassine-hibernate now
+		exec kill -USR2 $pd ;;
 	android)  # the device's second system, ONCE (spec 019): the loader's one-time request
 	          # (glassine-loader-mark request other:android, then a plain reboot): the boot loader
 	          # starts it this time and writes no slot or GPT, so the next restart is the ordinary
