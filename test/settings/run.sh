@@ -45,6 +45,10 @@ for t in ${THEMES:-white editorial stationery}; do
     # glassine-nm-agent's deep link (wifi-ask SSID [--eap]): a refused WPA2 password, an 802.1X login
     python3 $S --demo --render /out/shots/$t-wifi-ask.png --page wifi --ask "FRITZ!Box 7590 KL" --pw kranich --theme $t 2>/out/err.txt || { echo "FAIL $t wifi-ask"; cat /out/err.txt; fail=1; }
     python3 $S --demo --render /out/shots/$t-wifi-ask-eap.png --page wifi --ask eduroam --eap --user sample@example.org --pw x --theme $t 2>/out/err.txt || { echo "FAIL $t wifi-ask-eap"; cat /out/err.txt; fail=1; }
+    # About > System update (spec 021) in each state
+    for st in available staged-soft staged-cold checking waiting failed notify off none; do
+        GLASSINE_DEMO_UPDATE=$st python3 $S --demo --render /out/shots/$t-about-update-$st.png --page about --theme $t 2>/out/err.txt || { echo "FAIL $t about update $st"; cat /out/err.txt; fail=1; }
+    done
     # the design's per-app pages (6b Firefox ESR full, 6c KOReader in the left half)
     python3 $S --demo --render /out/shots/$t-column-app-koreader.png --page app --app KOReader --theme $t --size $(size column) 2>/out/err.txt || { echo "FAIL $t app KOReader"; cat /out/err.txt; fail=1; }
     python3 $S --demo --render /out/shots/$t-app-marble.png --page app --app Marble --theme $t 2>/out/err.txt || { echo "FAIL $t app Marble"; cat /out/err.txt; fail=1; }
@@ -127,6 +131,8 @@ sh /t/theme_apply.sh $P || fail=1
 python3 /t/sizes.py $P /out || fail=1
 python3 /t/accounts.py $P || fail=1
 python3 /t/fpupdates.py $P || fail=1
+python3 /t/sysupdates.py $P || fail=1
+python3 /t/updnotice.py $P || fail=1
 # the windows drawn by GTK on their own X server (xvfb-run waits forever in a container without init)
 Xvfb :91 -screen 0 1872x1872x24 -nolisten tcp >/dev/null 2>&1 &
 xv=$!

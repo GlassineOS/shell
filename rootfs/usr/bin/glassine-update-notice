@@ -1,0 +1,113 @@
+#!/usr/bin/python3
+"""glassine-update-notice: one notice when a system update is ready ("Update ready – restart to update"), and,
+with the update setting on Notify only, when one is available. The system update job (GlassineOS/boot
+glassine-update-check, spec 014) writes its result to /run/glassine/update-check; this reads it, and a
+tap on the notice opens Settings on About, where Restart to update is.
+
+A notice shows once per update: what it was shown for is kept in ~/.local/state/glassine/update-noticed, so a
+new session or a later check of the same update says nothing more.
+
+  glassine-update-notice [-v]     (the sway config starts it and restarts it if it dies)
+Test hooks: GLASSINE_UPDATE_RESULT, GLASSINE_UPDATE_CONF, GLASSINE_UPDATE_SEEN, GLASSINE_UPDATE_POLL (seconds),
+GLASSINE_SETTINGS (the settings command)."""
+import os
+import subprocess
+import sys
+
+RESULT = os.environ.get("GLASSINE_UPDATE_RESULT", "/run/glassine/update-check")
+CONF = os.environ.get("GLASSINE_UPDATE_CONF", "/etc/glassine/system-updates")
+SEEN = os.environ.get("GLASSINE_UPDATE_SEEN", os.path.join(
+    os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "glassine", "update-noticed"))
+SETTINGS = os.environ.get("GLASSINE_SETTINGS", "/usr/bin/glassine-settings")
+POLL = int(os.environ.get("GLASSINE_UPDATE_POLL", "60"))
+VERBOSE = "-v" in sys.argv
+
+
+def log(*a):
+    if VERBOSE:
+        print("glassine-update-notice:", *a, file=sys.stderr, flush=True)
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def kv(text):
+    d = {}
+    for ln in text.splitlines():
+        k, sep, v = ln.partition("=")
+        if sep:
+            d[k.strip()] = v.strip()
+    return d
+
+
+def policy(raw):
+    """as the job reads it: automatic (also no file), off, and any other word is notify"""
+    w = raw.split("\n", 1)[0].strip()
+    return "automatic" if w in ("", "automatic") else "off" if w == "off" else "notify"
+
+
+def decide(res, mode):
+    """the result file and the policy -> (key, title, body) of the notice due, or None.
+    The key names the update: the same one is never announced twice"""
+    r, why = res.get("result", ""), res.get("reason", "")
+    # staged: this run staged it, or a later run found it staged already (the update stays ready until restart)
+    if (r == "staged" and res.get("staged")) or (r == "up-to-date" and why == "staged" and res.get("newest")):
+        base = res.get("staged") or res.get("newest")
+        return ("staged:" + base, "Update ready", "Restart to update.")
+    if r == "available" and mode == "notify" and res.get("newest"):
+        return ("available:" + res["newest"], "Update available", "Open Settings to download it.")
+    return None
+
+
+def main():
+    import gi
+    gi.require_version("Gio", "2.0")
+    from gi.repository import Gio, GLib
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    mine = set()                                            # the ids of my notices
+
+    def action(conn, sender, path, iface, sig, params):
+        nid, key = params.unpack()
+        if nid in mine and key == "default":
+            mine.discard(nid)
+            subprocess.Popen([SETTINGS, "about"], stdin=subprocess.DEVNULL, start_new_session=True)
+
+    def closed(conn, sender, path, iface, sig, params):
+        mine.discard(params.unpack()[0])
+
+    for sig, fn in (("ActionInvoked", action), ("NotificationClosed", closed)):
+        bus.signal_subscribe(None, "org.freedesktop.Notifications", sig, "/org/freedesktop/Notifications", None,
+                             Gio.DBusSignalFlags.NONE, fn)
+
+    def tick():
+        due = decide(kv(read(RESULT)), policy(read(CONF)))
+        if due and read(SEEN).strip() != due[0]:
+            key, title, body = due
+            try:
+                r = bus.call_sync("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+                                  "org.freedesktop.Notifications", "Notify",
+                                  GLib.Variant("(susssasa{sv}i)", ("System update", 0, "system-software-update", title, body,
+                                                                   ["default", "Open Settings"],
+                                                                   {"desktop-entry": GLib.Variant("s", "org.glassine.Settings")}, 0)),
+                                  None, Gio.DBusCallFlags.NONE, 5000, None)
+                mine.add(r.unpack()[0])
+                os.makedirs(os.path.dirname(SEEN), exist_ok=True)
+                with open(SEEN + ".new", "w", encoding="utf-8") as f:
+                    f.write(key + "\n")
+                os.replace(SEEN + ".new", SEEN)
+                log("notice", key)
+            except (GLib.Error, OSError) as e:
+                log("not shown:", getattr(e, "message", e))        # the shell is not up yet: the next tick
+        return True
+
+    GLib.timeout_add_seconds(2, lambda: (tick(), GLib.timeout_add_seconds(POLL, tick), False)[2])
+    GLib.MainLoop().run()
+
+
+if __name__ == "__main__":
+    main()

@@ -8,6 +8,7 @@ from . import blocks as B
 from .theme import NAMES
 from .backend import KBD_LAYOUTS, app_content
 import os
+import time
 from . import packages
 from . import accounts
 from . import predict
@@ -94,6 +95,107 @@ def fp_updates_sub(mode, pending):
         sub = "%d app%s ha%s an update. Update them in your app store" % (pending, "" if pending == 1 else "s", "s" if pending == 1 else "ve")
     return sub
 
+
+UPDATES = [("automatic", "Automatic"), ("notify", "Notify only"), ("off", "Off")]
+UPDATES_SUB = {"automatic": "The system looks for an update by itself and prepares it. It installs the next time you restart",
+               "notify": "The system looks for an update and tells you. Nothing downloads until you ask",
+               "off": "The system never looks by itself. You can check here"}
+UPD_WHY = {"network": "The update server could not be reached", "download": "The update could not be downloaded",
+           "no-room": "There is not enough space for the update", "stage": "The update could not be prepared",
+           "signature": "The download was refused and not installed", "serial": "The download was refused and not installed",
+           "wrong-channel": "The download was refused and not installed", "malformed": "The download was refused and not installed",
+           "sha256": "The download was refused and not installed", "size": "The download was refused and not installed",
+           "receive": "The download was refused and not installed",
+           "no-stream": "This update has nothing to download yet"}
+
+
+def upd_size(n):
+    """a download size: "380 MB", "4.3 MB", "900 KB" """
+    try:
+        n = int(n)
+    except (TypeError, ValueError):
+        return ""
+    if n < 1e6:
+        return "%d KB" % max(1, round(n / 1e3))
+    if n < 1e7:
+        return "%.1f MB" % (n / 1e6)
+    return _gb(n)
+
+
+def upd_when(at, now=None):
+    """the time of a check: "today at 14:05", else "3 Dec at 14:05" """
+    try:
+        t = int(at)
+    except (TypeError, ValueError):
+        return ""
+    day = time.strftime("%Y-%m-%d", time.localtime(t))
+    if day == time.strftime("%Y-%m-%d", time.localtime(now)):
+        return time.strftime("today at %H:%M", time.localtime(t))
+    return time.strftime("%-d %b at %H:%M", time.localtime(t))
+
+
+def upd_status(up, busy, now=None):
+    """the System update section's status row: (words, detail) in plain words from the last result"""
+    if busy:
+        return ("Looking for an update…" if busy == "check" else "Downloading the update…", "This can take a few minutes")
+    res = up["res"] if up else {}
+    if not res.get("result"):
+        return ("Not checked yet", "")
+    last = "Last checked " + upd_when(res.get("at"), now)
+    r, why = res["result"], res.get("reason", "")
+    if r == "staged" and not up.get("staged"):         # applied since (a restart): nothing is waiting any more
+        r, why = "up-to-date", "current"
+    if r == "up-to-date" and why == "staged" and not up.get("staged"):
+        why = "current"
+    if r == "up-to-date":
+        return ("Your system is up to date", last)
+    if r == "available":
+        size = upd_size(res.get("bytes")) if res.get("path") in ("deltas", "full") else ""
+        return ("An update is available", last + (" · Download size " + size if size else ""))
+    if r == "staged":
+        return ("The update is ready", last)
+    if r == "waiting":
+        big = upd_size(res.get("bytes"))
+        return ("The update is waiting", {"metered": "The connection is metered", "battery": "The battery is low"}.get(why, "Not now")
+                + (" · Download size " + big if big else ""))
+    if r == "skipped" and why == "declined":
+        return ("You chose not to install this update", "You can still download it. " + last)
+    if r == "skipped":
+        return ("This update is not tried again", "It did not start last time. " + last)
+    if r == "failed":
+        return ("The last check did not work", UPD_WHY.get(why, "Something went wrong") + ". " + last)
+    return ("Not checked yet", "")
+
+
+def system_update(ui, be, add):
+    """About > System update (spec 021, GlassineOS/boot spec 014 FR-022): the system and its date, the last
+    check, a check now, the prepared update with Restart to update and Don't install, and the policy"""
+    up = be.upd
+    if up is None:                                      # this system has no system updates
+        return
+    busy = be.upd_busy
+    add(B.Head("System update"))
+    ver = up["version"] or "–"
+    add(B.KV("System", ver))
+    if up["since"]:
+        add(B.KV("Installed", up["since"]))
+    words, detail = upd_status(up, busy)
+    res = up["res"]
+    if up["staged"]:
+        v = up["staged_version"]
+        soft = up["restart"] == "soft"
+        add(B.Item("Update ready" + (" (" + v + ")" if v else ""),
+                   "Restart to install it. " + ("The apps close and the system starts again." if soft
+                                                else "The device restarts."),
+                   icon="system_update", act="Restart to update", act_fn=be.upd_restart, primary=True))
+        add(B.Item("Not now", "Removes the prepared update. You can get it again later",
+                   act="Don't install", act_fn=be.upd_drop))
+    add(B.Item(words, detail, icon="refresh", act="Check now", act_fn=be.upd_check, act_off=bool(busy)))
+    if (res.get("result") == "available" or (res.get("result") == "skipped" and res.get("reason") == "declined")) \
+            and not up["staged"] and not busy:
+        add(B.Item("Download and prepare it", "It installs the next time you restart", icon="download",
+                   act="Download", act_fn=be.upd_install))
+    add(B.Segments("Updates", UPDATES_SUB[be.upd_mode], UPDATES, be.upd_mode, be.set_upd_mode))
 
 AHEADS = [("predict", "Predict"), ("run", "Early"), ("off", "After read")]
 AHEAD_SUB = {"predict": "Sway draws so its frame lands just before the panel needs it",
@@ -832,10 +934,10 @@ def build(ui, be):
 
     elif p == "about":
         title = "About"
+        system_update(ui, be, add)
         add(B.Head("Device"))
         for k, v in be.about():
             add(B.KV(k, v))
-        add(B.Note("Updates are installed from the host with glassine-mainline update."))
 
     return Page(title, bl, back=back, refresh=p in REFRESH)
 
