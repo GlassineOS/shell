@@ -2435,7 +2435,7 @@ class Real(Base):
         if on and not self.osk_auto:                # Keyboard > Show when typing is off
             return
         try:
-            subprocess.Popen(["/usr/bin/glassine-osk", "show" if on else "hide"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.Popen(["/usr/bin/glassine-osk", "field", "show" if on else "hide"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except OSError:
             pass
 

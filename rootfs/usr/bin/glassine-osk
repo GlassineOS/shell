@@ -5,6 +5,9 @@
 #                        paper instead of the keys if the field is empty (wvkbd --pen-flag)
 # glassine-osk near     the pen came into range (glassine-swayd): with the keys shown,
 #                        the keyboard's writing paper unless the pen hovers over the keys
+# glassine-osk field show|hide  an app's own drawn text field (settings, setup: no text-input
+#                        behind it): glassine-swayd decides as for a focused field, so with a
+#                        physical keyboard attached nothing shows; without glassine-swayd: plain
 # wvkbd: the sway config starts it hidden and keeps it running; SIGUSR2 shows,
 # SIGUSR1 hides, SIGWINCH is "near" (ignored by a keyboard without it); the state is
 # $XDG_RUNTIME_DIR/glassine-osk.shown (wvkbd can't be asked).
@@ -12,6 +15,11 @@ s=${XDG_RUNTIME_DIR:-/tmp}/glassine-osk.shown
 if [ "${1:-}" = near ]; then
     [ -e "$s" ] && pkill -WINCH -x 'wvkbd-(glassine|mobintl)'
     exit 0
+fi
+if [ "${1:-}" = field ]; then
+    case "${2:-}" in show) f=1 ;; *) f=0 ;; esac
+    glassine-swayd osk field $f 2>/dev/null && exit 0
+    shift
 fi
 [ "${1:-}" = show ] && [ "${2:-}" = pen ] && : > "${XDG_RUNTIME_DIR:-/tmp}/glassine-osk.pen"
 case "${1:-}" in

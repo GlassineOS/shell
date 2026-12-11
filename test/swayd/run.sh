@@ -675,6 +675,22 @@ expect "... a terminal (purpose 13) doesn't count" "$(tf)" "text field left: key
 cmd "osk focus 1 6"; cmd "osk changed"; cmd "osk focus 0 0"
 expect "... focus 0: it goes" "$(tf)" "text field left: keyboard hidden"
 expect "... shown once for focus 1 and changed" "$(($(grep -c 'text field focused' /tmp/swayd.log) - nf0))" "2"
+# an app's own drawn text field (settings, setup): "glassine-osk field show|hide" asks swayd,
+# which applies the rules of a text focus: no keyboard while a physical one is attached
+# (spec 006 FR-002); attaching one hides a keyboard that came up this way
+ln -sf /o/usr/bin/glassine-osk /usr/bin/glassine-osk
+cmd "osk focus 0 0"
+cmd "testkbd 1"
+cmd "osk field 1"
+expect "an app's field, a physical keyboard attached: no keyboard" "$(tf)" "text field of an app: no keyboard (a physical keyboard is attached)"
+cmd "testkbd 0"
+cmd "osk field 1"
+expect "an app's field, no keyboard attached: the keyboard comes up" "$(tf)" "text field focused: keyboard shown"
+cmd "testkbd 1"
+expect "... a keyboard attached: it goes" "$(tf)" "text field left: keyboard hidden"
+cmd "testkbd 0"
+cmd "osk field 1"; cmd "osk field 0"
+expect "... the app's field gone: it goes" "$(tf)" "text field left: keyboard hidden"
 # a pen tap just before the focus (spec 006 FR-010): "glassine-osk show pen" (the flag file the
 # keyboard's --pen-flag takes: the writing paper in an empty field); a finger's: the keys.
 # The contacts come from the touch and pen devices (none here: testcontact sets the last one)
