@@ -56,6 +56,14 @@ echo 'ANDROID_SLOT=a;x' > /etc/glassine/slots.conf
 ok "android-default: a malformed slot is refused" "as kid $P android-default confirmed; [ \$? = 3 ]"
 printf '#!/bin/sh\nexit 1\n' > /usr/sbin/glassine-slot; echo ANDROID_SLOT=b > /etc/glassine/slots.conf; : > /tmp/ran
 ok "android-default: a failed slot write doesn't reboot" "as kid $P android-default confirmed; [ \$? = 1 ] && ! ran ."
+# hibernate: no glassine-powerd (a PC) -> the step runs itself; a refused check stops it
+printf '#!/bin/sh\necho "hib $*" >> /tmp/ran\n[ "$1" = check ] && exit $(cat /tmp/hib.check 2>/dev/null || echo 0)\nexit 0\n' > /usr/sbin/glassine-hibernate; chmod +x /usr/sbin/glassine-hibernate
+: > /tmp/ran; rm -f /tmp/hib.check
+ok "hibernate without glassine-powerd: check, then glassine-hibernate now (no kill)" "as kid $P hibernate && [ \"\$(cat /tmp/ran)\" = 'hib check
+hib now' ]"
+: > /tmp/ran; echo 3 > /tmp/hib.check
+ok "hibernate where the check refuses: 3, the step does not run" "as kid $P hibernate; [ \$? = 3 ] && ! ran 'hib now'"
+rm -f /tmp/hib.check
 ok "the session verb is gone" "as anna $P session sway; [ \$? != 0 ] && ! ran sway"
 ok "admin: timezone without a password" "as anna $R timezone Europe/Berlin && [ \"\$(cat /etc/timezone)\" = Europe/Berlin ]"
 ok "admin: flatpak-updates writes the word, atomically" "for w in notify off automatic; do as anna $R flatpak-updates \$w && [ \"\$(cat /etc/glassine/flatpak-updates)\" = \$w ] || exit 1; done; [ ! -e /etc/glassine/flatpak-updates.new ]"
