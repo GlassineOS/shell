@@ -82,6 +82,9 @@ exec blueman-applet
 # NetworkManager's secret agent: a network that needs a
 # new password gets a notice that opens glassine-settings on it
 exec sh -c 'until /usr/bin/glassine-nm-agent; do sleep 5; done'
+# a system update that is ready (or available, on Notify only): one notice, a tap opens
+# Settings on About (spec 021)
+exec sh -c 'until /usr/bin/glassine-update-notice; do sleep 5; done'
 # a device that becomes paired is trusted, whoever paired it (BlueZ turns away
 # an untrusted device that reconnects itself, e.g. a gamepad; )
 exec sh -c 'until /usr/bin/glassine-bt-trust; do sleep 5; done'

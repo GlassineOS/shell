@@ -10,6 +10,7 @@
 /etc/glassine/ddr
 /etc/glassine/ntp-off
 /etc/glassine/flatpak-updates
+/etc/glassine/system-updates
 /etc/glassine/osk-layers
 /etc/glassine/home-app
 /etc/glassine/grid-hidden

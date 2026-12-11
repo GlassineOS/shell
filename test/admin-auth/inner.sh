@@ -60,6 +60,26 @@ ok "the session verb is gone" "as anna $P session sway; [ \$? != 0 ] && ! ran sw
 ok "admin: timezone without a password" "as anna $R timezone Europe/Berlin && [ \"\$(cat /etc/timezone)\" = Europe/Berlin ]"
 ok "admin: flatpak-updates writes the word, atomically" "for w in notify off automatic; do as anna $R flatpak-updates \$w && [ \"\$(cat /etc/glassine/flatpak-updates)\" = \$w ] || exit 1; done; [ ! -e /etc/glassine/flatpak-updates.new ]"
 ok "admin: flatpak-updates refuses any other word (2), file kept" "as anna $R flatpak-updates weekly; a=\$?; as anna $R flatpak-updates; [ \$a\$? = 22 ] && [ \"\$(cat /etc/glassine/flatpak-updates)\" = automatic ]"
+# ---- System updates (GlassineOS/boot spec 014; the stand-in logs what ran) ----
+printf '#!/bin/sh\necho "sysupd $*" >> /tmp/ran\n[ "$1" = unstage ] && [ -e /tmp/no-unstage ] && exit 2\ncase "$1" in status|list|restart) echo "type=$1" ;; esac\nexit 0\n' > /tmp/stub/deploy; chmod +x /tmp/stub/deploy
+export GLASSINE_DEPLOY=/tmp/stub/deploy; : > /tmp/ran; rm -f /etc/glassine/system-updates
+ok "kid: system-updates, update-install, update-drop refused with 77, nothing ran or written" "for v in 'system-updates off' update-install update-drop; do as kid $R \$v; [ \$? = 77 ] || exit 1; done; ! ran sysupd && [ ! -e /etc/glassine/system-updates ]"
+ok "admin: system-updates writes the word, atomically, refuses any other (2)" "for w in notify off automatic; do as anna $R system-updates \$w && [ \"\$(cat /etc/glassine/system-updates)\" = \$w ] || exit 1; done; [ ! -e /etc/glassine/system-updates.new ]; as anna $R system-updates weekly; [ \$? = 2 ] && [ \"\$(cat /etc/glassine/system-updates)\" = automatic ]"
+ok "update-info: anyone, status + list + restart --check as porcelain" "DOAS_USER=kid $R update-info | tr '\n' ' ' | grep -q 'type=status type=list type=restart' && ran 'sysupd status --porcelain --no-restart' && ran 'sysupd list --porcelain' && ran 'sysupd restart --check --porcelain'"
+ok "update-info without the tool: nothing, exit 0" "[ -z \"\$(GLASSINE_DEPLOY=/nonexistent DOAS_USER=kid $R update-info)\" ]"
+: > /tmp/ran
+ok "update-check, kid, automatic: only looks (--check --record)" "as kid $R update-check && grep -qx 'sysupd update --check --record' /tmp/ran && ! ran 'update --yes'"
+: > /tmp/ran
+ok "update-check, admin, automatic: fetches and prepares (update --yes)" "as anna $R update-check && grep -qx 'sysupd update --yes' /tmp/ran && ! ran 'update --check'"
+echo notify > /etc/glassine/system-updates; : > /tmp/ran
+ok "update-check, admin, notify: only looks" "as anna $R update-check && grep -qx 'sysupd update --check --record' /tmp/ran && ! ran 'update --yes'"
+echo automatic > /etc/glassine/system-updates; : > /tmp/ran
+ok "update-install, admin: update --yes" "as anna $R update-install && grep -qx 'sysupd update --yes' /tmp/ran"
+: > /tmp/ran
+ok "update-drop, admin: unstage, then a fresh look" "as anna $R update-drop && grep -qx 'sysupd unstage --yes' /tmp/ran && grep -qx 'sysupd update --check --record' /tmp/ran"
+: > /tmp/no-unstage; : > /tmp/ran
+ok "update-drop: a tool that cannot unstage fails, no fresh look" "as anna $R update-drop; [ \$? = 2 ] && ! ran 'update --check'"
+rm -f /tmp/no-unstage; unset GLASSINE_DEPLOY; : > /tmp/ran
 ok "admin: apk-add still needs the password" "as anna $R apk-add foo; [ \$? = 77 ] && ! ran 'add'"
 ok "auth-check: admin yes, password no, for an admin" "as anna $R auth-check admin && { as anna $R auth-check password; [ \$? = 77 ]; }"
 ok "auth-check: both no for a kid" "as kid $R auth-check admin; a=\$?; as kid $R auth-check password; [ \$a\$? = 7777 ]"

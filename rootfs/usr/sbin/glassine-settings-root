@@ -27,13 +27,22 @@
 # glassine-flatpak-update (images stage glassine-common): install the
 # updates of system-wide Flatpak apps, only list them, or leave them;
 # the job reads it at its next run
+# system-updates automatic|notify|off : /etc/glassine/system-updates, the policy of the
+# system update job (GlassineOS/boot glassine-update-check, spec 014 FR-020)
+# update-info : what the System update section shows, as the deployment tool's porcelain
+# (status, list, restart --check); nothing where there is no such tool
+# update-check : look for an update now (update --check --record); with automatic
+# updates and an administrator, fetch and prepare it too (update --yes)
+# update-install : fetch and prepare the update now (update --yes)
+# update-drop : the prepared update is not installed (glassine-deploy unstage), then a fresh check
 # auth : an administrator's password on stdin (glassine-checkpass);
 # good = the password commands below work for this user
 # for 5 minutes. Exit 1 wrong. auth-check admin|password:
 # exit 0 if the command would run now, else 77.
 # Who may run what (lib/glassine/admin-auth.sh): anyone = apk-update,
-# apk-ack, pkg-changes, restart-desktop, rotation; admin = timezone, ntp, ddr, gpu,
-# freeze, uninstall, flatpak-updates; password = apk-add, apk-del, apk-upgrade.
+# apk-ack, pkg-changes, restart-desktop, rotation, update-info, update-check; admin = timezone, ntp, ddr, gpu,
+# freeze, uninstall, flatpak-updates, system-updates, update-install,
+# update-drop; password = apk-add, apk-del, apk-upgrade.
 . /usr/lib/glassine/admin-auth.sh
 # apk: glassine's wrapper when installed (it unlocks / for the run), else apk-tools
 apk_run() {
@@ -100,6 +109,41 @@ case "$1" in
 		case "$2" in automatic|notify|off) ;; *) echo "flatpak-updates automatic|notify|off" >&2; exit 2 ;; esac
 		mkdir -p /etc/glassine
 		echo "$2" > /etc/glassine/flatpak-updates.new && mv -f /etc/glassine/flatpak-updates.new /etc/glassine/flatpak-updates ;;
+	system-updates)
+		auth_need_admin
+		case "$2" in automatic|notify|off) ;; *) echo "system-updates automatic|notify|off" >&2; exit 2 ;; esac
+		mkdir -p /etc/glassine
+		echo "$2" > /etc/glassine/system-updates.new && mv -f /etc/glassine/system-updates.new /etc/glassine/system-updates ;;
+	update-info)
+		D=${GLASSINE_DEPLOY:-/usr/sbin/glassine-deploy}
+		[ -x "$D" ] || exit 0
+		"$D" status --porcelain --no-restart 2>/dev/null
+		"$D" list --porcelain 2>/dev/null
+		"$D" restart --check --porcelain 2>/dev/null
+		exit 0 ;;
+	update-check)
+		D=${GLASSINE_DEPLOY:-/usr/sbin/glassine-deploy}
+		[ -x "$D" ] || { echo "this system has no system updates" >&2; exit 3; }
+		# automatic: the check is the update, as the periodic job does it, for who may stage one;
+		# anyone else only looks (the job fetches it later)
+		pol=$(sed -n 1p /etc/glassine/system-updates 2>/dev/null)
+		if { [ -z "$pol" ] || [ "$pol" = automatic ]; } && { auth_is_admin || auth_fresh; }; then
+			exec "$D" update --yes >/dev/null
+		fi
+		exec "$D" update --check --record >/dev/null ;;
+	update-install)
+		auth_need_admin
+		D=${GLASSINE_DEPLOY:-/usr/sbin/glassine-deploy}
+		[ -x "$D" ] || { echo "this system has no system updates" >&2; exit 3; }
+		exec "$D" update --yes >/dev/null ;;
+	update-drop)
+		auth_need_admin
+		D=${GLASSINE_DEPLOY:-/usr/sbin/glassine-deploy}
+		[ -x "$D" ] || { echo "this system has no system updates" >&2; exit 3; }
+		"$D" unstage --yes >/dev/null || exit $?
+		# the result file says staged until the next run: look again, so Settings tells the truth
+		"$D" update --check --record >/dev/null 2>&1
+		exit 0 ;;
 	ddr)
 		auth_need_admin
 		exec /usr/sbin/glassine-ddr "$2" ;;
@@ -147,5 +191,5 @@ case "$1" in
 			}
 			{ print }
 			END { if (kw != "") print kw " " n }' $c > $c.glassine && cat $c.glassine > $c && rm -f $c.glassine ;;
-	*) echo "usage: $0 timezone REGION/CITY | ntp on|off | ddr LEVEL | gpu panel|sway on|off | freeze NAME off|auto|always | flatpak-updates automatic|notify|off | apk-add|apk-del|apk-upgrade NAME... | apk-update | apk-ack | pkg-changes | restart-desktop | auth | auth-check admin|password" >&2; exit 2 ;;
+	*) echo "usage: $0 timezone REGION/CITY | ntp on|off | ddr LEVEL | gpu panel|sway on|off | freeze NAME off|auto|always | flatpak-updates automatic|notify|off | system-updates automatic|notify|off | update-info|update-check|update-install|update-drop | apk-add|apk-del|apk-upgrade NAME... | apk-update | apk-ack | pkg-changes | restart-desktop | auth | auth-check admin|password" >&2; exit 2 ;;
 esac

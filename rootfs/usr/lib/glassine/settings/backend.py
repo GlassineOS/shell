@@ -60,6 +60,8 @@ CLOCK12 = HOME + "/.config/glassine-shell/clock12"
 ROOT = "/usr/sbin/glassine-settings-root"
 FP_UPDATES_CONF = "/etc/glassine/flatpak-updates"       # the hourly job's policy word (images: glassine-flatpak-update)
 FP_PENDING = "/var/lib/glassine/flatpak-updates-pending"  # notify only: the app ids with an update, one per line
+UPD_CONF = "/etc/glassine/system-updates"         # the system update job's policy word (GlassineOS/boot, spec 014)
+UPD_RESULT = "/run/glassine/update-check"         # the last check's result, key=value (boot: docs/deployments.md)
 AUTH_REFUSED = 77                                # the helpers' "needs an administrator's password"
 # a managed light never goes below this (%): in the dark the screen must stay readable
 # (glassine-powerd and glassine-shell keep the same floor)
@@ -463,6 +465,9 @@ class Base:
         self.zone, self.h24, self.ntp, self.synced = ("Europe", "Berlin"), True, True, ""
         # Flatpak updates (spec 020): the policy word and how many apps wait (notify only)
         self.fp_updates, self.fp_pending = "automatic", 0
+        # System update (spec 014 FR-022): the policy word, what the last check and the deployment tool say
+        # (upd_state; None = this system has no system updates), what runs now ("", "check", "install")
+        self.upd_mode, self.upd, self.upd_busy = "automatic", None, ""
         # storage, about
         self.space, self.folders, self.space_at = [], None, ""
 
@@ -496,6 +501,59 @@ class Base:
     # and what Remove does -> (core|system|package|flatpak|android, package or app id, pack)
     def origin(self, a):
         return ("package", a["id"], None)
+
+    # -- System update (GlassineOS/boot spec 014; the shell's side is spec 021)
+    def read_update(self):
+        """the last result (a file in /run/glassine) and the deployment tool's view, through the root helper
+        (it reads the system partition), into self.upd"""
+        rc, o, _ = run("doas", ROOT, "update-info", timeout=30)
+        self.upd = upd_state(read(UPD_RESULT), o) if rc == 0 else None
+
+    def _upd_run(self, busy, verb, wait):
+        """a long system update verb in a thread: the section shows what runs meanwhile"""
+        if self.upd_busy:
+            return
+        self.upd_busy = busy
+        self.changed()
+        try:
+            rc, _, err = run("doas", ROOT, verb, timeout=wait)
+            if rc == AUTH_REFUSED and self.on_auth:
+                self.on_auth("To update the system", lambda: self.bg(self._upd_run, busy, verb, wait))
+            elif rc == 6:
+                self.error("System update", "An update is already running. Try again in a few minutes.")
+            elif rc and not (rc == 10 or rc == 5 or rc == 7 or rc == 8):
+                self.error("System update", err or "The update could not be started.")
+            # (10, 5, 7, 8: the result file says what happened; the section shows it)
+        finally:
+            self.upd_busy = ""
+            self.read_update()
+
+    def upd_check(self):
+        self.bg(self._upd_run, "check", "update-check", 600)
+
+    def upd_install(self):
+        self.bg(self._upd_run, "install", "update-install", 3600)
+
+    def upd_drop(self):
+        """don't install the prepared update (boot records it as declined: the job skips it)"""
+        def go():
+            rc, _, err = run("doas", ROOT, "update-drop", timeout=120)
+            if rc == AUTH_REFUSED and self.on_auth:
+                self.on_auth("To keep the update off", lambda: self.bg(go))
+                return
+            if rc:
+                self.error("System update", err or "The update could not be removed.")
+            self.read_update()
+        self.bg(go)
+
+    def upd_restart(self):
+        """Restart to update: the menu's restart (soft where the system allows it), which switches the prepared update"""
+        self.bg(run, "doas", "/usr/sbin/glassine-power-root", "reboot", timeout=120)
+
+    def set_upd_mode(self, v):
+        self.upd_mode = v
+        self.changed()
+        self.bg(self._root, "system-updates", v)
 
     def osk_show(self, on):
         """asks the system's keyboard for a drawn text field"""
@@ -842,6 +900,7 @@ class Demo(Base):
         self.prof, self.prof_ok = "balanced", True
         self.gpu_panel, self.gpu_desk, self.gpu_fallback = True, True, "19:42"
         self.hostname = "glassine"
+        self.demo_update(os.environ.get("GLASSINE_DEMO_UPDATE", "current"))
         self.profiles = [["Firefox ESR", "fast"], ["KOReader", "quality"], ["Terminal", "fast"], ["Notes", "auto"],
                          ["Stellarium", "quality"], ["Gnumeric", "auto"], ["Marble", "fast"], ["Calendar", "auto"]]
         self.batt = {"pct": 69, "status": "Discharging · about 11 h left", "health": "Health 94 %"}
@@ -1029,6 +1088,40 @@ class Demo(Base):
     def set_h24(self, on): self.h24 = on; self.changed()
     def set_ntp(self, on): self.ntp = on; self.changed()
     def set_fp_updates(self, v): self.fp_updates = v; self.changed()
+    def demo_update(self, kind):
+        """(test.sh) the System update section in one of its states: current, available, staged-soft, staged-cold,
+        checking, downloading, waiting, failed, none (no such tool here)"""
+        at = str(int(time.time()) - 3 * 3600)
+        res = dict(format="1", at=at, mode="auto", result="up-to-date", reason="current", exit="0", path="none", steps="0", bytes="0")
+        up = dict(res=res, version="2026.12.10", since="3 Dec 2026", staged=False, staged_version="", restart="soft")
+        if kind == "none":
+            up = None
+        elif kind == "available":
+            res.update(result="available", path="deltas", steps="1", bytes="4300000", newest="b2")
+        elif kind.startswith("staged"):
+            res.update(result="staged", reason="", staged="b2", newest="b2", path="deltas", steps="1", bytes="4300000")
+            up.update(staged=True, staged_version="2026.12.17", restart="cold" if kind == "staged-cold" else "soft")
+        elif kind in ("checking", "downloading"):
+            self.upd_busy = "check" if kind == "checking" else "install"
+        elif kind == "waiting":
+            res.update(result="waiting", reason="metered", path="full", steps="1", bytes="380000000")
+        elif kind == "failed":
+            res.update(result="failed", reason="network", exit="1")
+        elif kind == "off":
+            self.upd_mode = "off"
+        elif kind == "notify":
+            self.upd_mode = "notify"
+            res.update(result="available", mode="check", path="full", steps="1", bytes="380000000")
+        self.upd = up
+
+    def set_upd_mode(self, v): self.upd_mode = v; self.changed()
+    def upd_check(self): self.upd_busy = ""; self.changed()
+    def upd_install(self): self.changed()
+    def upd_restart(self): self.changed()
+    def upd_drop(self):
+        self.upd = dict(self.upd, staged=False)
+        self.upd["res"] = dict(self.upd["res"], result="available")
+        self.changed()
 
 
 # ---- the device -------------------------------------------------------------------
@@ -1108,6 +1201,58 @@ def fp_pending_count(path):
             return len({ln.strip() for ln in f if ln.strip()})
     except OSError:
         return 0
+
+
+def upd_policy(raw):
+    """the system update job's word as it reads it: automatic (also no file or an empty one), off, and any
+    other word counts as notify, never as a download"""
+    w = (raw or "").split("\n", 1)[0].strip()
+    return "automatic" if w in ("", "automatic") else "off" if w == "off" else "notify"
+
+
+def kv_text(text):
+    """key=value lines -> dict (the update result file: a missing key is empty, unknown keys are ignored)"""
+    d = {}
+    for ln in (text or "").splitlines():
+        k, sep, v = ln.partition("=")
+        if sep and k.strip():
+            d[k.strip()] = v.strip()
+    return d
+
+
+def porcelain(text):
+    """glassine-deploy --porcelain -> [dict]: tab-separated key=value fields, one record per line;
+    the version line and anything without type= is skipped"""
+    recs = []
+    for ln in (text or "").splitlines():
+        r = dict(f.split("=", 1) for f in ln.split("\t") if "=" in f)
+        if "type" in r:
+            recs.append(r)
+    return recs
+
+
+def upd_date(created):
+    """a deployment's created (an ISO time) as "3 Dec 2026"; what is not a date comes back as it is"""
+    try:
+        return time.strftime("%-d %b %Y", time.strptime(created[:10], "%Y-%m-%d"))
+    except (ValueError, TypeError):
+        return created or ""
+
+
+def upd_state(result_text, info_text):
+    """what the System update section shows: the result file and the deployment tool's records
+    -> {res, version, since, staged, staged_version, restart}; None where the tool says nothing
+    (no such tool on this system)"""
+    recs = porcelain(info_text)
+    st = next((r for r in recs if r["type"] == "status"), None)
+    if st is None:
+        return None
+    deps = {r.get("id"): r for r in recs if r["type"] == "deployment"}
+    cur = deps.get(st.get("current")) or next((r for r in deps.values() if r.get("state") == "current"), {})
+    stg = deps.get(st.get("staged")) if st.get("staged") else None
+    rs = next((r for r in recs if r["type"] == "restart"), {})
+    return dict(res=kv_text(result_text), version=cur.get("version", ""), since=upd_date(cur.get("created", "")),
+                staged=bool(st.get("staged")), staged_version=(stg or {}).get("version", ""), restart=rs.get("restart", ""))
 
 
 def hib_minutes(v):
@@ -1460,6 +1605,7 @@ class Real(Base):
         self.ntp = not os.path.exists("/etc/glassine/ntp-off")
         self.fp_updates = fp_policy(read(FP_UPDATES_CONF))
         self.fp_pending = fp_pending_count(FP_PENDING)
+        self.upd_mode = upd_policy(read(UPD_CONF))
         st = "/var/lib/glassine/ntp-synced"
         self.synced = time.strftime("%-d %b at %H:%M", time.localtime(os.stat(st).st_mtime)) if os.path.exists(st) else ""
         self.read_battery()
@@ -1547,6 +1693,8 @@ class Real(Base):
             self.bg(self.measure)
         if page in ("keyboard", "kb-words"):
             self.bg(self.kb_read_words)
+        if page == "about":
+            self.bg(self.read_update)
 
     # -- Screen size (spec 011): sway's outputs, the display server's sizes (main thread: GDK)
     def read_screens(self):
