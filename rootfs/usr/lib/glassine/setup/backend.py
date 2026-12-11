@@ -318,7 +318,7 @@ class Real(Demo):
 
     def osk(self, on):
         if self.s_osk():
-            subprocess.Popen(["/usr/bin/glassine-osk", "show" if on else "hide"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.Popen(["/usr/bin/glassine-osk", "field", "show" if on else "hide"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def s_osk(self):
         """the Keyboard step's "On-screen keyboard" choice applies at once; a keyboard

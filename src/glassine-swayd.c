@@ -102,6 +102,8 @@
  * osk im the keyboard is the input method (wvkbd --im): swayd gives its
  * own up and takes the focus from the keyboard:
  * osk focus 1 PURPOSE | osk focus 0 | osk changed
+ * osk field 1|0 an app's own drawn text field (glassine-osk field show|hide):
+ * the same rules as a focus (no keyboard with a physical one attached)
  * (a pen tap just before a focus: "glassine-osk show pen", the
  * keyboard's writing paper in an empty field; see pen_tapped)
  *
@@ -1743,6 +1745,19 @@ void hd_text_focus(int on)
     osk_set(on);
 }
 
+/* an app's own (drawn) text field, no text-input behind it: "osk field 1|0" (glassine-osk
+ * field show|hide). The same rules as a text-input focus: no keyboard while a physical
+ * one is attached or the person turned the automatic one off; shown this way it counts as
+ * "came up by itself" (attaching a keyboard hides it). Hiding is always done. */
+static void osk_field(int on)
+{
+    if (on && (!osk_auto() || kbd_attached)) {
+        LOG("text field of an app: no keyboard (%s)", kbd_attached ? "a physical keyboard is attached" : "turned off");
+        return;
+    }
+    osk_set(on);
+}
+
 void hd_text_changed(void)
 {
     if (!osk_held || mono_ms() - osk_held_ms < OSK_HOLD_SETTLE_MS) return;
@@ -2369,6 +2384,13 @@ static void command(char *m)
     }
     /* the keyboard as the input method (wvkbd --im --notify): it has the seat's one */
     if (!strcmp(m, "osk im")) { hd_im_release(); return; }
+    if (sscanf(m, "testkbd %d", &lv) == 1) {         /* (tests) a physical keyboard, as kbd_update finds one */
+        if (!getenv("GLASSINE_SWAYD_TEST")) return;
+        if (lv && !kbd_attached && osk_auto_shown) osk_set(0);
+        kbd_attached = lv;
+        return;
+    }
+    if (sscanf(m, "osk field %d", &lv) == 1) { osk_field(lv == 1); return; }
     if (sscanf(m, "osk focus %d %ld", &lv, &n) == 2) {
         int shown = osk_auto_shown;
         hd_text_report(lv == 1, (int)n);

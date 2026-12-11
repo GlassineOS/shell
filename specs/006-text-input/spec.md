@@ -141,7 +141,8 @@ suggestions and no handwriting popup, and nothing is learned there.
   still focused, or the field reports a change after a short settling time. When the
   field loses the focus the keyboard goes if it came up by itself; shown by the person
   (the bar's keyboard button), it stays. Attaching a physical keyboard hides a keyboard
-  that came up by itself. The keyboard's hide key and the session's own show/hide
+  that came up by itself. An app's own drawn text field (no text input behind it, as in
+  settings and setup) asks the session the same way and follows the same rules. The keyboard's hide key and the session's own show/hide
   commands keep working and win until the next focus change.
 - **FR-003**: Suggestions come from the text before the cursor as the app reports it
   (bounded by the protocol, about 4 KB) plus what the person typed since. If the app
