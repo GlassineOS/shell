@@ -302,6 +302,17 @@ gles_exit_kind() {
         }
         END { print !n ? "none" : severe ? "guilty" : up - last <= win ? "near" : "survived" }' "$1" 2>/dev/null || echo none
 }
+# A sway that ended on purpose is not a GPU death (sway_ended_on_purpose RCFILE KIND): the setup
+# session ends its sway when the setup app finishes (sway.config: `glassine-setup; swaymsg exit`),
+# glassine-shell-run gives up with `swaymsg exit`, a logout does the same. sway then exits with
+# status 0, which the su wrapper in start_sway writes to RCFILE (a crash, a signal or a killed
+# wrapper leaves another status or none). Status 0 counts only when the log has no GPU line that
+# belongs to the exit (KIND from gles_exit_kind: guilty or near mean the GPU ended it).
+sway_ended_on_purpose() {
+    [ "$(cat "$1" 2>/dev/null)" = 0 ] || return 1
+    case $2 in guilty|near) return 1 ;; esac
+    return 0
+}
 # an older sticky fallback removed the user's sway-gpu: give it back once
 if [ -e /var/lib/glassine/gpu-fallback ]; then
     : > /etc/glassine/sway-gpu; rm -f /var/lib/glassine/gpu-fallback
@@ -373,6 +384,7 @@ chromium_defaults() {
     done
 }
 [ "${GLASSINE_SESSION:-}" = setup ] || chromium_defaults
+SWAYRC=/run/user/$UID_/glassine-sway.exit   # sway's exit status, written by the su wrapper below
 start_sway() {
     # an e-ink panel: the glassine-epd output backend is the only output (GLASSINE_EPD=1) and
     # libinput the input; a PC: sway's own backends (DRM and libinput) on the first GPU
@@ -476,11 +488,12 @@ start_sway() {
     # (glassine-swayd's ~/.cache/glassine/sway-output-scale.conf, which the sway config
     # includes); at a whole factor (the panel's Default) nothing is set. Apps take it at
     # their next start; glassine-swayd and glassine-shell follow a change in the session
+    rm -f $SWAYRC
     su -l "$U" -c "export XDG_RUNTIME_DIR=/run/user/$UID_ XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=sway \
         XDG_SESSION_DESKTOP=sway LIBSEAT_BACKEND=seatd $BACKEND WLR_RENDERER=$REN \
         MOZ_ENABLE_WAYLAND=1 MOZ_USE_XINPUT2=1 GTK_MODULES=glassine-ink GTK_OVERLAY_SCROLLING=0 XCURSOR_THEME=Adwaita XCURSOR_SIZE=24 $GL; \
         D=\$(/usr/bin/glassine-swayd --dpi-scale 2>/dev/null) && [ -n \"\$D\" ] && export GDK_DPI_SCALE=\$D; \
-        exec dbus-run-session -- $KEYRING $SWAY -c $CONF" >/var/log/sway.log 2>&1 &
+        dbus-run-session -- $KEYRING $SWAY -c $CONF; rc=\$?; echo \$rc > $SWAYRC; exit \$rc" >/var/log/sway.log 2>&1 &
     SPID=$!
     SSTART=$(date +%s)
 }
@@ -505,9 +518,14 @@ while :; do
     # driver or config): pixman for this boot, the user's apps are gone either way
     [ "$REN" = gles2 ] && { [ -z "$EPID" ] || alive $EPID; } && alive $SEPID && ! alive $SPID || break
     up=$(( $(date +%s) - SSTART ))
+    kind=$(gles_exit_kind /var/log/sway.log $up)
+    # sway left on purpose (the end of the setup session, a logout): no strike, no fallback
+    if sway_ended_on_purpose $SWAYRC $kind; then
+        echo "glassine-session-sway: $(date) sway ended on purpose after ${up} s (exit status 0): no GPU fallback"
+        break
+    fi
     # (its log is truncated by the next start_sway: kept for whoever looks at the death)
     cp /var/log/sway.log /var/log/sway.log.gles-exit 2>/dev/null
-    kind=$(gles_exit_kind /var/log/sway.log $up)
     why="sway with GLES exited after ${up} s"
     case $kind in
         guilty) why="$why (GPU reset in its log: its context was lost)" ;;
