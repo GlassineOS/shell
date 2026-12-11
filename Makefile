@@ -71,6 +71,7 @@ check:
 	sh test/e2e/test.sh
 	sh test/settings/test.sh
 	sh test/accounts/test.sh
+	sh test/setup/packs.sh
 	sh test/setup/test.sh
 	sh test/admin-auth/test.sh
 	sh test/migrate/test.sh

@@ -61,6 +61,9 @@ class Demo:
     def installed(self, app):
         return len(app.chosen())
 
+    def failed_packs(self, app):
+        return []
+
     def account_made(self):
         return False
 
@@ -415,6 +418,11 @@ class Real(Demo):
     def installed(self, app):
         ok = {ln.split(" ")[1] for ln in self.lines if ln.startswith("ok pack-")}
         return len([p for p in app.chosen() if "pack-" + p["id"] in ok])
+
+    def failed_packs(self, app):
+        """the names of the chosen packs whose install failed (the apply goes on without them)"""
+        bad = {ln.split(" ")[1] for ln in self.lines if ln.startswith("fail pack-")}
+        return [p["name"] for p in app.chosen() if "pack-" + p["id"] in bad]
 
     def finish(self):
         from gi.repository import Gtk
