@@ -11,9 +11,12 @@ whose answers it removed.
   system    language, location, keyboard: /etc/glassine/setup.conf is missing
             (a full reset empties /etc; "Reset system" carries it, the migrate list)
   network   no saved connection and setup.conf does not say network=skipped
-  software  setup.conf missing, or it names packs none of whose packages are
+  software  setup.conf missing, or packs= names packs none of whose packages are
             installed any more ("Reset system" removes user packages); "None for
-            now" records packs= (empty) and is not asked again
+            now" records packs= (empty) and is not asked again. packs= holds only
+            the packs the setup installed: glassine-setup-apply moves a pack that
+            failed to install to packs-failed=, which is never asked for again (a
+            failed pack must not keep the setup running instead of the desktop)
 
   needs()        -> the missing items, in that order ([] = nothing to ask)
   steps(needs)   -> the setup's steps for them (Welcome and Review frame them)

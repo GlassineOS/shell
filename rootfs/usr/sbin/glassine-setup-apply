@@ -29,7 +29,8 @@ Errors of --check: "invalid FIELD REASON" lines, exit 1.
 
 The order makes a re-run safe: locale -> account (the commit point; a re-run with
 the same name updates its password and groups) -> profile -> one step per pack (a
-failed pack is reported and the rest go on) -> cleanup. Pack contents come from
+failed pack is reported and the rest go on; setup.conf then moves it from packs= to
+packs-failed=, so a failed pack never makes the setup run again) -> cleanup. Pack contents come from
 packs.conf here, never from the plan: the plan names pack ids only, and only
 packs marked status=offered install.
 
@@ -244,9 +245,20 @@ def s_locale(plan):
         conf.update(user=u["name"], admin="yes" if u.get("admin") else "no", autologin="yes" if u.get("autologin") else "no")
     if "packs" in plan:
         conf["packs"] = " ".join(plan["packs"])
+        conf.pop("packs-failed", None)              # a new choice: earlier failures are forgotten
     conf.setdefault("packs", "")
     if plan.get("network"):
         conf["network"] = plan["network"]
+    write(SETUP_CONF, "# glassine-setup (no secrets)\n" + "".join("%s=%s\n" % kv for kv in conf.items()))
+
+
+def record_failed(pid):
+    """a chosen pack that did not install moves from packs= to packs-failed= in setup.conf:
+    needs.py then does not ask for software again because of it (the setup would loop), and
+    the Done screen names it"""
+    conf = read_conf()
+    conf["packs"] = " ".join(x for x in conf.get("packs", "").split() if x != pid)
+    conf["packs-failed"] = " ".join(conf.get("packs-failed", "").split() + [pid])
     write(SETUP_CONF, "# glassine-setup (no secrets)\n" + "".join("%s=%s\n" % kv for kv in conf.items()))
 
 
@@ -407,6 +419,11 @@ def run_steps(mode, steps, plan):
                 say("failed", sid)
                 return 1
             skipped = True
+            if mode == "" and sid.startswith("pack-"):
+                try:
+                    record_failed(sid[5:])
+                except OSError:
+                    pass
     say("done-with-skips" if skipped else "done")
     return 0
 

@@ -23,6 +23,7 @@ EOS
 cat > /tmp/fake-flatpak <<EOS
 #!/bin/sh
 echo "\$@" >> /tmp/flatpak.log
+mkdir -p /var/lib/flatpak/app/io.github.kolunmi.Bazaar
 EOS
 chmod +x /tmp/fake-apk /tmp/fake-flatpak
 export GLASSINE_SETUP_NOSLEEP=/tmp/no-sleep GLASSINE_SETUP_APK=/tmp/fake-apk GLASSINE_SETUP_FLATPAK=/tmp/fake-flatpak GLASSINE_SETUP_NOLIVE=1
@@ -71,18 +72,20 @@ t "LANG"                           "grep -q LANG=de_DE.UTF-8 /etc/profile.d/glas
 t "voice"                          "grep -qx editorial /home/anna/.config/glassine-shell/theme"
 t "keyboard"                       "grep -qx \"de nodeadkeys\" /home/anna/.config/glassine/kbd-layout && grep -qx german,special /home/anna/.config/glassine/osk-layers"
 t "12 h clock, no OSK auto"        "[ -e /home/anna/.config/glassine-shell/clock12 ] && [ -e /home/anna/.config/glassine/osk-no-auto ]"
-t "packs: apk + flatpak"           "grep -q \"add firefox-esr glassine-firefox\" /tmp/apk.log && grep -q io.github.kolunmi.Bazaar /tmp/flatpak.log"
+t "packs: apk + flatpak"           "grep -q \"add firefox-esr\" /tmp/apk.log && grep -q io.github.kolunmi.Bazaar /tmp/flatpak.log"
 t "setup.conf without secrets"     "grep -qx user=anna /etc/glassine/setup.conf && ! grep -q Sternenstaub /etc/glassine/setup.conf"
 t "done marker"                    "[ -e /etc/glassine/setup-done ]"
 t "no-sleep marker released"       "[ ! -e /tmp/no-sleep ]"
 
-GOOD2=$(plan Europe/Berlin anna "Mondlicht#2027" "\"dev\",\"news\"")
+GOOD2=$(plan Europe/Berlin anna "Mondlicht#2027" "\"dev\",\"store\"")
 printf "120 Other Monitor 7\n80 Glassine Panel Unknown\n" > /home/anna/.config/glassine/ui-size
 out=$(echo "$GOOD2" | sed "s/\"admin\":true/\"admin\":false/" | sed "s/\"clock24\":false/\"clock24\":true/" |
       sed "s/}\$/,\"ui_size\":{\"key\":\"Glassine Panel Unknown\",\"percent\":90}}/" | $A || true)
 echo "$out" | sed "s/^/     | /"
-t "re-run: a failing pack goes on" "echo \"\$out\" | grep -q \"^fail pack-dev\" && echo \"\$out\" | grep -q \"^ok pack-news\""
+t "re-run: a failing pack goes on" "echo \"\$out\" | grep -q \"^fail pack-dev\" && echo \"\$out\" | grep -q \"^ok pack-store\""
 t "re-run ends done-with-skips"    "echo \"\$out\" | tail -1 | grep -qx done-with-skips"
+t "re-run: the failed pack moves to packs-failed" "grep -qx packs=store /etc/glassine/setup.conf && grep -qx packs-failed=dev /etc/glassine/setup.conf"
+t "re-run: the failed pack does not bring software back" "! needs | grep -qw software"
 t "re-run: one anna"               "[ \$(grep -c ^anna: /etc/passwd) = 1 ]"
 t "re-run: admin off drops wheel"  "! id -nG anna | grep -qw wheel"
 t "re-run: 24 h clock"             "[ ! -e /home/anna/.config/glassine-shell/clock12 ]"
@@ -114,6 +117,12 @@ cat /tmp/installed >> /lib/apk/db/installed
 t "a pack still installed: not asked" "[ \"\$(needs)\" = network ]"
 [ -e /tmp/installed.keep ] && cp /tmp/installed.keep /lib/apk/db/installed
 echo "network=skipped" >> /etc/glassine/setup.conf
+sed -i "s/^packs=.*/packs=/" /etc/glassine/setup.conf
+# a failed pack (packs-failed=) next to an installed one: only a reset that removes the installed one asks again
+sed -i "s/^packs=.*/packs=store/" /etc/glassine/setup.conf
+t "failed pack recorded: software not asked" "[ -z \"\$(needs)\" ]"
+rm -rf /var/lib/flatpak/app/io.github.kolunmi.Bazaar
+t "reset removed the installed pack: software asked" "[ \"\$(needs)\" = software ]"
 sed -i "s/^packs=.*/packs=/" /etc/glassine/setup.conf
 t "skipped + none for now: nothing" "[ -z \"\$(needs)\" ]"
 

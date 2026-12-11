@@ -192,7 +192,7 @@ os.remove("/etc/glassine/setup.conf")
 rapp = start_real(None)
 rb = rapp.be
 s = rapp.s
-check(len(rapp.packs) == 5 and all(p["status"] == "offered" for p in rapp.packs), "real: the 5 offered packs (%d)" % len(rapp.packs))
+check(len(rapp.packs) == 4 and all(p["status"] == "offered" for p in rapp.packs), "real: the 4 offered packs (%d)" % len(rapp.packs))
 check(s.packs == ["web"], "real: the suggested pack preselected (%s)" % s.packs)
 pl = rb.places("berl")
 check(bool(pl) and pl[0][1] == "Europe/Berlin" and ":" in pl[0][3], "real: places('berl') -> %s" % (pl[:1],))

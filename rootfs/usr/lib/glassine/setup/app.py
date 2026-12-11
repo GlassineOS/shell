@@ -901,7 +901,10 @@ class Renderer:
         x, w = x + 12, w - 24
         first = s.name.split()[0] if s.name.split() else s.user
         n = app.be.installed(app)
-        lead = ("%d packs installed. " % n if n else "") + "Your tablet is ready to read, write and work on."
+        bad = app.be.failed_packs(app)
+        lead = (("%d packs installed. " % n if n else "") +
+                ("Could not install %s: add %s later in Software. " % (", ".join(bad), "it" if len(bad) == 1 else "them") if bad else "") +
+                "Your tablet is ready to read, write and work on.")
         caps = (k["lblVar"], k["lblCase"])
         parts = [96, self.m(DONE_EYEBROW[k["voice"]], self.f("lbl"), caps=caps)[1],
                  self.m("All set, %s." % first, self.f("display"))[1], self.m(lead, self.f("lead"), maxw=w, wrap=True)[1],
