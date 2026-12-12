@@ -1,5 +1,5 @@
 #!/bin/sh
-# Host test of glassine-sleep-pill (spec 004) in a container: the three voices and the four
+# Host test of glassine-sleep-pill (spec 004) in a container: the four voices and the four
 # turns, each output checked as glassine-epdd-desktop's reader checks it (check.py), the
 # screen size from a panel adapter file, and the failures that must leave no file.
 # Shots: OUT/VOICE-ROT.png (the whole screen, the pill on white).

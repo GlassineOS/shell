@@ -1109,7 +1109,7 @@ class StatusBox(Block):
         t = c.t
         tw, wh, mh = self._lay(c, w)
         h = self.height(c, w) - 14 - 8
-        P.box(c.cr, x, y + 14, w, h, t["trayR"], None, None, "2px solid " + t["ink"])
+        P.box(c.cr, x, y + 14, w, h, t["trayR"], None, None, t["keyline2"] + t["ink"])
         c.icon(self.icon, 26, x + 16 + 13, y + 14 + 14 + 13)
         tx = x + 16 + 26 + 14
         c.txt(self.label, t["rowFont"], tx, y + 28, weight=600, maxw=tw, wrap=True)
@@ -1136,7 +1136,7 @@ class AskWarn:
         th = c.m(self.title, t["rowFont"], weight=600, maxw=tw, wrap=True)[1]
         mh = c.m(self.more, t["dateFont"], maxw=tw, wrap=True)[1] if self.more else 0
         h = 12 + th + (4 + mh if self.more else 0) + 12
-        P.box(c.cr, x, y, w, h, t["trayR"], None, None, "2px solid " + t["ink"])
+        P.box(c.cr, x, y, w, h, t["trayR"], None, None, t["keyline2"] + t["ink"])
         c.icon("warning", 24, x + 16 + 12, y + 12 + 12)
         c.txt(self.title, t["rowFont"], x + 16 + 24 + 12, y + 12, weight=600, maxw=tw, wrap=True)
         if self.more:
@@ -1168,7 +1168,7 @@ class Code(Block):
         qs, col, tw, th = self._lay(c, w)
         yy = y + 14
         if self.m:
-            P.box(c.cr, x, yy, qs, qs, "0", t["paper"], None, "1.5px solid " + t["ink"])
+            P.box(c.cr, x, yy, qs, qs, "0", t["paper"], None, t["keyline"] + t["ink"])
             n = len(self.m)
             sc = c.scale or 1
             cell = max(1, int((qs - 24) * sc // n)) / sc       # whole device pixels a module

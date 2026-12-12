@@ -11,7 +11,7 @@
 # contract format, the divider places taken from sway's tree (div.py).
 # Shots: OUT/shots/VOICE-ORIENT-WHAT.png (grim); logs OUT/*.log. exit 1 on a
 # failed check.
-#   test.sh [OUT]      THEMES="white editorial stationery" ORIENTS="portrait landscape" SWAYD=live|head
+#   test.sh [OUT]      THEMES="white editorial stationery scrapbook" ORIENTS="portrait landscape" SWAYD=live|head
 set -eu
 D=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$D/../.." && pwd)
@@ -22,5 +22,5 @@ git -C "$R" archive HEAD src | tar -x -C "$OUT/head"
 UI=$(sh "$R/test/ui.sh")          # GlassineOS/ui: the voices and the drawing (test/ui.sh)
 # the image by its id: the tag is shared with other checkouts, which may rebuild it meanwhile
 IMG=$(docker build -q -t glassine-shelltest "$D")
-docker run --rm -e THEMES="${THEMES:-white editorial stationery}" -e ORIENTS="${ORIENTS:-portrait landscape}" \
+docker run --rm -e THEMES="${THEMES:-white editorial stationery scrapbook}" -e ORIENTS="${ORIENTS:-portrait landscape}" \
     -e SWAYD="${SWAYD:-live}" -v "$R":/r:ro -v "$UI":/ui:ro -v "$OUT":/out "$IMG" sh /r/test/shell/run.sh

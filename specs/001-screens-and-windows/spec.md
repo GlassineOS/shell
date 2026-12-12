@@ -213,7 +213,7 @@ or opening an app hides it. Over a screen with no apps Home is shown without ask
   panel or cancels the move; focus ring 2 px with a 2 px offset.
 - **FR-051**: No animation; nothing redraws more than once a second; dragging shows only an outline.
 - **FR-052**: Copy says "screen", never workspace; every state is told apart by shape, weight, outline or a word.
-- **FR-053**: Works in the three voices (White, Editorial, Stationery), in portrait and landscape.
+- **FR-053**: Works in the four voices (White, Editorial, Stationery, Scrapbook), in portrait and landscape.
 
 ## Contracts
 
@@ -242,7 +242,7 @@ Device-neutral. No device risk: nothing flashes or touches boot, recovery or use
 - Host: the shell and the window model together on headless sway: divider mode from the window model's own divider
   list, swaps reaching the window model, Home shown and hidden from the bar, the empty screen, a launch landing on a new
   screen and its argument reaching the app.
-- Host: renders of the bar, Overview (browse and move, portrait and landscape) and divider mode in all three voices.
+- Host: renders of the bar, Overview (browse and move, portrait and landscape) and divider mode in every voice.
 - Host: an edge swipe on each edge runs its action and cancels the app's touch; an edge set to Nothing reaches the app
   untouched; Show bar raises the bar over an immersive app and it goes again 5 s later; Home over an immersive app
   ends immersive; an app set to Immersive opens immersive.

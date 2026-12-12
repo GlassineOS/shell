@@ -814,7 +814,7 @@ def build(ui, be):
         from .theme import THEMES
         cmp = ui.L.cw < 560 or ui.L.avail < 520         # compact: one row per theme
         tiles = [(tid, NAMES[tid], THEMES[tid], tid == be.theme, (lambda tid=tid: be.set_theme(tid)))
-                 for tid in ("white", "editorial", "stationery")]
+                 for tid in THEMES]
         add(B.Head("Theme", "" if cmp else "The screen refreshes once on change"))
         if cmp:
             bl.extend(B.Themes([x], compact=True) for x in tiles)

@@ -384,7 +384,7 @@ class Segments(Block):
         cols = self._cols(c, w)
         rows = -(-len(self.opts) // cols)
         sg = gh(48, t["segFont"])
-        P.box(c.cr, x, ty, w, sg + 6 + 3 + (sg + 3) * (rows - 1), t["trayR"], None, None, "1.5px solid " + t["ink"])
+        P.box(c.cr, x, ty, w, sg + 6 + 3 + (sg + 3) * (rows - 1), t["trayR"], None, None, t["keyline"] + t["ink"])
         sw = (w - 3 - 6) / cols
         # (a label wider than its segment even so: every label one size smaller, down to 70 %)
         f = t["segFont"]
@@ -500,7 +500,7 @@ class Dither(Block):
         _col(c, self.label, self.sub, x, y + 12, w)
         ty = y + 12 + _col_h(c, self.label, self.sub, w) + 14
         tw, ih, th, n = self._tile(w)
-        P.box(cr, x, ty, w, self._tray(w) + 8, t["trayR"], None, None, "1.5px solid " + t["ink"])
+        P.box(cr, x, ty, w, self._tray(w) + 8, t["trayR"], None, None, t["keyline"] + t["ink"])
         prev = _dither_previews()
         for i, (v, label) in enumerate(self.opts):
             sx, sy = x + 4 + (i % n) * (tw + 8), ty + 4 + (i // n) * (th + 8)
@@ -555,7 +555,7 @@ class Radio(Block):
         ch = h - _bw(t, "sep")
         cy = y + ch / 2
         rx = x + w - 26                     # label left, the radio at the right
-        P.box(c.cr, rx, cy - 13, 26, 26, "50%", None, None, "1.5px solid " + col)
+        P.box(c.cr, rx, cy - 13, 26, 26, "50%", None, None, t["keyline"] + col)
         if self.on:
             P.box(c.cr, rx + 6, cy - 7, 14, 14, "50%", col)
         _col(c, self.label, self.sub, x, y + (ch - self._ch(c, w)) / 2, w - 40, weight=600 if self.on else 400, llh=None, col=col)
@@ -665,7 +665,7 @@ class Item(Block):
             vh = self._vh(c, vw)
             c.txt(self.val, t["valFont"], right, mid - vh / 2, align=2, maxw=vw, wrap=True, lh=1.3)
         if self.icon and self.frame:
-            P.box(c.cr, x, mid - 22, 44, 44, "10px", None, None, "1.5px solid " + t["ink"])
+            P.box(c.cr, x, mid - 22, 44, 44, "10px", None, None, t["keyline"] + t["ink"])
             c.icon(self.icon, 24, x + 22, mid)
         elif self.icon:
             c.icon(self.icon, 22, x + 12, mid)
@@ -757,7 +757,7 @@ class Field(Block):
         fh = gh(52, t["fieldFont"])
         # the design's search field: 52 high, 1.5px ink, radius KS segR; focused: a 2px
         # ring outside (the accessibility round's focus ring)
-        P.box(c.cr, x, fy, w, fh, t["trayR"], t["paper"], "inset 0 0 0 1.5px " + t["ink"] + (
+        P.box(c.cr, x, fy, w, fh, t["trayR"], t["paper"], t["keyring"] + t["ink"] + (
             ",0 0 0 2px %s,0 0 0 4px %s" % (t["paper"], t["ink"]) if self.caret else ""))
         vw, vh = c.m(self.val or " ", t["fieldFont"], maxw=w - 60)
         if self.val:
@@ -883,7 +883,8 @@ class Ruler(Block):
 
 THEME_BY = {"white": "Bright paper, crisp ink, nothing in the way",
             "editorial": "Serif type and fine rules, set like a good magazine",
-            "stationery": "Cloth, cardstock and Garamond from the writing desk"}
+            "stationery": "Cloth, cardstock and Garamond from the writing desk",
+            "scrapbook": "Pencil outlines, a felt marker and washi tape"}
 
 
 class Rotation(Block):
@@ -922,10 +923,10 @@ class Rotation(Block):
             sel, now = not self.auto and self.lock == d, self.auto and self.sensor == d
             cx, cy = x + (i % n) * (cw + 8), y + 8 + (i // n) * (ch + 8)
             fg = paper if sel else t["ink"]
-            bd = "2px dashed " + t["ink"] if now else "2px solid " + t["ink"] if sel else "1px solid " + t["sub"]
+            bd = "2px dashed " + t["ink"] if now else t["keyline2"] + t["ink"] if sel else "1px solid " + t["sub"]
             P.box(cr, cx, cy, cw, ch, t["segR"], t["ink"] if sel else None, None, bd)
             dx, dy = cx + (cw - 28) / 2, cy + 8                 # the device: 28x38, border 1.5, radius 4
-            P.box(cr, dx, dy, 28, 38, "4px", None, None, "1.5px solid " + fg)
+            P.box(cr, dx, dy, 28, 38, "4px", None, None, t["keyline"] + fg)
             P.box(cr, dx + 9, dy + 38 + 6 - 2.5, 10, 2.5, "1px", fg)       # the button bar under it
             f = _fsz(t["rowFont"], 16)
             tw, th = c.m("T", f, weight=700)
@@ -950,14 +951,19 @@ class Rotation(Block):
 
 
 class Themes(Block):
-    """theme tiles: three side by side (a miniature bar + card + button in each
+    """theme tiles: side by side (a miniature bar + card + button in each
     theme, the name, a byline, the state) or, compact (a narrow or low
     page), ONE theme as a row: a small preview, the name / byline / state, a radio.
     Compact rows are one block each, so a page can fold and page them."""
     KIND = "themes"
+    GAP = 16
 
     def __init__(self, tiles, compact=False):
         self.tiles, self.compact = tiles, compact     # [(id, name, theme dict, on, fn)]
+
+    def _tw(self, w):
+        n = len(self.tiles)
+        return (w - (n - 1) * self.GAP) / n
 
     def th(self, c):
         return 120 if c.narrow else 250     # narrow: the bar and the top of the card
@@ -990,7 +996,7 @@ class Themes(Block):
             tid, name, x_t, on, fn = self.tiles[0]
             by = THEME_BY.get(tid) if self._byd(c, w) else None
             return 6 + rp + max(ph, self._text_h(c, x_t, name, by, tw, 4), 26) + rp + _bw(c.t, "sep")
-        tw = (w - 2 * 18) / 3
+        tw = self._tw(w)
         return 20 + self.th(c) + 12 + max(self._text_h(c, x_t, name, THEME_BY.get(tid), tw, 2) for tid, name, x_t, on, fn in self.tiles)
 
     def draw(self, c, x, y, w):
@@ -998,9 +1004,9 @@ class Themes(Block):
             return self._draw_row(c, x, y, w)
         t, cr = c.t, c.cr
         th = self.th(c)
-        tw = (w - 2 * 18) / 3
+        tw = self._tw(w)
         for i, (tid, name, x_t, on, fn) in enumerate(self.tiles):
-            tx, ty = x + i * (tw + 18), y + 20
+            tx, ty = x + i * (tw + self.GAP), y + 20
             ink = t["ink"]
             ring = "0 0 0 3px %s,0 0 0 6px %s,0 0 0 7px %s" % (ink, t["paper"], ink) if on else "0 0 0 1px " + ink
             P.box(cr, tx, ty, tw, th, "4px", x_t["paper"], ring)
@@ -1014,12 +1020,12 @@ class Themes(Block):
             if x_t["stitch"] != "none":
                 for sy in (ty + 4, ty + 26 - 1):
                     P.rule(cr, tx + 4, sy + 1, tw - 8, "1px dashed rgba(255,255,255,.6)")
-            P.box(cr, tx + 18, ty + 52, tw - 36, 120, x_t["cardR"], x_t["cardBg"], x_t["cardSh"], x_t["cardBorder"])
-            c.txt("Aa", x_t["headFont"], tx + 30, ty + 64, x_t["ink"])
+            P.box(cr, tx + 14, ty + 52, tw - 28, 120, x_t["cardR"], x_t["cardBg"], x_t["cardSh"], x_t["cardBorder"])
+            c.txt("Aa", x_t["headFont"], tx + 26, ty + 64, x_t["ink"])
             ah = c.m("Aa", x_t["headFont"])[1]
-            P.fill(cr, tx + 30, ty + 64 + ah + 9, (tw - 60) * 0.8, 2, x_t["ink"])
-            P.fill(cr, tx + 30, ty + 64 + ah + 20, (tw - 60) * 0.55, 2, x_t["ink"])
-            P.box(cr, tx + 18, ty + th - 22 - 22, 48, 22, x_t["btnR"], x_t["btnBg"], x_t["btnSh"])
+            P.fill(cr, tx + 26, ty + 64 + ah + 9, (tw - 52) * 0.8, 2, x_t["ink"])
+            P.fill(cr, tx + 26, ty + 64 + ah + 20, (tw - 52) * 0.55, 2, x_t["ink"])
+            P.box(cr, tx + 14, ty + th - 22 - 22, 48, 22, x_t["btnR"], x_t["btnBg"], x_t["btnSh"])
             cr.restore()
             self._text(c, x_t, name, THEME_BY.get(tid), on, tx, ty + th + 12, tw, 2)
             c.hit(tx, ty, tw, self.height(c, w) - 20, fn)
@@ -1049,7 +1055,7 @@ class Themes(Block):
         tx = x + pw + 16
         self._text(c, x_t, name, by, on, tx, mid - self._text_h(c, x_t, name, by, tw, 4) / 2, tw, 4)
         rx = x + w - 26
-        P.box(cr, rx, mid - 13, 26, 26, "50%", None, None, "2px solid " + t["ink"])
+        P.box(cr, rx, mid - 13, 26, 26, "50%", None, None, t["keyline2"] + t["ink"])
         if on:
             P.box(cr, rx + 7, mid - 6, 12, 12, "50%", t["ink"])
         P.rule(cr, x, y + h, w, t["sep"])

@@ -757,11 +757,11 @@ class Search(Block):
         if self.submit:                                     # the form's button, 52 high
             bw = c.m("Search", t["rowFont"])[0] + 40
             bh = c.m("Search", t["rowFont"])[1]
-            P.box(c.cr, x + w - bw, fy, bw, 52, t["trayR"], None, None, "1.5px solid " + t["ink"])
+            P.box(c.cr, x + w - bw, fy, bw, 52, t["trayR"], None, None, t["keyline"] + t["ink"])
             c.txt("Search", t["rowFont"], x + w - bw + 20, fy + (52 - bh) / 2)
             c.hit(x + w - bw, fy, bw, 52, self.submit)
             w -= bw + 10
-        P.box(c.cr, x, fy, w, 52, t["trayR"], t["paper"], "inset 0 0 0 1.5px " + t["ink"] + (
+        P.box(c.cr, x, fy, w, 52, t["trayR"], t["paper"], t["keyring"] + t["ink"] + (
             ",0 0 0 2px %s,0 0 0 4px %s" % (t["paper"], t["ink"]) if self.focus_ else ""))
         c.icon("search", 22, x + 14 + 11, fy + 26)
         tx = x + 14 + 22 + 10
@@ -802,7 +802,7 @@ class Pkg(Block):
             lw += len("Installed") * 0.08 * P.font(t["onLblFont"])[0].get_size() / 1024     # letter-spacing .08em
             pw = 5 + 16 + 3 + lw + 9
             px = x + tw - pw
-            P.box(c.cr, px, y + 12 + (h1 - 24) / 2, pw, 24, "999px", None, None, "1.5px solid " + t["ink"])
+            P.box(c.cr, px, y + 12 + (h1 - 24) / 2, pw, 24, "999px", None, None, t["keyline"] + t["ink"])
             c.icon("check", 16, px + 5 + 8, y + 12 + h1 / 2)
             c.txt("Installed", t["onLblFont"], px + 5 + 16 + 3, y + 12 + (h1 - lh) / 2, caps=caps, ls=0.08)
         vw = c.m(self.ver, vf)[0] if self.ver else 0
@@ -832,7 +832,7 @@ class Status(Block):
     def draw(self, c, x, y, w):
         t = c.t
         h = self.height(c, w) - 14 - 8
-        P.box(c.cr, x, y + 14, w, h, t["trayR"], None, None, "2px solid " + t["ink"])
+        P.box(c.cr, x, y + 14, w, h, t["trayR"], None, None, t["keyline2"] + t["ink"])
         c.icon(self.icon, 26, x + 16 + 13, y + 14 + h / 2)
         tx = x + 16 + 26 + 14
         lh = c.m(self.label, t["rowFont"])[1]
@@ -899,7 +899,7 @@ class Warn:
         th = c.m(self.title, t["rowFont"], weight=600, maxw=tw, wrap=True)[1]
         nh = c.m(self.names, nf, maxw=tw, wrap=True)[1]
         h = 12 + th + 4 + nh + 12
-        P.box(c.cr, x, y, w, h, t["trayR"], None, None, "2px solid " + t["ink"])
+        P.box(c.cr, x, y, w, h, t["trayR"], None, None, t["keyline2"] + t["ink"])
         c.icon("warning", 24, x + 16 + 12, y + 12 + 12)
         c.txt(self.title, t["rowFont"], x + 16 + 24 + 12, y + 12, weight=600, maxw=tw, wrap=True)
         c.txt(self.names, nf, x + 16 + 24 + 12, y + 12 + th + 4, maxw=tw, wrap=True)
@@ -928,7 +928,7 @@ class PlanList:
             bx = x + w - 48
             for gx, glyph, ok, j in ((bx - 10 - lw - 10 - 48, "chevron_left", self.pg > 0, self.pg - 1),
                                      (bx, "chevron_right", self.pg < self.of - 1, self.pg + 1)):
-                P.box(c.cr, gx, yy, 48, 48, "999px", None, None, "1.5px solid " + t["ink"])
+                P.box(c.cr, gx, yy, 48, 48, "999px", None, None, t["keyline"] + t["ink"])
                 c.icon(glyph, 24, gx + 24, yy + 24, t["ink"] if ok else OFF)
                 if ok:
                     c.hit(gx, yy, 48, 48, (lambda j=j: self.go(j)))
@@ -987,7 +987,7 @@ class Boxed:
         tw = w - 32 - 24 - 12
         th = c.m(self.text, t["rowFont"], maxw=tw, wrap=True)[1]
         h = 12 + max(24, th) + 12
-        P.box(c.cr, x, y, w, h, t["segR"], None, None, "1.5px solid " + t["ink"])
+        P.box(c.cr, x, y, w, h, t["segR"], None, None, t["keyline"] + t["ink"])
         c.icon(self.icon, 24, x + 16 + 12, y + h / 2)
         c.txt(self.text, t["rowFont"], x + 16 + 24 + 12, y + (h - th) / 2, maxw=tw, wrap=True)
         return h

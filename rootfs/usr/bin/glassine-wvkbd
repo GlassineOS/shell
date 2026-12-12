@@ -34,6 +34,10 @@ while swaymsg -t get_version >/dev/null 2>&1; do
                 --bg 111111 --fg ffffff --fg-sp dddddd --stroke bbbbbb --stroke-sp 777777 \
                 --press 111111 --press-sp 111111 --swipe ffffffff --swipe-sp eeeeeeff \
                 --text 111111 --text-sp 111111 --text-press ffffff --text-press-sp ffffff ;;
+            scrapbook) set -- --fn "Shantell Sans SemiBold 16" -R 9 --gap 4 --stroke-width 2 \
+                --bg ffffff --fg ffffff --fg-sp eeeeee --stroke 111111 --stroke-sp 111111 \
+                --press 111111 --press-sp 111111 --swipe aaaaaaff --swipe-sp 999999ff \
+                --text 111111 --text-sp 111111 --text-press ffffff --text-press-sp ffffff ;;
             *) set -- --fn "IBM Plex Sans Medium 16" -R 6 --gap 3 --stroke-width 1 \
                 --bg ffffff --fg ffffff --fg-sp eeeeee --stroke 111111 --stroke-sp 111111 \
                 --press 111111 --press-sp 111111 --swipe aaaaaaff --swipe-sp 999999ff \

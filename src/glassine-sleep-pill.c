@@ -7,7 +7,7 @@
  * glassine-epdd-desktop, which draws the file over the page instead of its plain
  * bar (the bar stays the fallback when the file is missing or stale). Drawn with
  * GlassineOS/ui's voices and drawing, as glassine-shell, so it matches the shell
- * in all three voices.
+ * in every voice.
  *
  * Coordinates: glassine-epdd-desktop's logical screen (W x H, portrait, transform
  * 0). The pill sits at the bottom of what the person sees, so the screen's
@@ -44,7 +44,7 @@
  *
  * usage: glassine-sleep-pill [-m MODE] [-t VOICE] [-r DEG] [-s TEXT] [-W W -H H | -b PNM] [-p PNG] OUT
  *   -m   sleep (default) | hibernate | resume
- *   -t   white | editorial | stationery (default: $HOME's, then the desktop user's
+ *   -t   white | editorial | stationery | scrapbook (default: $HOME's, then the desktop user's
  *        ~/.config/glassine-shell/theme, then white)
  *   -r   transform 0/90/180/270 (default: /run/glassine-rotation, else 0)
  *   -s   the time text (default "Since HH:MM", now; none for resume)

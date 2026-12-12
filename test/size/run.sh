@@ -8,7 +8,7 @@ rm -rf $O
 # the results belong to whoever owns /out (the host's user, not the container's root)
 trap 'chown -R $(stat -c %u:%g /out) /out' EXIT
 mkdir -p $B $O/shots $O/hits /out/fonts
-[ "$(ls /out/fonts | wc -l)" -ge 6 ] || sh /s/fonts/fetch-fonts.sh /out/fonts >/dev/null 2>&1 ||
+[ "$(ls /out/fonts | wc -l)" -ge 10 ] || sh /s/fonts/fetch-fonts.sh /out/fonts >/dev/null 2>&1 ||
     echo "note: the voices' fonts could not be fetched (offline?): the shots use fallback fonts"
 mkdir -p /usr/share/fonts/glassine && cp /out/fonts/*.ttf /usr/share/fonts/glassine/ 2>/dev/null; fc-cache -f >/dev/null
 cp -a /s/rootfs/usr/share/icons/glassine-mono /usr/share/icons/

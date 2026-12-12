@@ -1,5 +1,5 @@
 #!/bin/sh
-# glassine-theme-apply white|editorial|stationery — the desktop wears glassine-shell's
+# glassine-theme-apply white|editorial|stationery|scrapbook — the desktop wears glassine-shell's
 # theme (glassine-shell runs this on start and on every theme change):
 # GTK3 GSettings org.gnome.desktop.interface (dconf keeps it for the
 # session's apps; no xsettings daemon): gtk-theme glassine-NAME
@@ -21,8 +21,9 @@ case $t in
     white) font="IBM Plex Sans 10" ;;
     editorial) font="Source Serif 4 10" ;;
     stationery) font="EB Garamond 11" ;;
+    scrapbook) font="Nunito 11" ;;
     # <<< gen-apps
-    *) echo "usage: glassine-theme-apply white|editorial|stationery" >&2; exit 2 ;;
+    *) echo "usage: glassine-theme-apply white|editorial|stationery|scrapbook" >&2; exit 2 ;;
 esac
 # set only what differs: every change restyles all GTK apps (a full e-ink repaint)
 gtk4() {

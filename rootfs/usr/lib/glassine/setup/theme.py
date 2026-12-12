@@ -1,4 +1,4 @@
-"""glassine-setup's three voices in the E-ink scheme (EinkSetup). The
+"""glassine-setup's voices in the E-ink scheme (EinkSetup). The
 values are GlassineOS/ui's voice data (glassine_ui.voices: scheme, setup);
 this adds what the design computes in code: the eyebrow line, the step numerals' colours.
 Only E-ink: one pen, no paper/night schemes."""
@@ -26,6 +26,7 @@ def voice(v):
     k["ink"], k["paper"], k["soft"], k["sheet"] = il["ink"], il["paper"], il["ink-soft"], il["sheet"]
     k["accent"], k["onAccent"], k["highlight"], k["pen"] = il["accent"], il["on-accent"], il["highlight"], il["pen"]
     k["voice"] = v
+    k["keyring"] = "inset pencil 0 0 0 2px " if "pencil" in k["btnSh"] else "inset 0 0 0 1.5px "    # an outline in a colour
     return k
 
 

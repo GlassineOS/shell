@@ -460,7 +460,7 @@ expect "bar: the close button closes that window" "$(swaymsg -t get_tree -r | gr
 # margin around the card): popup, shell and popup gone agree with what the screen shows
 sm -q "workspace number 1"; sleep 1
 BAR=$(swaymsg -t get_workspaces -r | python3 -c 'import json,sys; print([w["rect"]["y"]*2 for w in json.load(sys.stdin) if w["focused"]][0])')
-for th in white editorial stationery; do
+for th in white editorial stationery scrapbook; do
     $B/glassine-shell theme $th; sleep 1
     for v in quick power notices; do
         grim -t ppm -o HEADLESS-1 /tmp/pb0.ppm; EL=$(wc -l < /out/epdd-ctl.log)

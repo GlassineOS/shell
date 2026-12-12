@@ -59,7 +59,7 @@ LANGS = {"en-GB": "en_GB.UTF-8", "en-US": "en_US.UTF-8", "de": "de_DE.UTF-8", "f
 LAYOUTS = {"en-gb": ("gb", "", "full,special"), "en-us": ("us", "", "full,special"),
            "de": ("de", "", "german,special"), "de-nd": ("de", "nodeadkeys", "german,special"),
            "fr": ("fr", "", "full,special"), "no": ("no", "", "full,special")}
-VOICES = ("white", "editorial", "stationery")
+VOICES = ("white", "editorial", "stationery", "scrapbook")
 UI_STEPS = (80, 90, 100, 120)                       # the interface sizes (shell spec 012 FR-010)
 GROUPS = ["input", "video", "audio", "aid_inet", "aid_net_raw", "desktop"]
 COMMON = {"password", "12345678", "123456789", "qwertyui", "iloveyou", "sunshine", "princess", "password1", "glassine"}
