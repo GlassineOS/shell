@@ -58,10 +58,14 @@ check("available: the download size in the detail", pages.upd_status({"res": {"r
 check("available, already received (path local): no size", "Download size" in pages.upd_status({"res": {"result": "available", "path": "local", "bytes": "4300000", "at": at}}, "", now)[1], False)
 check("waiting on a metered network, with the size", pages.upd_status({"res": {"result": "waiting", "reason": "metered", "path": "full", "bytes": "380000000"}}, "", now),
       ("The update is waiting", "The connection is metered · Download size 380 MB"))
+check("unavailable: no updates are published for this device (not a failure)", pages.upd_status({"res": {"result": "unavailable", "reason": "no-channel", "exit": "11", "at": at}}, "", now)[0], "No updates are published for this device yet")
+check("unavailable: the detail is the time of the check", pages.upd_status({"res": {"result": "unavailable", "reason": "no-target", "at": at}}, "", now)[1].startswith("Last checked today at"), True)
+check("waiting for the kernel", pages.upd_status({"res": {"result": "waiting", "reason": "kernel", "path": "local", "bytes": "0"}}, "", now),
+      ("The update is waiting", "It waits for a newer kernel"))
 check("failed: a refused download says it was not installed", pages.upd_status({"res": {"result": "failed", "reason": "sha256", "at": at}}, "", now)[1].startswith("The download was refused and not installed."), True)
 check("declined: the person chose", pages.upd_status({"res": {"result": "skipped", "reason": "declined", "at": at}}, "", now)[0], "You chose not to install this update")
 check("sizes", [pages.upd_size(n) for n in ("900", "420000", "4300000", "380000000", "x")], ["1 KB", "420 KB", "4.3 MB", "380 MB", ""])
-words = " ".join(w for l in (pages.UPDATES_SUB.values(), [pages.upd_status({"res": {"result": r, "reason": why}}, "")[0] for r in ("available", "staged") for why in ("",)]) for w in l)
+words = " ".join(w for l in (pages.UPDATES_SUB.values(), [pages.upd_status({"res": {"result": r, "reason": why}}, "")[0] for r in ("available", "staged", "unavailable") for why in ("",)]) for w in l)
 for bad in ("base", "deployment", "delta", "stream", "channel"):
     check("no jargon: %r not in the words" % bad, bad in (words + " ".join(pages.UPD_WHY.values())).lower(), False)
 
