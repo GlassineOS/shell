@@ -14,7 +14,7 @@ expect() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1: got $2, want $3"; fi;
 # its size in mm (spec 012: 8.943 px/mm, whose Default factor is 2)
 printf '# a panel\npanel_width=1872 # px\npanel_height=1404\npanel_width_mm=209\npanel_height_mm=157\nrotation=ccw\n' > $T/epd.conf
 export GLASSINE_USER_RUN=/tmp/no-users   # (no session's output-scale unless a case makes one)
-for v in white editorial stationery; do
+for v in white editorial stationery scrapbook; do
     for r in 0 90 180 270; do
         rm -f $T/p.pam
         if GLASSINE_EPD_CONF=$T/epd.conf $P -t $v -r $r -s "Since 20:11" -p /out/$v-$r.png $T/p.pam >/dev/null &&
@@ -59,7 +59,7 @@ if GLASSINE_EPD_CONF=$T/epd.conf $P -t white $T/nodir/p.pam 2>/dev/null; then ba
 if $P 2>/dev/null; then bad "no OUT: exit 0"; else ok "no OUT: usage"; fi
 
 # hibernation: the same pill with its own words; an unknown mode is a usage error
-for v in white editorial stationery; do
+for v in white editorial stationery scrapbook; do
     rm -f $T/p.pam
     GLASSINE_EPD_CONF=$T/epd.conf $P -m hibernate -t $v -r 0 -s "Since 20:11" -p /out/$v-hibernate.png $T/p.pam >/dev/null &&
         python3 /r/test/sleep-pill/check.py $T/p.pam 1404 1872 0 && ok "$v, hibernate" || bad "$v, hibernate"
@@ -69,7 +69,7 @@ if GLASSINE_EPD_CONF=$T/epd.conf $P -m nap -t white $T/p.pam 2>/dev/null; then b
 
 # resume (spec 010's notice): the words change, nothing else: the same box as hibernate's,
 # for every voice and turn (no time text: -s "" for hibernate's equal)
-for v in white editorial stationery; do
+for v in white editorial stationery scrapbook; do
     for r in 0 90 180 270; do
         rm -f $T/h.pam $T/r.pam
         GLASSINE_EPD_CONF=$T/epd.conf $P -m hibernate -t $v -r $r -s "" $T/h.pam >/dev/null

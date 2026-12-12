@@ -24,7 +24,7 @@ missing, unreadable or older than 60 s, it draws its plain bar instead.
 
 ### Scenario 1 – The pill matches the shell (Priority: P1)
 
-**Given** the shell in any of its three voices,
+**Given** the shell in any of its voices,
 **When** the device goes to sleep,
 **Then** the pill is drawn in that voice (its card, ink and secondary colours and fonts).
 
@@ -77,7 +77,7 @@ draws its bar.
 
 ## Acceptance
 
-Host test (`test/sleep-pill`): for the three voices and the four rotations the output is
+Host test (`test/sleep-pill`): for every voice and the four rotations the output is
 accepted by the same checks as `glassine-epdd-desktop`'s reader (header, comment, in the
 screen, payload length), premultiplied, and the crop sits at the bottom edge of the
 turned view; the screen size comes from an `epd.conf`; without one the renderer fails and

@@ -4,7 +4,7 @@ set -u
 P=/src
 export PYTHONPATH=/ui/python      # GlassineOS/ui: glassine_ui (the voices, the drawing)
 mkdir -p /out/fonts /out/shots
-[ "$(ls /out/fonts | wc -l)" -ge 6 ] || sh $P/fonts/fetch-fonts.sh /out/fonts
+[ "$(ls /out/fonts | wc -l)" -ge 10 ] || sh $P/fonts/fetch-fonts.sh /out/fonts
 mkdir -p /usr/share/fonts/glassine && cp /out/fonts/* /usr/share/fonts/glassine/ && fc-cache -f >/dev/null
 cp -a $P/rootfs/usr/share/icons/glassine-mono /usr/share/icons/ && gtk-update-icon-cache -q -f /usr/share/icons/glassine-mono
 S=$P/rootfs/usr/bin/glassine-settings
@@ -21,7 +21,7 @@ out=$(PYTHONPATH=$P/rootfs/usr/lib/glassine:/ui/python python3 -c 'import settin
 # the design's tiled windows: the panel 702x884, halves with a 2 px gap
 # (land: the panel turned, below the bar; opt-in: WINS="... land")
 size() { case $1 in full) echo 702x884 ;; column) echo 350x884 ;; row) echo 702x441 ;; quarter) echo 350x441 ;; land) echo 936x650 ;; lhalf) echo 462x650 ;; esac; }
-for t in ${THEMES:-white editorial stationery}; do
+for t in ${THEMES:-white editorial stationery scrapbook}; do
     for w in ${WINS:-full column row quarter}; do
         n=$t; [ $w = full ] || n=$t-$w
         for pg in ${PAGES:-wifi wifi-net wifi-new bt bt-dev bt-add sound light light-range eink render-apps apps origins app power keyboard kb-langs kb-words gestures appearance time time-zone time-city storage about admin-auth}; do

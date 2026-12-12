@@ -1,5 +1,5 @@
 /* glassine-shell.h — shared types of glassine-shell (the e-ink desktop shell: top bar +
- * popups, design "E-ink Shell" with three voices). See glassine-shell.c. */
+ * popups, design "E-ink Shell" with four voices). See glassine-shell.c. */
 #ifndef GLASSINE_SHELL_H
 #define GLASSINE_SHELL_H
 #include <stdint.h>
@@ -8,7 +8,7 @@
 #include <pango/pangocairo.h>
 
 /* ---- theme and drawing: GlassineOS/ui (glassine-ui.h, pkg-config glassine-ui) ----
- * The voices (White, Editorial, Stationery) and the drawing in them. Every value is
+ * The voices (White, Editorial, Stationery, Scrapbook) and the drawing in them. Every value is
  * a design value in logical px (the design is drawn at 702x936, the panel is
  * 1404x1872: everything is scaled by 2). The shell's short names for ui's types: */
 #include <glassine-ui.h>

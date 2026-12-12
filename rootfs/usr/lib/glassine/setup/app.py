@@ -2,7 +2,7 @@
 EinkSetup), full screen before the shell. Eight steps in the header (Welcome, Look,
 Location, Keyboard, Network, Account, Software, Review), then Installing and Done.
 Nothing is written until Install (Wi-Fi excepted: the packs need it, the design's
-Connect joins at once). E-ink only: the Look step offers the three voices, no pen or
+Connect joins at once). E-ink only: the Look step offers the four voices, no pen or
 scheme.
 
 Drawing and the voices are GlassineOS/ui's (glassine_ui: CSS-like boxes, Pango text, symbolic icons).
@@ -38,7 +38,7 @@ from glassine_ui import voices  # noqa: E402
 from . import data as D  # noqa: E402
 from . import needs as needs_mod  # noqa: E402
 from . import screen  # noqa: E402
-from .theme import NAMES, THEMES, eyebrow  # noqa: E402
+from .theme import NAMES, THEMES, VOICES, eyebrow  # noqa: E402
 
 W0, H0 = 702, 936                       # the window's default size: the panel at Default (the design's device frame), design px
 STEPS = needs_mod.ALL_STEPS                       # every step; Setup.steps = the ones still needed
@@ -57,11 +57,12 @@ PAGES = {
 }
 VDESC = {"white": "The instrument. Plex Sans, ink keylines, a highlighter for what is current.",
          "editorial": "The journal. Source Serif, double rules, rubricated labels, square corners.",
-         "stationery": "The desk. Garamond on laid paper, a leather bar with gilt stitching."}
+         "stationery": "The desk. Garamond on laid paper, a leather bar with gilt stitching.",
+         "scrapbook": "The journal. Rounded letters, pencil outlines, washi tape and a felt marker."}
 TIPS = [("swipe_up", "Swipe three fingers up for the overview of your screens"),
         ("touch_app", "Hold an app in the drawer for its menu and settings"),
         ("palette", "Settings › Appearance changes the voice")]
-DONE_EYEBROW = {"white": "Ready", "editorial": "finis", "stationery": "the desk is laid"}
+DONE_EYEBROW = {"white": "Ready", "editorial": "finis", "stationery": "the desk is laid", "scrapbook": "All stuck in!"}
 SIG = ["", "network_wifi_1_bar", "network_wifi_2_bar", "network_wifi_3_bar", "network_wifi"]
 COMMON = {"password", "12345678", "123456789", "qwertyui", "iloveyou", "sunshine", "princess", "password1", "glassine"}
 
@@ -208,7 +209,7 @@ class Renderer:
 
     def toggle(self, x, cy, on, fn):
         k = self.k
-        P.box(self.cr, x, cy - 16, 56, 32, "16px", k["accent"] if on else k["paper"], "inset 0 0 0 1.5px " + k["ink"])
+        P.box(self.cr, x, cy - 16, 56, 32, "16px", k["accent"] if on else k["paper"], k["keyring"] + k["ink"])
         P.box(self.cr, x + (27 if on else 3), cy - 13, 26, 26, "13px", k["onAccent"] if on else k["ink"])
         self.hit(x - 8, cy - 24, 72, 48, fn)
 
@@ -446,7 +447,7 @@ class Renderer:
             nf = (lambda: app.go(steps[si + 1])) if s.step != "account" or s.account_ok() else None
         nw = self.button_w(nl, ni, True)
         if nf is None:                                   # Continue waits for a valid account
-            P.box(self.cr, rx - nw, by, nw, 48, k["btnR"], None, "inset 0 0 0 1.5px " + k["il"]["dim"])
+            P.box(self.cr, rx - nw, by, nw, 48, k["btnR"], None, k["keyring"] + k["il"]["dim"])
             lh = self.m(nl, self.f("btnF"))[1]
             self.txt(nl, self.f("btnF"), rx - nw + 22, by + (48 - lh) / 2, k["il"]["dim"])
             self.icon(ni, 22, rx - 16 - 11, by + 24, k["il"]["dim"])
@@ -501,11 +502,11 @@ class Renderer:
 
     def p_look(self, x, y, w, bottom):
         k, s, app = self.k, self.app.s, self.app
-        for v in ("white", "editorial", "stationery"):
+        for v in VOICES:
             on = v == s.voice
-            ch = 96 + 24
+            ch = 96 + 16
             P.box(self.cr, x, y, w, ch, k["cardR"], k["cardOnBg"] if on else k["paper"], k["cardOnSh"] if on else k["cardFlat"])
-            self.mini(v, x + 12, y + 12)
+            self.mini(v, x + 12, y + 8)
             tx = x + 12 + 200 + 18
             vk = THEMES[v]
             nf = fsz(vk["packF"], 22 / P.font(vk["packF"])[0].get_size() * 1024)
@@ -518,7 +519,7 @@ class Renderer:
             if on:
                 self.icon("check_circle", 24, x + w - 12 - 12, y + ch / 2)
             self.hit(x, y, w, ch, (lambda v=v: app.set(voice=v)))
-            y += ch + 14
+            y += ch + 9
         if app.disp:
             y = self.ui_size_row(x, y, w, app.disp)
         self.txt("Everything here can be changed later in Settings › Appearance.", self.f("sub"), x, y + 4, k["soft"], maxw=w, wrap=True)
@@ -567,8 +568,9 @@ class Renderer:
         tf = re.sub(r"[\d.]+px(/[\d.]+)?", "40px/1", tf, count=1)
         self.txt("Aa", tf, x + 12, y + 32 - 4, il["ink"])
         lf = re.sub(r"[\d.]+px(/[\d.]+)?", mi["miniLblPx"], vk["lbl"], count=1)
-        self.txt(mi["miniLbl"], lf, x + 62, y + 36, vk["lblC"], caps=(vk["lblVar"], vk["lblCase"]), ls=0.08)
-        P.box(cr, x + 62, y + 54, 62, 10, mi["miniHlR"], il["highlight"])
+        lx = x + max(62, 12 + self.m("Aa", tf)[0] + 10)
+        self.txt(mi["miniLbl"], lf, lx, y + 36, vk["lblC"], caps=(vk["lblVar"], vk["lblCase"]), ls=0.08)
+        P.box(cr, lx, y + 54, 62, 10, mi["miniHlR"], il["highlight"])
         P.box(cr, x + 200 - 10 - 42, y + 96 - 10 - 22, 42, 22, vk["btnR"], il["accent"], mi["miniBtnSh"])
 
     def p_location(self, x, y, w, bottom):
@@ -787,7 +789,7 @@ class Renderer:
             right = cx + cw - 14
             # the checkbox
             P.box(self.cr, right - 24, iy + rowh / 2 - 12, 24, 24, k["cbR"], k["accent"] if on else None,
-                  None if on else "inset 0 0 0 1.5px " + k["ink"])
+                  None if on else k["keyring"] + k["ink"])
             if on:
                 self.icon("check", 18, right - 12, iy + rowh / 2, k["onAccent"])
             right -= 24 + 10

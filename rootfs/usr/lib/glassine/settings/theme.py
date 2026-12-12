@@ -1,4 +1,4 @@
-"""The three voices of glassine-settings in the E-ink scheme (claude.ai
+"""The voices of glassine-settings in the E-ink scheme (claude.ai
 design "E-ink Shell": EinkSettingsCard). The values are GlassineOS/ui's voice data
 (glassine_ui.voices: scheme, shell, card); this file only maps them
 onto the keys the blocks draw with, plus the widget constants the design writes inline
@@ -17,11 +17,15 @@ def _voice(v):
     il, s, k = g["scheme"], g["shell"], g["card"]
     ink, paper, soft = il["ink"], il["paper"], il["ink-soft"]
     acc, on_acc, dim, sheet = il["accent"], il["on-accent"], il["dim"], il["sheet"]
-    line = "1.5px solid " + ink                     # the markup's keyline (border:1.5px solid ink)
+    hand = "pencil" in s["btnSh"]                   # Scrapbook: outlines are drawn by hand
+    line = ("2px pencil " if hand else "1.5px solid ") + ink     # the markup's keyline (border:1.5px solid ink)
+    ring = "inset pencil 0 0 0 2px " if hand else "inset 0 0 0 1.5px "
     t = dict(s)                                     # the shell's values (theme tiles' miniatures)
     t.update({
         "k": k, "il": il, "inline": g["inline"],
         "screenBg": paper, "ink": ink, "paper": paper, "sheet": sheet, "dim": dim,
+        # the keyline for a colour: a border's, a heavier one's, an inset ring's
+        "keyline": "2px pencil " if hand else "1.5px solid ", "keyline2": "2.5px pencil " if hand else "2px solid ", "keyring": ring,
         "accent": acc, "onAccent": on_acc, "highlight": il["highlight"],
         "sub": k["subC"],
         "fontUI": k["F"],
@@ -36,26 +40,26 @@ def _voice(v):
         "tabOnBg": k["tabOnBg"], "tabOnFg": k["tabOnFg"], "tabOnSh": k["tabOnSh"], "tabOffSh": k["tabSh"],
         "segFs": k["segFs"], "zoneFs": k["zoneFs"],
         # rules: sep between rows, rule under a section head (and the header's line)
-        "sep": k["sep"], "sepSoft": k["rule"], "headRule": "1px solid " + ink, "sheetTop": k["sheetTop"],
+        "sep": k["sep"], "sepSoft": k["rule"], "headRule": line if hand else "1px solid " + ink, "sheetTop": k["sheetTop"],
         # the folder card
         "cardBg": paper, "cardBorder": line, "cardR": k["cardR"], "cardSh": k["cardSh"],
         "emboss": k["frame"], "frameCol": il["rule"],
         # pills (back, Refresh, a row's button, the pager): 48 high, outlined
-        "btnBg": paper, "btnSh": "inset 0 0 0 1.5px " + ink + ("" if k["pillSh"] == "none" else "," + k["pillSh"]),
+        "btnBg": paper, "btnSh": ring + ink + ("" if k["pillSh"] == "none" else "," + k["pillSh"]),
         "btnR": "999px", "btnFont": k["row"],
         # the primary action (a sheet's b1): filled with the accent
-        "pwrBg": acc, "pwrFg": on_acc, "pwrSh": "inset 0 0 0 1.5px " + acc, "pwrR": "999px",
+        "pwrBg": acc, "pwrFg": on_acc, "pwrSh": ring + acc, "pwrR": "999px",
         # toggle: track 64x36 radius 999 1.5px ink, knob 25 with a 1px ink ring
         "swW": "64px", "swH": "36px", "swR": "999px", "swK": "25px", "swKR": "50%",
-        "swOnBg": acc, "swOnSh": "inset 0 0 0 1.5px " + ink + ("" if k["tglSh"] == "none" else "," + k["tglSh"]),
-        "swOffBg": paper, "swOffSh": "inset 0 0 0 1.5px " + ink + ("" if k["tglSh"] == "none" else "," + k["tglSh"]),
+        "swOnBg": acc, "swOnSh": ring + ink + ("" if k["tglSh"] == "none" else "," + k["tglSh"]),
+        "swOffBg": paper, "swOffSh": ring + ink + ("" if k["tglSh"] == "none" else "," + k["tglSh"]),
         "swKOn": on_acc, "swKOff": ink, "swKBd": "1px solid " + ink, "swKSh": "none", "swKOffBd": "1px solid " + ink,
         # segmented control / trays: a 1.5px outline, segments 48 high
-        "trayBg": paper, "traySh": "inset 0 0 0 1.5px " + ink, "trayR": k["segR"],
+        "trayBg": paper, "traySh": ring + ink, "trayR": k["segR"],
         "segR": k["segOnR"], "segFont": re.sub(r"[\d.]+px", k["segFs"], k["row"], count=1),
         "segOnBg": k["segOnBg"], "segOnFg": k["segOnFg"], "segOnBd": k["segOnBd"], "segOnSh": k["segOnSh"],
         # slider: track 10 high (top 17) radius 6, fill 5 high (top 19.5), knob 6x30 ink bar
-        "grooveTop": "17px", "grooveH": "10px", "grooveR": "6px", "grooveBg": paper, "grooveSh": "inset 0 0 0 1.5px " + ink,
+        "grooveTop": "17px", "grooveH": "10px", "grooveR": "6px", "grooveBg": paper, "grooveSh": ring + ink,
         "fillTop": "19.5px", "fillH": "5px",
         "knobTop": "7px", "knobML": "-3px", "knobW": "6px", "knobH": "30px", "knobR": "3px", "knobBg": ink, "knobBd": "none",
         "radioSh": "none",

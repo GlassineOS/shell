@@ -25,7 +25,7 @@ from glassine_ui import voices  # noqa: E402
 from settings import app as A, backend  # noqa: E402
 
 OUT = sys.argv[2] if len(sys.argv) > 2 else "."
-THEMES = (os.environ.get("THEMES") or "white editorial stationery").split()
+THEMES = (os.environ.get("THEMES") or "white editorial stationery scrapbook").split()
 PAGES = ("wifi wifi-net wifi-new bt bt-dev bt-add sound light light-range eink render-apps apps origins app power "
          "keyboard kb-langs kb-words gestures appearance time-zone time-city storage about admin-auth packages "
          "eink#1 keyboard#3 power#3 screen-size:unknown screen-size:set screen-size:elsewhere appearance:unknown "
@@ -107,6 +107,11 @@ def has_rule(im, fac, x0, x1, y, bd, what):
         return True
     col = tuple(int(round(v * 255)) for v in b[2][:3])
     a, z = int(x0 * fac) + 2, int(x1 * fac) - 2
+    if b[1] in ("pencil", "wavy"):                  # drawn by hand: it drifts, so any row near it counts
+        half = (255 + col[0]) / 2
+        rows = range(max(0, int((y - 5) * fac)), min(im.h, int((y + 4) * fac)))
+        n = sum(1 for xx in range(a, min(z, im.w)) if any(im.px(xx, yy)[0] <= half for yy in rows))
+        return check(n >= 0.8 * (z - a), "%s: the hand-drawn rule has gaps (%d of %d px)" % (what, n, z - a))
     best = 0
     for yy in range(max(0, int(y * fac) - 4), min(im.h, int(y * fac) + 3)):
         n = sum(1 for xx in range(a, min(z, im.w)) if im.px(xx, yy) == col)
@@ -175,7 +180,10 @@ for t in THEMES:
                     im = Img(r.surf)
                     has_rule(im, fac, cx + 2, cx + cw - 2, cy + L.head_h, th["headRule"], what + " header")
                     ink = rgb(th["ink"])
-                    xs = [x for x in range(int(cx * fac) - 2, int(cx * fac) + 4) if im.px(x, int((cy + ch / 2) * fac)) == ink]
+                    hand = "pencil" in th["cardBorder"]         # drawn by hand: near the edge, and lighter in places
+                    my = int((cy + ch / 2) * fac)
+                    xs = [x for x in range(int((cx - 4 * hand) * fac) - 2, int((cx + 4 * hand) * fac) + 4)
+                          if im.px(x, my) == ink or (hand and any(im.px(x, yy)[0] < 128 for yy in range(my - 8, my + 9)))]
                     check(len(xs) >= 1, what + ": the card's edge has no device pixel of its colour")
                     for w in mk["widgets"]:
                         if w["kind"] in RULED and not r.ui.sheet and w["y"] + w["h"] < cy + ch - 2:

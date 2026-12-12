@@ -1,6 +1,6 @@
 /* glassine-shell — the e-ink desktop shell: the top bar and
  * its popups, drawn natively (cairo + Pango on layer-shell surfaces), after the "E-ink Shell"
- * design (three voices, one layout: the voices and the drawing are GlassineOS/ui's,
+ * design (four voices, one layout: the voices and the drawing are GlassineOS/ui's,
  * glassine-ui.h).
  *
  * bar Home (shows or hides Home, glassine-swayd's: pressed while it
@@ -48,7 +48,7 @@
  * "popup" hint). Touch feedback is inversion of the pressed target (e-ink: one
  * clean change, no animation).
  *
- * Theme: ~/.config/glassine-shell/theme (white | editorial | stationery), switched
+ * Theme: ~/.config/glassine-shell/theme (white | editorial | stationery | scrapbook), switched
  * live by "glassine-shell theme NAME" or a tap on the quick settings title. The name
  * is published (be_theme_publish): glassine-swayd draws its divider handles to match.
  *
@@ -1723,7 +1723,7 @@ static void view_qs(Gc *g)
     ui_box(g, x0 + CW - 48, cy - 24, 48, 48, &T->btn);
     if (!ui_icon(g, "preferences-system", 26, x0 + CW - 24, cy, T->ink)) ui_icon(g, "emblem-system-symbolic", 26, x0 + CW - 24, cy, T->ink);
     hit(x0 + CW - 52, y, 52, hh, A_QS_SETTINGS, 0, 0);
-    ui_hline(g, x0, y + hh - T->headRuleW, CW, T->headRuleW, T->headRuleC, 0);
+    ui_hline(g, x0, y + hh - T->headRuleW, CW, T->headRuleW, T->headRuleC, T->headRuleDashed);
     y += hh + 18;
 
     /* toggles */
@@ -1874,7 +1874,7 @@ static void view_power(Gc *g)
     double x0 = X + PX, y = Y + 20;
     ui_text(g, &T->headFont, "Power", x0, y, 0, CW, T->ink, NULL);
     ui_text(g, &T->dateFont, msg, x0, y + th + 2, 0, CW, T->sub, NULL);
-    ui_hline(g, x0, y + hh - T->headRuleW, CW, T->headRuleW, T->headRuleC, 0);
+    ui_hline(g, x0, y + hh - T->headRuleW, CW, T->headRuleW, T->headRuleC, T->headRuleDashed);
     y += hh + 18;
     for (int r = 0; r < nr; r++) {
         const int i = rows[r];
@@ -2215,7 +2215,7 @@ static void view_ov(Gc *g)
     }
     ui_text(g, &T->dateFont, sub, x0 + tw + 10, cy - dh / 2, 0, xr - 10 - (x0 + tw + 10), T->sub, NULL);
     y += rowh + 6;
-    ui_hline(g, x0, y, CW, T->headRuleW, T->headRuleC, 0);
+    ui_hline(g, x0, y, CW, T->headRuleW, T->headRuleC, T->headRuleDashed);
     y += T->headRuleW + 10;
 
     TFont hf = ui_font_px(&T->dateFont, 13);
@@ -2403,7 +2403,7 @@ static void view_notif(Gc *g)
     lbl(g, "Clear all", cx, cy - ch / 2, 0, cf, NULL);
     ui_icon(g, "edit-clear-all-symbolic", 20, cx - 6 - 10, cy, cf);
     if (nnotes) hit(cx - 6 - 20 - 8, y, cw + 34 + 8, hh - T->headRuleW, A_N_CLEAR, 0, 0);
-    ui_hline(g, x0, y + hh - T->headRuleW, CW, T->headRuleW, T->headRuleC, 0);
+    ui_hline(g, x0, y + hh - T->headRuleW, CW, T->headRuleW, T->headRuleC, T->headRuleDashed);
     y += hh;
     for (int i = 0; i < shown; i++) {
         const Notice *n = &notes[i];

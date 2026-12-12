@@ -872,7 +872,7 @@ class Renderer:
             if sh != "none":
                 P.box(cr, x + ml, ty, tw, th, t["tabR"], None, sh)
             # border 1.5 ink, no left border on the current tab (it opens into the card)
-            P.box(cr, x + ml, ty, tw, th, t["tabR"], bg, None, "1.5px solid " + ink)
+            P.box(cr, x + ml, ty, tw, th, t["tabR"], bg, None, t["keyline"] + ink)
             if on:
                 P.fill(cr, x + ml - 1, ty + 1.5, 3, th - 3, bg)
             if L.labels:
