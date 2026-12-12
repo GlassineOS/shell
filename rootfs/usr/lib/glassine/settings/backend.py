@@ -521,9 +521,10 @@ class Base:
                 self.on_auth("To update the system", lambda: self.bg(self._upd_run, busy, verb, wait))
             elif rc == 6:
                 self.error("System update", "An update is already running. Try again in a few minutes.")
-            elif rc and not (rc == 10 or rc == 5 or rc == 7 or rc == 8):
+            elif rc and not (rc == 10 or rc == 5 or rc == 7 or rc == 8 or rc == 11):
                 self.error("System update", err or "The update could not be started.")
-            # (10, 5, 7, 8: the result file says what happened; the section shows it)
+            # (10, 5, 7, 8, 11: the result file says what happened; the section shows it. 11: no updates
+            # are published for this device, not an error)
         finally:
             self.upd_busy = ""
             self.read_update()

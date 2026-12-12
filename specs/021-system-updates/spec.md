@@ -11,8 +11,9 @@ the periodic job, `/run/glassine/update-check`) is boot's.
 - **FR-001**: About has a "System update" section where the system has the deployment tool
   (`/usr/sbin/glassine-deploy`); without it the section is absent. It shows the system's
   version and the date it was installed, the result of the last check in plain words (up to
-  date, available with the download size, ready, waiting, not tried again, failed with the
-  reason) with the time, and a "Check now" button.
+  date, available with the download size, ready, waiting (a metered network, a low battery, or
+  a kernel the new system needs first), not tried again, no updates published for this device
+  yet (not a failure: its base has no channel), failed with the reason) with the time, and a "Check now" button.
 - **FR-002**: "Check now" runs `glassine-settings-root update-check`: `glassine-deploy update
   --check --record`, and with automatic updates and an administrator the full `update --yes`
   (the check is the update, as the job does it). A running check or download is shown and

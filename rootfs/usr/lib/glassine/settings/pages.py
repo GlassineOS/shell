@@ -155,9 +155,12 @@ def upd_status(up, busy, now=None):
     if r == "staged":
         return ("The update is ready", last)
     if r == "waiting":
-        big = upd_size(res.get("bytes"))
-        return ("The update is waiting", {"metered": "The connection is metered", "battery": "The battery is low"}.get(why, "Not now")
+        big = upd_size(res.get("bytes")) if why != "kernel" else ""       # kernel: already received
+        return ("The update is waiting", {"metered": "The connection is metered", "battery": "The battery is low",
+                                          "kernel": "It waits for a newer kernel"}.get(why, "Not now")
                 + (" · Download size " + big if big else ""))
+    if r == "unavailable":                              # boot: exit 11, no target marker or no published channel
+        return ("No updates are published for this device yet", last)
     if r == "skipped" and why == "declined":
         return ("You chose not to install this update", "You can still download it. " + last)
     if r == "skipped":
