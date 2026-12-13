@@ -136,6 +136,10 @@ command -v seatd >/dev/null || { echo "glassine-session-sway: seatd missing (apk
 # eye test, also the code default). Only where the key is absent
 # v14 : the grey dead band (@deadband=8: from an eye test,
 # T 4, 8, 16, then back to 8; the code default stays 0). Only where the key is absent
+# v15 : no high-priority GPU queue for the panel daemon (gpu-prio and
+# gpu-prio-ingest removed: it preempted the apps, Chromium on a heavy page
+# ~+65 % frames without it; touch-to-panel ~+7 ms; positive feel check).
+# Removes only the seeded (empty) flags, once
 # past N: a defaults version >= N ran here (a device keeps only some markers:
 # each run writes its own, e.g. 1 4 5 7)
 past() { local m; for m in $(seq $1 20); do [ -e /etc/glassine/defaults-$m ] && return 0; done; return 1; }
@@ -143,10 +147,10 @@ glassine_defaults() {
     local f
     [ -n "$DRM" ] && return 0     # the fast defaults are the panel's
     [ -n "$GLASSINE_NO_DEFAULTS" ] && return 0
-    past 14 && return 0
+    past 15 && return 0
     mkdir -p /etc/glassine
     if ! past 1; then
-        for f in sway-gpu epd-gpu gpu-prio gpu-prio-ingest sway-grey; do
+        for f in sway-gpu epd-gpu sway-grey; do
             [ -e /etc/glassine/$f ] || : > /etc/glassine/$f
         done
         if ! grep -q '^@stagger' /etc/glassine/eink.conf 2>/dev/null; then
@@ -210,8 +214,13 @@ glassine_defaults() {
             grep -q '^@deadband=' /etc/glassine/eink.conf 2>/dev/null || echo "@deadband=8" >&9
         } 9>> /etc/glassine/eink.conf
     fi
-    date > /etc/glassine/defaults-14
-    echo "glassine-session-sway: the fast defaults set (/etc/glassine/defaults-14)"
+    if ! past 15; then
+        for f in gpu-prio gpu-prio-ingest; do
+            [ -e /etc/glassine/$f ] && [ ! -s /etc/glassine/$f ] && rm -f /etc/glassine/$f && echo "glassine-session-sway: /etc/glassine/$f (a seeded default) removed: the panel daemon's GPU queue at normal priority"
+        done
+    fi
+    date > /etc/glassine/defaults-15
+    echo "glassine-session-sway: the fast defaults set (/etc/glassine/defaults-15)"
 }
 glassine_defaults
 # the user's settings write eink.conf (group video); a root rewrite (busybox
