@@ -2826,7 +2826,7 @@ int main(int argc, char **argv)
                     struct inotify_event *ie = (struct inotify_event *)q;
                     if (ie->wd == size_wd) {
                         if (ie->len && (!strcmp(ie->name, "ui-size") || !strcmp(ie->name, "output-density"))) resize = 1;
-                        if (ie->len && !strcmp(ie->name, "text-size")) full_due = mono_ms() + FULL_AFTER_MS;
+                        if (ie->len && (!strcmp(ie->name, "text-size") || !strcmp(ie->name, "font"))) full_due = mono_ms() + FULL_AFTER_MS;
                     } else {
                         if (ie->len && !strcmp(ie->name, "glassine-shell.theme")) theme = 1;
                         if (ie->len && !strcmp(ie->name, "glassine-osk.shown")) area_arm();

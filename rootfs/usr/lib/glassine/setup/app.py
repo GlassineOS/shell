@@ -290,6 +290,9 @@ class Renderer:
         cr.save()
         cr.rectangle(0, hh, W, H - hh - fh)
         cr.clip()
+        # the theme's watermark, a step's own (shell spec 022)
+        P.underlay(cr, voices.voice(s.voice), "corner", 0, hh, W, H - hh - fh,
+                   pick=app.steps.index(s.step) if s.step in app.steps else 0)
         # a body longer than the window (a large interface or text size) moves up under
         # the header by s.scroll (a drag or the wheel, Window); unmoved it is drawn as before
         off = s.scroll
@@ -424,7 +427,14 @@ class Renderer:
         title, lead = PAGES[s.step]
         if s.step == "software":
             lead = lead % len(s.packs)
-        y += self.txt(title, self.f("display"), x, y, maxw=w, wrap=True, ls=P.ls_em(k["displayLs"]))[1] + 8
+        f, ls = self.f("display"), P.ls_em(k["displayLs"])
+        # a small sticker after a title that leaves it room (shell spec 022)
+        v = voices.voice(k["voice"])
+        dw, dh = P.decoration_size(v, "accent-small", max(si, 0))
+        tw, th = P.measure(self.cr, title, f, ls=ls)
+        if dw and tw + 16 + dw <= w:
+            P.decoration(self.cr, v, "accent-small", x + tw + 16, y + (th - dh) / 2, max(si, 0))
+        y += self.txt(title, f, x, y, maxw=w, wrap=True, ls=ls)[1] + 8
         y += self.txt(lead, self.f("lead"), x, y, k["soft"], maxw=min(w, 600), wrap=True)[1]
         return y + 16
 
@@ -993,10 +1003,10 @@ class Window(Gtk.Window):
     def replace(self):
         """the display and the text size again, then a redraw at the display's factor (none
         when nothing changed: every paint is a panel update)"""
-        was = (self.app.disp, self.app.text)
+        was = (self.app.disp, self.app.text, S.font_choice())
         self.app.disp = self.app.be.display(self.here())
         self.app.text = S.read_text_size()
-        if (self.app.disp, self.app.text) != was:
+        if (self.app.disp, self.app.text, S.read_font()) != was:
             self.redraw()
         return False
 
@@ -1004,7 +1014,7 @@ class Window(Gtk.Window):
         """the session's output-scale and the text size: a change is read again and drawn once"""
         from gi.repository import Gio
         self.mons = []
-        for path in (S.output_scale_path(), S.text_size_path()):
+        for path in (S.output_scale_path(), S.text_size_path(), S.font_path()):
             if path:
                 m = Gio.File.new_for_path(path).monitor_file(Gio.FileMonitorFlags.NONE, None)
                 m.connect("changed", lambda *a: self.replace())

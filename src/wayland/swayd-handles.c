@@ -253,7 +253,7 @@ static void draw(Surf *s)
     if (s->ghost) {                     /* the bar where the drag would put it */
         bar(c, 0, 0, d->vert, d->vert ? s->h : s->w, 1);
     } else if (dr.on && dr.moved && dr.s == s) {
-        rgb(c, UI_PAPER);               /* it's being moved: an empty gap (the paper) */
+        rgb(c, hst ? hst->paper : 0xffffff);               /* it's being moved: an empty gap (the paper) */
         cairo_paint(c);
     } else bar(c, 0, 0, d->vert, d->vert ? s->h : s->w, 0);
     cairo_destroy(c);

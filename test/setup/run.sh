@@ -4,7 +4,7 @@ set -u
 P=/src
 export PYTHONPATH=/ui/python      # GlassineOS/ui: glassine_ui (the voices, the drawing)
 mkdir -p /out/fonts /out/shots
-[ "$(ls /out/fonts | wc -l)" -ge 10 ] || sh $P/fonts/fetch-fonts.sh /out/fonts
+[ "$(ls /out/fonts | wc -l)" -ge 8 ] || sh $P/fonts/fetch-fonts.sh /out/fonts
 mkdir -p /usr/share/fonts/glassine && cp /out/fonts/* /usr/share/fonts/glassine/ && fc-cache -f >/dev/null
 cp -a $P/rootfs/usr/share/icons/glassine-mono /usr/share/icons/ && gtk-update-icon-cache -q -f /usr/share/icons/glassine-mono
 run() { python3 -c "import sys; sys.path[:0]=['$P/rootfs/usr/lib/glassine','$P/rootfs/usr/lib/glassine']; from setup.app import main; sys.exit(main(sys.argv))" "$@"; }

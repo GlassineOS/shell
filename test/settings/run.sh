@@ -4,7 +4,7 @@ set -u
 P=/src
 export PYTHONPATH=/ui/python      # GlassineOS/ui: glassine_ui (the voices, the drawing)
 mkdir -p /out/fonts /out/shots
-[ "$(ls /out/fonts | wc -l)" -ge 10 ] || sh $P/fonts/fetch-fonts.sh /out/fonts
+[ "$(ls /out/fonts | wc -l)" -ge 8 ] || sh $P/fonts/fetch-fonts.sh /out/fonts
 mkdir -p /usr/share/fonts/glassine && cp /out/fonts/* /usr/share/fonts/glassine/ && fc-cache -f >/dev/null
 cp -a $P/rootfs/usr/share/icons/glassine-mono /usr/share/icons/ && gtk-update-icon-cache -q -f /usr/share/icons/glassine-mono
 S=$P/rootfs/usr/bin/glassine-settings
@@ -127,7 +127,10 @@ python3 /t/homeconf.py $P || fail=1
 python3 /t/outputs.py $P || fail=1
 TMPDIR=/tmp python3 /t/power.py $P || fail=1
 TMPDIR=/tmp python3 /t/kb_typing.py $P || fail=1
-sh /t/theme_apply.sh $P || fail=1
+# a font by the name of Autograph, for what the person's font does (spec 022)
+python3 /t/standin_font.py "$(fc-match -f '%{file}' 'DejaVu Serif')" /tmp/standin.ttf || fail=1
+sh /t/theme_apply.sh $P /tmp/standin.ttf || fail=1
+for k in eink paper; do GLASSINE_UI_SCHEME=$k python3 /t/look.py $P /tmp/standin.ttf /out/shots || fail=1; done
 python3 /t/sizes.py $P /out || fail=1
 python3 /t/accounts.py $P || fail=1
 python3 /t/fpupdates.py $P || fail=1

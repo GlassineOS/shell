@@ -11,6 +11,9 @@
 # (~/.config/glassine/text-size, 100 to 150 %; anything else 100), one uniform
 # factor for the session, not the interface size (apps drawn at an output's
 # factor already follow that). Settings runs this again when the text size changes.
+# On a colour screen (/etc/glassine/display.conf kind=drm) glassine-NAME-paper and
+# NAME-paper.css, the same theme in its colours; the font is Autograph where the person
+# chose it (spec 022; Settings runs this again then).
 # GTK4/Adw ~/.config/gtk-4.0/gtk.css = a copy of /usr/share/glassine/gtk4/NAME.css (read
 # at app start; a copy, not a link: Flatpak apps can't see /usr/share/glassine),
 # and a --user Flatpak override (xdg-config/gtk-4.0:ro) so sandboxed
@@ -21,16 +24,25 @@ case $t in
     white) font="IBM Plex Sans 10" ;;
     editorial) font="Source Serif 4 10" ;;
     stationery) font="EB Garamond 11" ;;
-    scrapbook) font="Nunito 11" ;;
+    scrapbook) font="Shantell Sans 11" ;;
     # <<< gen-apps
     *) echo "usage: glassine-theme-apply white|editorial|stationery|scrapbook" >&2; exit 2 ;;
 esac
+# the theme's form for this display (spec 022): greys on e-ink, colour on a colour screen
+form=$t
+case $(sed -n 's/^kind=//p' "${GLASSINE_DISPLAY_CONF:-/etc/glassine/display.conf}" 2>/dev/null) in drm*) form=$t-paper ;; esac
+# the person's font (spec 022): Autograph at the size that fits for the theme's, where it is
+# chosen (~/.config/glassine/font) and installed
+if [ "$(head -n 1 "${XDG_CONFIG_HOME:-$HOME/.config}/glassine/font" 2>/dev/null | tr -d ' \t\r')" = autograph ]; then
+    f=$(python3 -c 'import sys; from glassine_ui import paint; print(paint.gtk_font(sys.argv[1]))' "$font" 2>/dev/null)
+    font=${f:-$font}
+fi
 # set only what differs: every change restyles all GTK apps (a full e-ink repaint)
 gtk4() {
     c="$HOME/.config/gtk-4.0/gtk.css"
     mkdir -p "$HOME/.config/gtk-4.0"
-    if [ -L "$c" ] || ! cmp -s "/usr/share/glassine/gtk4/$t.css" "$c"; then
-        rm -f "$c" && cp "/usr/share/glassine/gtk4/$t.css" "$c"
+    if [ -L "$c" ] || ! cmp -s "/usr/share/glassine/gtk4/$form.css" "$c"; then
+        rm -f "$c" && cp "/usr/share/glassine/gtk4/$form.css" "$c"
     fi
     o="${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/overrides/global"
     command -v flatpak >/dev/null && ! grep -qs "xdg-config/gtk-4.0:ro" "$o" &&
@@ -52,7 +64,7 @@ text_factor() {
 gsnum() { awk -v a="$(gsettings get org.gnome.desktop.interface "$1" 2>/dev/null)" -v b="$2" \
               'BEGIN { exit !(a != "" && (a - b) * (a - b) < 1e-12) }' ||
               gsettings set org.gnome.desktop.interface "$1" "$2"; }
-gs gtk-theme "'glassine-$t'"
+gs gtk-theme "'glassine-$form'"
 gs font-name "'$font'"
 gs icon-theme "'glassine-mono'"
 gs monospace-font-name "'IBM Plex Mono 10'"

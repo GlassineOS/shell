@@ -19,13 +19,32 @@ R=${XDG_RUNTIME_DIR:-/tmp}
 TF=$R/glassine-shell.theme
 LF=${HOME:-/nonexistent}/.config/glassine/osk-layers
 mtime() { echo "$(stat -c %Y "$TF" 2>/dev/null || echo 0).$(stat -c %Y "$LF" 2>/dev/null || echo 0)"; }
+# the theme's colours on a colour screen, its greys on e-ink (spec 022)
+form=
+case $(sed -n 's/^kind=//p' "${GLASSINE_DISPLAY_CONF:-/etc/glassine/display.conf}" 2>/dev/null) in drm*) form=-paper ;; esac
 while swaymsg -t get_version >/dev/null 2>&1; do
     shown=; [ -e "$R/glassine-osk.shown" ] && shown=1
     rm -f "$R/glassine-osk.shown"
     t0=$(mtime)
     if command -v wvkbd-glassine >/dev/null; then
-        case "$(cat "$TF" 2>/dev/null)" in     # the theme's look
+        case "$(cat "$TF" 2>/dev/null)$form" in     # the theme's look, in the form for this display
             # >>> gen-apps: GlassineOS/ui tools/gen-apps writes these lines (its voices/voices.json, apps.wvkbd)
+            editorial-paper) set -- --fn "Source Serif 4 17" -R 0 --gap 2 --stroke-width 1 \
+                --bg fbf9f4 --fg fbf9f4 --fg-sp f1eee6 --stroke 141414 --stroke-sp 141414 \
+                --press b3261e --press-sp b3261e --swipe b3261eff --swipe-sp b3261eff \
+                --text 141414 --text-sp 141414 --text-press ffffff --text-press-sp ffffff ;;
+            stationery-paper) set -- --fn "EB Garamond Medium 19" -R 4 --gap 3 --stroke-width 1 \
+                --bg 3a110f --fg f6efdd --fg-sp efe6cf --stroke c9a85a --stroke-sp c9a85a \
+                --press 5a1e1a --press-sp 5a1e1a --swipe 5a1e1aff --swipe-sp 5a1e1aff \
+                --text 2a2420 --text-sp 2a2420 --text-press f1e6cb --text-press-sp f1e6cb ;;
+            scrapbook-paper) set -- --fn "Shantell Sans SemiBold 16" -R 9 --gap 4 --stroke-width 2 \
+                --bg e4d2b4 --fg faf8f2 --fg-sp f1ecdf --stroke 35302c --stroke-sp 35302c \
+                --press 95394a --press-sp 95394a --swipe 95394aff --swipe-sp 95394aff \
+                --text 35302c --text-sp 35302c --text-press fdfaf3 --text-press-sp fdfaf3 ;;
+            *-paper) set -- --fn "IBM Plex Sans Medium 16" -R 6 --gap 3 --stroke-width 1 \
+                --bg d0d0d0 --fg ffffff --fg-sp f2f2f2 --stroke 111111 --stroke-sp 111111 \
+                --press 2747b8 --press-sp 2747b8 --swipe 2747b8ff --swipe-sp 2747b8ff \
+                --text 111111 --text-sp 111111 --text-press ffffff --text-press-sp ffffff ;;
             editorial) set -- --fn "Source Serif 4 17" -R 0 --gap 2 --stroke-width 1 \
                 --bg ffffff --fg ffffff --fg-sp dddddd --stroke 111111 --stroke-sp 111111 \
                 --press 111111 --press-sp 111111 --swipe aaaaaaff --swipe-sp 888888ff \
