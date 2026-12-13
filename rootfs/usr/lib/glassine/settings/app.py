@@ -563,6 +563,25 @@ class UI:
         self.show(Sheet("Forget all learned words?", "The learned words and the list of removed words are deleted from this device. "
                         "Removed words can be suggested again. This can’t be undone.", "Forget", ok))
 
+    # -- Storage > Restore point (spec 021 FR-008)
+    def sheet_restore_back(self):
+        day = self.be.upd["restore"]["day"]
+
+        def ok():
+            self.sheet = None
+            self.be.restore_back()
+            self.redraw()
+        self.show(Sheet("Go back to %s?" % day, "The device restarts with the system, your added packages and settings as they were "
+                        "on %s. What you changed since then is undone. Your files stay as they are now." % day, "Go back and restart", ok))
+
+    def sheet_restore_remove(self):
+        def ok():
+            self.sheet = None
+            self.be.restore_remove()
+            self.redraw()
+        self.show(Sheet("Remove the restore point?", "You can’t go back to %s after that. Your files, apps and settings are not touched."
+                        % self.be.upd["restore"]["day"], "Remove", ok))
+
     def sheet_erase_learned(self):
         def ok():
             self.sheet = None

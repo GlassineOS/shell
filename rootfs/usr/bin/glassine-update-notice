@@ -58,7 +58,10 @@ def decide(res, mode):
     # staged: this run staged it, or a later run found it staged already (the update stays ready until restart)
     if (r == "staged" and res.get("staged")) or (r == "up-to-date" and why == "staged" and res.get("newest")):
         base = res.get("staged") or res.get("newest")
-        return ("staged:" + base, "Update ready", "Restart to update.")
+        gone = " An old restore point was removed to make room. Your files and apps were not touched." if res.get("restore_removed") else ""
+        return ("staged:" + base, "Update ready", "Restart to update." + gone)
+    if r == "failed" and why == "no-room" and res.get("newest"):
+        return ("room:" + res["newest"], "An update needs more space", "Open Settings to see how much.")
     if r == "available" and mode == "notify" and res.get("newest"):
         return ("available:" + res["newest"], "Update available", "Open Settings to download it.")
     return None

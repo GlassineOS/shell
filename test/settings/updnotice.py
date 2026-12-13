@@ -25,6 +25,10 @@ check("a run that staged it: Update ready", n.decide(n.kv("result=staged\nstaged
 check("also on Notify only and Off (a person staged it)", n.decide(n.kv("result=staged\nstaged=b2\n"), "off")[0], "staged:b2")
 check("a later run that finds it staged: the same key (no second notice)",
       n.decide(n.kv("result=up-to-date\nreason=staged\nnewest=b2\n"), "automatic")[0], "staged:b2")
+check("a restore point went for it: said", n.decide(n.kv("result=staged\nstaged=b2\nrestore_removed=1\n"), "automatic")[2],
+      "Restart to update. An old restore point was removed to make room. Your files and apps were not touched.")
+check("no room: said once per update", n.decide(n.kv("result=failed\nreason=no-room\nnewest=b2\nshort_kib=9\n"), "automatic"),
+      ("room:b2", "An update needs more space", "Open Settings to see how much."))
 check("up to date: nothing", n.decide(n.kv("result=up-to-date\nreason=current\nnewest=b2\n"), "automatic"), None)
 check("available on Notify only: Update available", n.decide(n.kv("result=available\nnewest=b3\n"), "notify"),
       ("available:b3", "Update available", "Open Settings to download it."))

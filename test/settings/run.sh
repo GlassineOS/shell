@@ -46,7 +46,7 @@ for t in ${THEMES:-white editorial stationery scrapbook}; do
     python3 $S --demo --render /out/shots/$t-wifi-ask.png --page wifi --ask "FRITZ!Box 7590 KL" --pw kranich --theme $t 2>/out/err.txt || { echo "FAIL $t wifi-ask"; cat /out/err.txt; fail=1; }
     python3 $S --demo --render /out/shots/$t-wifi-ask-eap.png --page wifi --ask eduroam --eap --user sample@example.org --pw x --theme $t 2>/out/err.txt || { echo "FAIL $t wifi-ask-eap"; cat /out/err.txt; fail=1; }
     # About > System update (spec 021) in each state
-    for st in available staged-soft staged-cold checking waiting failed notify off none; do
+    for st in available staged-soft staged-cold checking waiting failed short no-room packages not-started notify off none; do
         GLASSINE_DEMO_UPDATE=$st python3 $S --demo --render /out/shots/$t-about-update-$st.png --page about --theme $t 2>/out/err.txt || { echo "FAIL $t about update $st"; cat /out/err.txt; fail=1; }
     done
     # the design's per-app pages (6b Firefox ESR full, 6c KOReader in the left half)

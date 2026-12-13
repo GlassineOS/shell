@@ -101,7 +101,8 @@ UPDATES_SUB = {"automatic": "The system looks for an update by itself and prepar
                "notify": "The system looks for an update and tells you. Nothing downloads until you ask",
                "off": "The system never looks by itself. You can check here"}
 UPD_WHY = {"network": "The update server could not be reached", "download": "The update could not be downloaded",
-           "no-room": "There is not enough space for the update", "stage": "The update could not be prepared",
+           "stage": "The update could not be prepared. Nothing was changed, and it is tried again later",
+           "packages": "Packages you added do not work with the new system yet. Nothing was changed, and it is tried again later",
            "signature": "The download was refused and not installed", "serial": "The download was refused and not installed",
            "wrong-channel": "The download was refused and not installed", "malformed": "The download was refused and not installed",
            "sha256": "The download was refused and not installed", "size": "The download was refused and not installed",
@@ -120,6 +121,32 @@ def upd_size(n):
     if n < 1e7:
         return "%.1f MB" % (n / 1e6)
     return _gb(n)
+
+
+def upd_short(res):
+    """the room missing for the update ("1.5 GB"), "" when there is enough or it is not known"""
+    try:
+        k = int(res.get("short_kib") or 0)
+    except ValueError:
+        return ""
+    return upd_size(k * 1024) if k > 0 else ""
+
+
+def upd_load(res):
+    """what the update downloads: the system's steps (none when it is here already) and the added packages"""
+    n = 0
+    for key in ("bytes", "package_bytes") if res.get("path") in ("deltas", "full") else ("package_bytes",):
+        try:
+            n += int(res.get(key) or 0)
+        except ValueError:
+            pass
+    return upd_size(n) if n else ""
+
+
+def needs_room(res):
+    """the update waits for room the person has to make"""
+    return (res.get("result") == "failed" and res.get("reason") == "no-room") or \
+        (res.get("result") == "available" and bool(upd_short(res)))
 
 
 def upd_when(at, now=None):
@@ -149,13 +176,17 @@ def upd_status(up, busy, now=None):
         why = "current"
     if r == "up-to-date":
         return ("Your system is up to date", last)
+    if needs_room(res):
+        short = upd_short(res)
+        return ("This update needs %s more space" % short if short else "This update needs more space",
+                "Remove files or apps you don’t need, then check again. Nothing was changed. " + last)
     if r == "available":
-        size = upd_size(res.get("bytes")) if res.get("path") in ("deltas", "full") else ""
+        size = upd_load(res)
         return ("An update is available", last + (" · Download size " + size if size else ""))
     if r == "staged":
         return ("The update is ready", last)
     if r == "waiting":
-        big = upd_size(res.get("bytes")) if why != "kernel" else ""       # kernel: already received
+        big = upd_load(res) if why != "kernel" else ""       # kernel: already received
         return ("The update is waiting", {"metered": "The connection is metered", "battery": "The battery is low",
                                           "kernel": "It waits for a newer kernel"}.get(why, "Not now")
                 + (" · Download size " + big if big else ""))
@@ -164,10 +195,31 @@ def upd_status(up, busy, now=None):
     if r == "skipped" and why == "declined":
         return ("You chose not to install this update", "You can still download it. " + last)
     if r == "skipped":
-        return ("This update is not tried again", "It did not start last time. " + last)
+        return ("The new version did not start", "The device went back to the one before. This update is not tried again. " + last)
     if r == "failed":
-        return ("The last check did not work", UPD_WHY.get(why, "Something went wrong") + ". " + last)
+        return ("The last check did not work" if why in ("network", "no-stream") else "The update was not installed",
+                UPD_WHY.get(why, "Something went wrong. Nothing was changed") + ". " + last)
     return ("Not checked yet", "")
+
+
+RESTORE_GONE = "An old restore point was removed to make room. Your files and apps were not touched."
+
+
+def restore_point(ui, be, add):
+    """Storage > Restore point (spec 021 FR-008): the system before the last update, going back to it, removing it"""
+    rp = be.upd.get("restore") if be.upd else None
+    if not rp:
+        return
+    size = upd_size(rp["bytes"]) if rp["bytes"] else ""
+    add(B.Head("Restore point"))
+    add(B.Item("From " + rp["day"], "The system, your added packages and settings as they were then. Your files are not part of it.",
+               icon="history", val=size or None))
+    if rp["usable"]:
+        add(B.Item("Go back to " + rp["day"], "Packages and system settings you changed since then are undone. "
+                   "Your files stay as they are now.", act="Go back", act_fn=ui.sheet_restore_back))
+    if not rp["pinned"]:
+        add(B.Item("Remove it", ("Frees " + size + ". " if size else "") + "The next update makes a new one",
+                   act="Remove", act_fn=ui.sheet_restore_remove))
 
 
 def system_update(ui, be, add):
@@ -194,7 +246,11 @@ def system_update(ui, be, add):
         add(B.Item("Not now", "Removes the prepared update. You can get it again later",
                    act="Don't install", act_fn=be.upd_drop))
     add(B.Item(words, detail, icon="refresh", act="Check now", act_fn=be.upd_check, act_off=bool(busy)))
-    if (res.get("result") == "available" or (res.get("result") == "skipped" and res.get("reason") == "declined")) \
+    if res.get("restore_removed"):                         # also when the update failed after all
+        add(B.Note(RESTORE_GONE))
+    if needs_room(res) and not busy:
+        add(B.Item("Make room", "See what takes the space", icon="hard_drive", act="Storage", act_fn=lambda: ui.go("storage")))
+    elif (res.get("result") == "available" or (res.get("result") == "skipped" and res.get("reason") == "declined")) \
             and not up["staged"] and not busy:
         add(B.Item("Download and prepare it", "It installs the next time you restart", icon="download",
                    act="Download", act_fn=be.upd_install))
@@ -928,6 +984,7 @@ def build(ui, be):
         for name, used, total in be.space:
             pct = round(used * 100 / total) if total else 0
             add(B.Meter(name, "%s used of %s" % (_gb(used), _gb(total)), "%d %%" % pct, pct))
+        restore_point(ui, be, add)
         add(B.Head("Largest folders in /home"))
         if be.folders is None:
             add(B.Note("Measuring the folders…"))
