@@ -12,7 +12,8 @@ the periodic job, `/run/glassine/update-check`) is boot's.
   (`/usr/sbin/glassine-deploy`); without it the section is absent. It shows the system's
   version and the date it was installed, the result of the last check in plain words (up to
   date, available with the download size, ready, waiting (a metered network, a low battery, or
-  a kernel the new system needs first), not tried again, no updates published for this device
+  a kernel the new system needs first), short of space with how much is missing, not started
+  (the device went back to the one before; it is not tried again), no updates published for this device
   yet (not a failure: its base has no channel), failed with the reason) with the time, and a "Check now" button.
 - **FR-002**: "Check now" runs `glassine-settings-root update-check`: `glassine-deploy update
   --check --record`, and with automatic updates and an administrator the full `update --yes`
@@ -33,9 +34,23 @@ the periodic job, `/run/glassine/update-check`) is boot's.
   Notify only, once per update (kept in `~/.local/state/glassine/update-noticed`). A tap opens
   Settings on About.
 - **FR-006**: The words say "system", "update" and "download size"; never base, deployment,
-  delta, stream or channel.
+  delta, stream or channel; "restore point" for the earlier system.
 - **FR-007**: `update-info`, `update-check` are open to every desktop user; `system-updates`,
-  `update-install`, `update-drop` are administrator tier.
+  `update-install`, `update-drop`, `restore-back`, `restore-remove` are administrator tier.
+- **FR-008**: Storage shows the restore point where there is one (boot spec 015: the previous
+  deployment): its size (what removing it frees), and that it is the system, the added packages and
+  the settings as they were on the day it was last in use, without the person's files. "Go back
+  to DAY" (`restore-back`: a prepared update is dropped, `glassine-deploy rollback`, then the
+  menu's restart) and "Remove it" (`restore-remove`) each ask first and say what is undone or lost.
+  Without its system it can't be gone back to; a pinned one can't be removed here.
+- **FR-009**: An update short of space says how much is missing, before the download where the check
+  knows it, with a button to Storage in the place of Download. The size shown includes the added
+  packages' download.
+- **FR-010**: A failure says what it means for the person: what went wrong, that nothing was
+  changed, and whether it is tried again. "The last check did not work" is only said of a check.
+- **FR-011**: When the device removed a restore point to make room, "Update ready" says so in
+  the notice, and Settings says it whatever became of that update. An update that fails for want of space gives one notice ("An update
+  needs more space"), once per update.
 
 ## Success criteria
 

@@ -35,6 +35,8 @@
 # updates and an administrator, fetch and prepare it too (update --yes)
 # update-install : fetch and prepare the update now (update --yes)
 # update-drop : the prepared update is not installed (glassine-deploy unstage), then a fresh check
+# restore-back : the restore point (the previous deployment) starts next; a prepared update is dropped
+# restore-remove : the restore point is deleted
 # auth : an administrator's password on stdin (glassine-checkpass);
 # good = the password commands below work for this user
 # for 5 minutes. Exit 1 wrong. auth-check admin|password:
@@ -42,7 +44,7 @@
 # Who may run what (lib/glassine/admin-auth.sh): anyone = apk-update,
 # apk-ack, pkg-changes, restart-desktop, rotation, update-info, update-check; admin = timezone, ntp, ddr, gpu,
 # freeze, uninstall, flatpak-updates, system-updates, update-install,
-# update-drop; password = apk-add, apk-del, apk-upgrade.
+# update-drop, restore-back, restore-remove; password = apk-add, apk-del, apk-upgrade.
 . /usr/lib/glassine/admin-auth.sh
 # apk: glassine's wrapper when installed (it unlocks / for the run), else apk-tools
 apk_run() {
@@ -144,6 +146,16 @@ case "$1" in
 		# the result file says staged until the next run: look again, so Settings tells the truth
 		"$D" update --check --record >/dev/null 2>&1
 		exit 0 ;;
+	restore-back|restore-remove)
+		auth_need_admin
+		D=${GLASSINE_DEPLOY:-/usr/sbin/glassine-deploy}
+		[ -x "$D" ] || { echo "this system has no restore points" >&2; exit 3; }
+		prev=$("$D" status --porcelain --no-restart 2>/dev/null | tr '\t' '\n' | sed -n 's/^previous=//p')
+		[ -n "$prev" ] || { echo "there is no restore point" >&2; exit 1; }
+		[ "$1" = restore-back ] || exec "$D" remove "$prev" --yes >/dev/null
+		# a prepared update would start instead: it goes first
+		"$D" unstage --yes >/dev/null || exit $?
+		exec "$D" rollback --yes >/dev/null ;;
 	ddr)
 		auth_need_admin
 		exec /usr/sbin/glassine-ddr "$2" ;;
@@ -191,5 +203,5 @@ case "$1" in
 			}
 			{ print }
 			END { if (kw != "") print kw " " n }' $c > $c.glassine && cat $c.glassine > $c && rm -f $c.glassine ;;
-	*) echo "usage: $0 timezone REGION/CITY | ntp on|off | ddr LEVEL | gpu panel|sway on|off | freeze NAME off|auto|always | flatpak-updates automatic|notify|off | system-updates automatic|notify|off | update-info|update-check|update-install|update-drop | apk-add|apk-del|apk-upgrade NAME... | apk-update | apk-ack | pkg-changes | restart-desktop | auth | auth-check admin|password" >&2; exit 2 ;;
+	*) echo "usage: $0 timezone REGION/CITY | ntp on|off | ddr LEVEL | gpu panel|sway on|off | freeze NAME off|auto|always | flatpak-updates automatic|notify|off | system-updates automatic|notify|off | update-info|update-check|update-install|update-drop | restore-back|restore-remove | apk-add|apk-del|apk-upgrade NAME... | apk-update | apk-ack | pkg-changes | restart-desktop | auth | auth-check admin|password" >&2; exit 2 ;;
 esac

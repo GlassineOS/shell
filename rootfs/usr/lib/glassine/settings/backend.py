@@ -547,6 +547,28 @@ class Base:
             self.read_update()
         self.bg(go)
 
+    def _restore(self, verb, after=None):
+        def go():
+            rc, _, err = run("doas", ROOT, verb, timeout=300)
+            if rc == AUTH_REFUSED and self.on_auth:
+                self.on_auth("To change the restore point", lambda: self.bg(go))
+                return
+            if rc:
+                self.error("Restore point", err or "That did not work. Nothing was changed.")
+            elif after:
+                after()
+                return
+            self.read_update()
+            self.measure()
+        self.bg(go)
+
+    def restore_back(self):
+        """the restore point starts next, and the restart that starts it"""
+        self._restore("restore-back", self.upd_restart)
+
+    def restore_remove(self):
+        self._restore("restore-remove")
+
     def upd_restart(self):
         """Restart to update: the menu's restart (soft where the system allows it), which switches the prepared update"""
         self.bg(run, "doas", "/usr/sbin/glassine-power-root", "reboot", timeout=120)
@@ -1091,10 +1113,11 @@ class Demo(Base):
     def set_fp_updates(self, v): self.fp_updates = v; self.changed()
     def demo_update(self, kind):
         """(test.sh) the System update section in one of its states: current, available, staged-soft, staged-cold,
-        checking, downloading, waiting, failed, none (no such tool here)"""
+        checking, downloading, waiting, failed, short, no-room, packages, not-started, none (no such tool here)"""
         at = str(int(time.time()) - 3 * 3600)
         res = dict(format="1", at=at, mode="auto", result="up-to-date", reason="current", exit="0", path="none", steps="0", bytes="0")
-        up = dict(res=res, version="2026.12.10", since="3 Dec 2026", staged=False, staged_version="", restart="soft")
+        up = dict(res=res, version="2026.12.10", since="3 Dec 2026", staged=False, staged_version="", restart="soft",
+                  restore=dict(id="d0", day="10 December", bytes=3.2e9, pinned=False, usable=True))
         if kind == "none":
             up = None
         elif kind == "available":
@@ -1108,6 +1131,14 @@ class Demo(Base):
             res.update(result="waiting", reason="metered", path="full", steps="1", bytes="380000000")
         elif kind == "failed":
             res.update(result="failed", reason="network", exit="1")
+        elif kind == "short":
+            res.update(result="available", path="deltas", steps="1", bytes="4300000", package_bytes="700000000", short_kib="1465000", newest="b2")
+        elif kind == "no-room":
+            res.update(result="failed", reason="no-room", exit="5", path="local", short_kib="1465000", newest="b2")
+        elif kind == "packages":
+            res.update(result="failed", reason="packages", exit="7", path="local", newest="b2")
+        elif kind == "not-started":
+            res.update(result="skipped", reason="failed-before", newest="b2")
         elif kind == "off":
             self.upd_mode = "off"
         elif kind == "notify":
@@ -1119,6 +1150,8 @@ class Demo(Base):
     def upd_check(self): self.upd_busy = ""; self.changed()
     def upd_install(self): self.changed()
     def upd_restart(self): self.changed()
+    def restore_back(self): self.changed()
+    def restore_remove(self): self.upd = dict(self.upd, restore=None); self.changed()
     def upd_drop(self):
         self.upd = dict(self.upd, staged=False)
         self.upd["res"] = dict(self.upd["res"], result="available")
@@ -1240,9 +1273,27 @@ def upd_date(created):
         return created or ""
 
 
+def restore_state(deps, now=None):
+    """the restore point (the previous deployment): {id, day, bytes (what removing it frees, 0 unknown), pinned,
+    usable (its system is still here)}; None without one"""
+    r = next((r for r in deps.values() if r.get("state") == "previous"), None)
+    if r is None:
+        return None
+    try:
+        t = time.localtime(int(r.get("current_until") or 0) or time.mktime(time.strptime(r.get("created", "")[:10], "%Y-%m-%d")))
+        day = time.strftime("%-d %B" if t.tm_year == time.localtime(now).tm_year else "%-d %B %Y", t)
+    except ValueError:
+        day = "the last update"
+    try:
+        size = int(r.get("own_kib") or 0) * 1024
+    except ValueError:
+        size = 0
+    return dict(id=r.get("id", ""), day=day, bytes=size, pinned=r.get("pinned") == "yes", usable=r.get("base_present") != "no")
+
+
 def upd_state(result_text, info_text):
     """what the System update section shows: the result file and the deployment tool's records
-    -> {res, version, since, staged, staged_version, restart}; None where the tool says nothing
+    -> {res, version, since, staged, staged_version, restart, restore}; None where the tool says nothing
     (no such tool on this system)"""
     recs = porcelain(info_text)
     st = next((r for r in recs if r["type"] == "status"), None)
@@ -1253,7 +1304,8 @@ def upd_state(result_text, info_text):
     stg = deps.get(st.get("staged")) if st.get("staged") else None
     rs = next((r for r in recs if r["type"] == "restart"), {})
     return dict(res=kv_text(result_text), version=cur.get("version", ""), since=upd_date(cur.get("created", "")),
-                staged=bool(st.get("staged")), staged_version=(stg or {}).get("version", ""), restart=rs.get("restart", ""))
+                staged=bool(st.get("staged")), staged_version=(stg or {}).get("version", ""), restart=rs.get("restart", ""),
+                restore=restore_state(deps))
 
 
 def hib_minutes(v):
@@ -1691,6 +1743,7 @@ class Real(Base):
         if page == "bt-add":
             self.discover()
         if page == "storage":
+            self.bg(self.read_update)
             self.bg(self.measure)
         if page in ("keyboard", "kb-words"):
             self.bg(self.kb_read_words)

@@ -39,6 +39,15 @@ check("state: the system, its date, the staged one, soft or cold",
       (st["version"], st["since"], st["staged"], st["staged_version"], st["restart"], st["res"]["result"]),
       ("2026.12.10", "3 Dec 2026", True, "2026.12.17", "cold", "staged"))
 st = B.upd_state("", INFO.replace("staged=d2", "staged="))
+PREV = "type=deployment\tid=d0\tstate=previous\tbase=b0\tbase_present=%s\tcreated=2026-11-27T22:57:38Z\town_kib=%s\tcurrent_until=%s\tpinned=%s\n"
+noon = int(time.mktime((2026, 12, 12, 12, 0, 0, 0, 0, -1)))
+rp = B.restore_state({r["id"]: r for r in B.porcelain(PREV % ("yes", "3125000", noon, "no"))}, noon)
+check("restore point: the day it was last current, what removing it frees", rp,
+      dict(id="d0", day="12 December", bytes=3200000000, pinned=False, usable=True))
+rp = B.restore_state({r["id"]: r for r in B.porcelain(PREV % ("no", "", "", "yes"))}, noon + 400 * 86400)
+check("restore point: another year named, no size, pinned, its system gone", rp,
+      dict(id="d0", day="27 November 2026", bytes=0, pinned=True, usable=False))
+check("restore point: none", (st["restore"], B.upd_state("", INFO + PREV % ("yes", "1", noon, "no"))["restore"]["id"]), (None, "d0"))
 check("state: nothing staged", (st["staged"], st["staged_version"], st["res"]), (False, "", {}))
 check("no records (no tool here): no section", B.upd_state("result=staged", ""), None)
 check("a date that is no date stays as it is", B.upd_date("soon"), "soon")
@@ -64,6 +73,22 @@ check("waiting for the kernel", pages.upd_status({"res": {"result": "waiting", "
       ("The update is waiting", "It waits for a newer kernel"))
 check("failed: a refused download says it was not installed", pages.upd_status({"res": {"result": "failed", "reason": "sha256", "at": at}}, "", now)[1].startswith("The download was refused and not installed."), True)
 check("declined: the person chose", pages.upd_status({"res": {"result": "skipped", "reason": "declined", "at": at}}, "", now)[0], "You chose not to install this update")
+def stat(**res):
+    return pages.upd_status({"res": dict(res, at=at)}, "", now)
+
+
+check("available: the packages' download counts", stat(result="available", path="deltas", bytes="4300000", package_bytes="700000000")[1].endswith("Download size 704 MB"), True)
+check("available, received already: only the packages", stat(result="available", path="local", bytes="4300000", package_bytes="700000000")[1].endswith("Download size 700 MB"), True)
+for res in (dict(result="available", path="deltas", bytes="1", short_kib="1465000"), dict(result="failed", reason="no-room", short_kib="1465000")):
+    check("short of room (%s): how much, what to do" % res["result"], (stat(**res)[0], stat(**res)[1].startswith("Remove files or apps you don’t need, then check again. Nothing was changed.")),
+          ("This update needs 1.5 GB more space", True))
+check("no room, amount unknown", stat(result="failed", reason="no-room", short_kib="")[0], "This update needs more space")
+check("enough room: an ordinary update", stat(result="available", path="local", short_kib="0")[0], "An update is available")
+check("could not be prepared: not a failed check; nothing was changed", (stat(result="failed", reason="stage")[0], "Nothing was changed" in stat(result="failed", reason="stage")[1]),
+      ("The update was not installed", True))
+check("added packages don't fit", stat(result="failed", reason="packages")[1].startswith("Packages you added do not work with the new system yet."), True)
+check("a reason this Settings doesn't know", stat(result="failed", reason="new")[1].startswith("Something went wrong. Nothing was changed."), True)
+check("did not start: blames nothing", stat(result="skipped", reason="failed-before"), ("The new version did not start", "The device went back to the one before. This update is not tried again. Last checked " + pages.upd_when(at, now)))
 check("sizes", [pages.upd_size(n) for n in ("900", "420000", "4300000", "380000000", "x")], ["1 KB", "420 KB", "4.3 MB", "380 MB", ""])
 words = " ".join(w for l in (pages.UPDATES_SUB.values(), [pages.upd_status({"res": {"result": r, "reason": why}}, "")[0] for r in ("available", "staged", "unavailable") for why in ("",)]) for w in l)
 for bad in ("base", "deployment", "delta", "stream", "channel"):
@@ -71,7 +96,9 @@ for bad in ("base", "deployment", "delta", "stream", "channel"):
 
 
 class UI:
-    pass
+    def go(self, page): self.page = page
+    def sheet_restore_back(self): self.sheet = "back"
+    def sheet_restore_remove(self): self.sheet = "remove"
 
 
 def rows(kind):
@@ -98,6 +125,26 @@ be, out = rows("checking")
 check("while checking: Check now is off", (out[3].label, out[3].act_off), ("Looking for an update…", True))
 be, out = rows("available")
 check("available: a Download row after the status row", [l for _, l in heads(out)][3:5], ["An update is available", "Download and prepare it"])
+for kind in ("short", "no-room"):
+    ui, (be, out) = UI(), rows(kind)
+    out = []; pages.system_update(ui, be, out.append)
+    check("%s: to Storage instead of Download" % kind, [getattr(b, "act", None) for b in out][3:5], ["Check now", "Storage"])
+    out[4].act_fn()
+    check("%s: the button opens Storage" % kind, ui.page, "storage")
+ui, out = UI(), []
+pages.restore_point(ui, be, out.append)
+check("Storage: the restore point, go back, remove", [(b.label, getattr(b, "act", None)) for b in out],
+      [("Restore point", None), ("From 10 December", None), ("Go back to 10 December", "Go back"), ("Remove it", "Remove")])
+check("Storage: its size, and that files are no part of it", (out[1].val, out[1].sub.endswith("as they were then. Your files are not part of it.")), ("3.2 GB", True))
+out[2].act_fn(); check("go back asks first", ui.sheet, "back")
+out[3].act_fn(); check("remove asks first", ui.sheet, "remove")
+be.upd["restore"].update(pinned=True, usable=False); out = []; pages.restore_point(ui, be, out.append)
+check("pinned, its system gone: only shown", [getattr(b, "act", None) for b in out], [None, None])
+be.restore_remove(); out = []; pages.restore_point(ui, be, out.append)
+check("no restore point: nothing", out, [])
+be, out = rows("staged-soft"); be.upd["res"]["restore_removed"] = "1"; out = []
+pages.system_update(UI(), be, out.append)
+check("a restore point went for the prepared update: said", any(type(b).__name__ == "Note" for b in out), True)
 be, out = rows("staged-soft")
 check("staged: Update ready (Restart to update, primary), Don't install, then the status",
       [(getattr(b, "label", ""), getattr(b, "act", None)) for b in out[3:6]],

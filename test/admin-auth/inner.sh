@@ -87,7 +87,19 @@ ok "update-install, admin: update --yes" "as anna $R update-install && grep -qx 
 ok "update-drop, admin: unstage, then a fresh look" "as anna $R update-drop && grep -qx 'sysupd unstage --yes' /tmp/ran && grep -qx 'sysupd update --check --record' /tmp/ran"
 : > /tmp/no-unstage; : > /tmp/ran
 ok "update-drop: a tool that cannot unstage fails, no fresh look" "as anna $R update-drop; [ \$? = 2 ] && ! ran 'update --check'"
-rm -f /tmp/no-unstage; unset GLASSINE_DEPLOY; : > /tmp/ran
+rm -f /tmp/no-unstage
+# the restore point (the previous deployment)
+ok "kid: restore-back, restore-remove refused with 77, nothing ran" "rm -f /tmp/ran; for v in restore-back restore-remove; do as kid $R \$v; [ \$? = 77 ] || exit 1; done; ! ran sysupd"
+: > /tmp/ran
+ok "no restore point: exit 1, nothing dropped or deleted" "for v in restore-back restore-remove; do as anna $R \$v; [ \$? = 1 ] || exit 1; done; ! ran unstage && ! ran remove && ! ran rollback"
+printf '#!/bin/sh\necho "sysupd $*" >> /tmp/ran\n[ "$1" = unstage ] && [ -e /tmp/no-unstage ] && exit 2\n[ "$1" = status ] && printf "type=status\\tcurrent=d2\\tprevious=d1\\tcandidate=\\n"\nexit 0\n' > /tmp/stub/deploy
+: > /tmp/ran
+ok "restore-back, admin: a prepared update is dropped, then rollback" "as anna $R restore-back && [ \"\$(grep -v status /tmp/ran | tr '\n' '|')\" = 'sysupd unstage --yes|sysupd rollback --yes|' ]"
+: > /tmp/ran; : > /tmp/no-unstage
+ok "restore-back: the prepared update can't be dropped: fails, no rollback" "as anna $R restore-back; [ \$? = 2 ] && ! ran rollback"
+rm -f /tmp/no-unstage; : > /tmp/ran
+ok "restore-remove, admin: that deployment, nothing else" "as anna $R restore-remove && [ \"\$(grep -v status /tmp/ran)\" = 'sysupd remove d1 --yes' ]"
+unset GLASSINE_DEPLOY; : > /tmp/ran
 ok "admin: apk-add still needs the password" "as anna $R apk-add foo; [ \$? = 77 ] && ! ran 'add'"
 ok "auth-check: admin yes, password no, for an admin" "as anna $R auth-check admin && { as anna $R auth-check password; [ \$? = 77 ]; }"
 ok "auth-check: both no for a kid" "as kid $R auth-check admin; a=\$?; as kid $R auth-check password; [ \$a\$? = 7777 ]"
