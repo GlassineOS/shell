@@ -12,6 +12,7 @@
 # Shots: OUT/shots/VOICE-ORIENT-WHAT.png (grim); logs OUT/*.log. exit 1 on a
 # failed check.
 #   test.sh [OUT]      THEMES="white editorial stationery scrapbook" ORIENTS="portrait landscape" SWAYD=live|head
+#   GLASSINE_UI_SCHEME=paper: the voices in the colours of a colour screen (spec 022)
 set -eu
 D=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$D/../.." && pwd)
@@ -23,4 +24,4 @@ UI=$(sh "$R/test/ui.sh")          # GlassineOS/ui: the voices and the drawing (t
 # the image by its id: the tag is shared with other checkouts, which may rebuild it meanwhile
 IMG=$(docker build -q -t glassine-shelltest "$D")
 docker run --rm -e THEMES="${THEMES:-white editorial stationery scrapbook}" -e ORIENTS="${ORIENTS:-portrait landscape}" \
-    -e SWAYD="${SWAYD:-live}" -v "$R":/r:ro -v "$UI":/ui:ro -v "$OUT":/out "$IMG" sh /r/test/shell/run.sh
+    -e SWAYD="${SWAYD:-live}" ${GLASSINE_UI_SCHEME:+-e GLASSINE_UI_SCHEME="$GLASSINE_UI_SCHEME"} -v "$R":/r:ro -v "$UI":/ui:ro -v "$OUT":/out "$IMG" sh /r/test/shell/run.sh

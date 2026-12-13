@@ -881,6 +881,11 @@ def build(ui, be):
             add(B.Themes(tiles))
         add(B.Note("Applies to the top bar, popups and GTK apps. The screen refreshes once." if cmp else
                    "The theme applies to the top bar, popups and every GTK app."))
+        if be.autograph():                              # (their handwriting as a font: spec 022)
+            add(B.Head("Font"))
+            add(B.Segments("Text font", "The whole desktop in your own handwriting. Autograph grows with what you write"
+                           if be.font == "autograph" else "The theme’s own, or Autograph, your handwriting as a font",
+                           [("voice", "The theme’s own"), ("autograph", "Autograph")], be.font, ui.set_font))
         size_section(ui, be, add)
         add(B.Head("Rotation", "Auto" if be.rot_auto else "Locked"))
         add(B.Toggle("Auto-rotate", "Follows the sensor. Tap an orientation to lock it" if be.rot_auto else

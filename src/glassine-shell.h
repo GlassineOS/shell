@@ -20,8 +20,8 @@ typedef UiVoice Theme;
 typedef UiGc Gc;
 #define RGB(x) UI_RGB(x)
 #define HALF UI_HALF
-#define IL_RULE UI_RULE
-#define IL_DIM UI_DIM
+#define IL_RULE (T->rule)
+#define IL_DIM (T->dim)
 #define NRING UI_NRING
 #define CASE_NONE UI_CASE_NONE
 #define CASE_UPPER UI_CASE_UPPER

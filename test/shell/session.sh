@@ -466,6 +466,7 @@ for th in white editorial stationery scrapbook; do
         grim -t ppm -o HEADLESS-1 /tmp/pb0.ppm; EL=$(wc -l < /out/epdd-ctl.log)
         $B/glassine-shell toggle $v; sleep 1.5
         grim -t ppm -o HEADLESS-1 /tmp/pb1.ppm
+        grim -o HEADLESS-1 /out/shots/$th-$O-$v.png
         $B/glassine-shell close; sleep 1
         tail -n +$((EL + 1)) /out/epdd-ctl.log > /tmp/pb.log
         PB=$(python3 $T/popbox.py /tmp/pb0.ppm /tmp/pb1.ppm /tmp/pb.log $BAR)

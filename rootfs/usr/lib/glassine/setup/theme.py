@@ -1,7 +1,7 @@
-"""glassine-setup's voices in the E-ink scheme (EinkSetup). The
+"""glassine-setup's voices in the scheme of this display (EinkSetup; spec 022). The
 values are GlassineOS/ui's voice data (glassine_ui.voices: scheme, setup);
 this adds what the design computes in code: the eyebrow line, the step numerals' colours.
-Only E-ink: one pen, no paper/night schemes."""
+One pen, no night scheme."""
 from glassine_ui import voices
 
 VOICES = voices.NAMES

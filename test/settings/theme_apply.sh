@@ -2,7 +2,8 @@
 # glassine-theme-apply's text settings (spec 012 FR-032): text-scaling-factor is the text
 # size (~/.config/glassine/text-size), never the interface size; the font sizes stay the
 # voice's; a value already set is not set again (every set restyles the GTK apps).
-# theme_apply.sh REPO   (a fake gsettings keeps the keys in a file; flatpak is absent)
+# And spec 022: the form of the theme for the display, the person's font.
+# theme_apply.sh REPO AUTOGRAPH.ttf   (a fake gsettings keeps the keys in a file; flatpak is absent)
 set -u
 R=$1
 T=$(mktemp -d)
@@ -51,5 +52,29 @@ printf '80 Glassine Panel Unknown\n' > "$XDG_CONFIG_HOME/glassine/ui-size"
 run stationery
 ok "$(get text-scaling-factor)" 1.25 "an interface size of 80 % leaves the factor at the text size"
 ok "$(get font-name)" "'EB Garamond 11'" "... and the font at the voice's size"
+# the form for the display (spec 022): greys without display.conf and on kind=epd, colour on kind=drm
+: > "$T/none"; printf 'kind=epd\n' > "$T/epd"; printf 'kind=drm\n' > "$T/drm"
+export GLASSINE_DISPLAY_CONF
+for k in none:white epd:white drm:white-paper; do
+    GLASSINE_DISPLAY_CONF=$T/${k%%:*}
+    run white
+    ok "$(get gtk-theme)" "'glassine-${k#*:}'" "display ${k%%:*}: the GTK 3 theme"
+    ok "$(cmp "$XDG_CONFIG_HOME/gtk-4.0/gtk.css" "$R/rootfs/usr/share/glassine/gtk4/${k#*:}.css" 2>&1)" "" "display ${k%%:*}: the GTK 4 style"
+    [ -f "$R/rootfs/usr/share/themes/glassine-${k#*:}/gtk-3.0/gtk.css" ] || { echo "FAIL theme-apply: no theme glassine-${k#*:}"; fail=1; }
+done
+# the person's font (spec 022): chosen but not installed, installed, the theme's own again
+unset XDG_DATA_HOME
+echo autograph > "$XDG_CONFIG_HOME/glassine/font"
+run white
+ok "$(get font-name)" "'IBM Plex Sans 10'" "Autograph chosen, none installed: the theme's font"
+mkdir -p "$HOME/.local/share/fonts/glassine-handwriting"
+cp "$2" "$HOME/.local/share/fonts/glassine-handwriting/handwriting-1.ttf"
+run white
+case $(get font-name) in "'Autograph "[0-9]*"'") echo "ok   theme-apply: Autograph: $(get font-name)" ;;
+    *) echo "FAIL theme-apply: Autograph chosen: $(get font-name)"; fail=1 ;; esac
+ok "$(get monospace-font-name)" "'IBM Plex Mono 10'" "... and the fixed-width font stays"
+echo voice > "$XDG_CONFIG_HOME/glassine/font"
+run white
+ok "$(get font-name)" "'IBM Plex Sans 10'" "the theme's own font again"
 rm -rf "$T"
 exit $fail

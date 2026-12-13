@@ -1052,11 +1052,12 @@ static void tz_follow(void)
  * minimums in millimetres, from the output's density (its line in
  * $XDG_RUNTIME_DIR/glassine/output-scale, else as glassine-swayd works it out: the size
  * it reports when plausible, the kept one, the fallback). Both files are watched
- * (size_watch): a change is drawn at once. A new factor starts the shell again
+ * (size_watch): a change is drawn at once, as is one of the font (spec 022). A new factor starts the shell again
  * (the backend). */
 static double size_mm, size_tf = 1;     /* what ui_metrics_voice has now */
+static int size_font = -1;              /* the person's font (UI_FONT_*) and is Autograph there */
 
-/* 1: the text size or the millimetres changed */
+/* 1: the text size, the millimetres or the font changed */
 static int size_metrics(void)
 {
     UiOutputScale o;
@@ -1070,6 +1071,12 @@ static int size_metrics(void)
     int changed = fabs(mm - size_mm) > 1e-9 || fabs(tf - size_tf) > 1e-9;
     size_mm = mm; size_tf = tf;
     ui_metrics_voice(T, mm, tf);
+    int font = ui_font_get() == UI_FONT_AUTOGRAPH && ui_font_installed();
+    if (font != size_font) {
+        if (size_font >= 0 || font) LOG("font: %s", font ? "Autograph" : "the theme's own");
+        changed |= size_font >= 0;
+        size_font = font;
+    }
     if (changed) {
         LOG("size: factor %.4f, %.4f mm per design px, text %.0f %%", S, mm, tf * 100);
         /* the text minimums (FR-022, FR-024b): what the smallest styles and the rows come to */
@@ -1081,7 +1088,7 @@ static int size_metrics(void)
     return changed;
 }
 
-/* inotify on the config directory (text-size, output-density) and the runtime one
+/* inotify on the config directory (text-size, font, output-density) and the runtime one
  * (output-scale); made when missing (the files are replaced by rename) */
 static int size_ino = -1;
 static void size_watch(void)
@@ -1110,7 +1117,7 @@ static int size_event(void)
     while ((l = read(size_ino, b, sizeof b)) > 0)
         for (char *q = b; q < b + l;) {
             struct inotify_event *ie = (struct inotify_event *)q;
-            if (ie->len && (!strcmp(ie->name, "text-size") || !strcmp(ie->name, "output-scale") || !strcmp(ie->name, "output-density")))
+            if (ie->len && (!strcmp(ie->name, "text-size") || !strcmp(ie->name, "font") || !strcmp(ie->name, "output-scale") || !strcmp(ie->name, "output-density")))
                 hit = 1;
             q += sizeof *ie + ie->len;
         }
@@ -1512,10 +1519,25 @@ static double cell(Gc *g, double x, double y, double cw, double bw, double bh, d
     return bh + gap + lh;
 }
 
-static void card_frame(Gc *g, double x, double y, double w, double h)
+/* the theme's ornaments (spec 022): which drawing a popup gets, its own each time */
+enum { ORN_QS, ORN_PWR, ORN_OV, ORN_NOTIF };
+
+/* a small sticker centred on cy, its left edge at x, where it ends before xr; -> its room with the
+ * gap before it (0: the theme has none, or no room) */
+static double sticker(Gc *g, unsigned pick, double x, double cy, double xr)
+{
+    const double GAP = 14;
+    double w, h;
+    if (!ui_decoration_size(T, UI_ACCENT_SMALL, pick, &w, &h) || x + GAP + w > xr) return 0;
+    ui_decoration(g, UI_ACCENT_SMALL, pick, x + GAP, cy - h / 2);
+    return GAP + w;
+}
+
+static void card_frame(Gc *g, double x, double y, double w, double h, unsigned pick)
 {
     bound(x, y, w, h, 10);
     ui_box(g, x, y, w, h, &T->card);
+    ui_underlay(g, UI_UNDERLAY_CORNER, pick, x, y, w, h, T->card.r[2]);
     if (T->emboss) ui_stroke_rrect(g, x + 6, y + 6, w - 12, h - 12, 2, 1, IL_RULE, 0);
 }
 
@@ -1708,13 +1730,15 @@ static void view_qs(Gc *g)
            h_rot = rowh + 8 + 64;
     double left = hh + 18 + h_tog + 10 + hinth + 18 + h_sl, right = h_mode + 18 + h_rot;
     double H = 20 + (LAND ? (left > right ? left : right) : left + 18 + right) + 22;
-    card_frame(g, X, Y, W, H);
+    card_frame(g, X, Y, W, H, ORN_QS);
 
     y = Y + 20;
     double x0 = X + PX;
     /* the title over the date; power and settings buttons right */
     double cy = y + (hh - 10 - T->headRuleW) / 2;
-    ui_text(g, &T->headFont, T->qsTitle, x0, cy - (th + 2 + dh) / 2, 0, CW - 116, T->ink, NULL);
+    double tw = ui_text(g, &T->headFont, T->qsTitle, x0, cy - (th + 2 + dh) / 2, 0, CW - 116, T->ink, NULL);
+    double sw = ui_text_w(g, &T->dateFont, date, NULL);
+    sticker(g, ORN_QS, x0 + (tw > sw ? tw : sw), cy, x0 + CW - 116);
     hit(x0, y, CW / 2, hh, A_QS_TITLE, 0, 0);
     ui_text(g, &T->dateFont, date, x0, cy - (th + 2 + dh) / 2 + th + 2, 0, CW - 116, T->sub, NULL);
     ui_box(g, x0 + CW - 48 - 10 - 48, cy - 24, 48, 48, &T->btn);
@@ -1760,9 +1784,9 @@ static void view_qs(Gc *g)
         if (man) ui_rrect(g, x0 + CW / 2 - 1, y + 8, 2, 30, 0, T->ink);         /* the schedule mark */
         if (sok[i]) {
             if (man) {
-                if (o) ui_rrect(g, x0 + CW * (o < 0 ? 50 + o : 50) / 100.0, y + T->fillTop, CW * abs(o) / 100.0, T->fillH, T->grooveR, T->ink);
+                if (o) ui_rrect(g, x0 + CW * (o < 0 ? 50 + o : 50) / 100.0, y + T->fillTop, CW * abs(o) / 100.0, T->fillH, T->grooveR, T->accent);
             } else
-                ui_rrect(g, x0, y + T->fillTop, w, T->fillH, T->grooveR, T->ink);
+                ui_rrect(g, x0, y + T->fillTop, w, T->fillH, T->grooveR, T->accent);
             Box kn = { .bg = T->knobBg, .bw = T->knobBw, .bc = T->knobBc, .r = { T->knobR, T->knobR, T->knobR, T->knobR } };
             ui_box(g, x0 + w + T->knobML, y + T->knobTop, T->knobW, T->knobH, &kn);
             hit(x0 - 10, y, CW + 20, 46, A_QS_SLIDER, i, 0);
@@ -1870,9 +1894,10 @@ static void view_power(Gc *g)
         if (H <= LH - 8 - (BH + 4)) break;
     }
     if (Y + H > LH - 8) Y = LH - H - 8 > BH + 4 ? LH - H - 8 : BH + 4;   /* a landscape screen: up to the bar */
-    card_frame(g, X, Y, W, H);
+    card_frame(g, X, Y, W, H, ORN_PWR);
     double x0 = X + PX, y = Y + 20;
-    ui_text(g, &T->headFont, "Power", x0, y, 0, CW, T->ink, NULL);
+    double tw = ui_text(g, &T->headFont, "Power", x0, y, 0, CW, T->ink, NULL), sw = ui_text_w(g, &T->dateFont, msg, NULL);
+    sticker(g, ORN_PWR, x0 + (tw > sw ? tw : sw), y + (hh - 10 - T->headRuleW) / 2, x0 + CW);
     ui_text(g, &T->dateFont, msg, x0, y + th + 2, 0, CW, T->sub, NULL);
     ui_hline(g, x0, y + hh - T->headRuleW, CW, T->headRuleW, T->headRuleC, T->headRuleDashed);
     y += hh + 18;
@@ -2020,7 +2045,7 @@ static void ov_thumb(Gc *g, long d, double x, double y, double w, double h)
     if (snap) {                         /* an A8 mask: 255 = ink */
         cairo_t *cr = g->cr;
         int sw = cairo_image_surface_get_width(snap), sh = cairo_image_surface_get_height(snap);
-        ui_fill_rect(g, x, y, w, h, UI_PAPER);
+        ui_fill_rect(g, x, y, w, h, T->paper);
         cairo_save(cr);
         cairo_rectangle(cr, x, y, w, h);
         cairo_clip(cr);
@@ -2036,7 +2061,7 @@ static void ov_thumb(Gc *g, long d, double x, double y, double w, double h)
     }
     Rc R[MAXRC];
     int n = scr_rects(d, R, 0);
-    if (!n || scr_full(R, n)) { ui_fill_rect(g, x, y, w, h, UI_PAPER); return; }   /* (immersive: the whole preview is its) */
+    if (!n || scr_full(R, n)) { ui_fill_rect(g, x, y, w, h, T->paper); return; }   /* (immersive: the whole preview is its) */
     for (int i = 0; i < n; i++) {
         const Client *c = R[i].c;
         if (!c || warea[2] <= 0 || warea[3] <= 0) continue;
@@ -2047,7 +2072,7 @@ static void ov_thumb(Gc *g, long d, double x, double y, double w, double h)
         if (rx + rw > x + w) rw = x + w - rx;
         if (ry + rh > y + h) rh = y + h - ry;
         if (rw < 4 || rh < 4) continue;
-        ui_fill_rect(g, rx, ry, rw, rh, UI_PAPER);
+        ui_fill_rect(g, rx, ry, rw, rh, T->paper);
     }
 }
 
@@ -2197,7 +2222,7 @@ static void view_ov(Gc *g)
     double th, tw = ui_text_w(g, &T->headFont, T->oTitle, &th), dh;
     ui_text_w(g, &T->dateFont, sub, &dh);
     double rowh = 52;
-    card_frame(g, X, Y, W, H);
+    card_frame(g, X, Y, W, H, ORN_OV);
     double x0 = X + PX, y = Y + 10, cy = y + rowh / 2;
     ui_text(g, &T->headFont, T->oTitle, x0, cy - th / 2, 0, 0, T->ink, NULL);
     double xr = x0 + CW - 48;
@@ -2213,7 +2238,8 @@ static void view_ov(Gc *g)
         pg_btn(g, px - 4 - 30 - 4 - 48, cy - 24, 48, 0, page > 0, A_OV_PREV, 0);
         xr = px - 4 - 30 - 4 - 48;
     }
-    ui_text(g, &T->dateFont, sub, x0 + tw + 10, cy - dh / 2, 0, xr - 10 - (x0 + tw + 10), T->sub, NULL);
+    double stw = ui_text(g, &T->dateFont, sub, x0 + tw + 10, cy - dh / 2, 0, xr - 10 - (x0 + tw + 10), T->sub, NULL);
+    sticker(g, ORN_OV, x0 + tw + 10 + stw, cy, xr - 10);
     y += rowh + 6;
     ui_hline(g, x0, y, CW, T->headRuleW, T->headRuleC, T->headRuleDashed);
     y += T->headRuleW + 10;
@@ -2298,7 +2324,7 @@ static void view_ov(Gc *g)
             for (int t = 0; t < nt; t++) {
                 static const char *const AI[4] = { "go-up-symbolic", "go-down-symbolic", "go-previous-symbolic", "go-next-symbolic" };
                 double tx = px + tg[t].x - 24, ty = py + tg[t].y - 24;
-                ui_rrect(g, tx, ty, 48, 48, T->btn.r[0], UI_HIGHLIGHT);   /* the move's arrows */
+                ui_rrect(g, tx, ty, 48, 48, T->btn.r[0], T->highlight);   /* the move's arrows */
                 ui_stroke_rrect(g, tx + 1, ty + 1, 46, 46, T->btn.r[0] > 1 ? T->btn.r[0] - 1 : 0, 2, T->ink, 1);
                 ui_icon(g, AI[tg[t].side], 26, tx + 24, ty + 24, T->ink);
                 hit(tx, ty, 48, 48, A_OV_PUT, tg[t].side, tg[t].k);
@@ -2390,16 +2416,19 @@ static void view_notif(Gc *g)
         list_h += ih[i];
         shown++;
     }
-    if (!nnotes) list_h = 34 + eh + 24;
+    double ew = 0, edh = 0;             /* an empty list: a sticker over the line */
+    if (!nnotes && ui_decoration_size(T, UI_ACCENT_MEDIUM, ORN_NOTIF, &ew, &edh)) edh += 16;
+    if (!nnotes) list_h = 34 + edh + eh + 24;
     double H = 18 + hh + list_h + 10 + fh + 14;
-    card_frame(g, X, Y, W, H);
+    card_frame(g, X, Y, W, H, ORN_NOTIF);
 
     double x0 = X + PX, y = Y + 18;
-    ui_text(g, &T->headFont, T->nTitle, x0, y + (hh - 10 - T->headRuleW - th) / 2, 0, 0, T->ink, NULL);
+    double ttw = ui_text(g, &T->headFont, T->nTitle, x0, y + (hh - 10 - T->headRuleW - th) / 2, 0, 0, T->ink, NULL);
     /* clear all */
     col cf = nnotes ? T->ink : IL_DIM;
     double cw = lbl(g, "Clear all", 0, 0, 0, 0, &ch);
     double cx = x0 + CW - cw, cy = y + (hh - 10 - T->headRuleW) / 2;
+    if (nnotes) sticker(g, ORN_NOTIF, x0 + ttw, cy, cx - 44);      /* (empty: the one over "Nothing new") */
     lbl(g, "Clear all", cx, cy - ch / 2, 0, cf, NULL);
     ui_icon(g, "edit-clear-all-symbolic", 20, cx - 6 - 10, cy, cf);
     if (nnotes) hit(cx - 6 - 20 - 8, y, cw + 34 + 8, hh - T->headRuleW, A_N_CLEAR, 0, 0);
@@ -2426,7 +2455,8 @@ static void view_notif(Gc *g)
         if (i < shown - 1) ui_hline(g, x0, y - T->sepW, CW, T->sepW, T->sepC, T->sepDashed);
     }
     if (!nnotes) {
-        ui_text(g, &T->dateFont, "Nothing new", x0 + CW / 2, y + 34, 1, 0, T->sub, NULL);
+        if (ew > 0) ui_decoration(g, UI_ACCENT_MEDIUM, ORN_NOTIF, x0 + (CW - ew) / 2, y + 34);
+        ui_text(g, &T->dateFont, "Nothing new", x0 + CW / 2, y + 34 + edh, 1, 0, T->sub, NULL);
         y += list_h;
     }
     char foot[64];
@@ -3209,7 +3239,7 @@ static void act(const Hit *h, double rx)
     case A_BACKDROP: set_view(V_IDLE); break;
     case A_QS_TITLE: {
         int i = 0;
-        while (i < ui_nvoices && ui_voices[i] != T) i++;
+        while (i < ui_nvoices && strcmp(ui_voices[i]->name, T->name)) i++;
         theme_set(ui_voices[(i + 1) % ui_nvoices]->name, 1);
         render_all();
         break;

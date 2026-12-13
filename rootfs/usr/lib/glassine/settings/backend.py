@@ -462,6 +462,7 @@ class Base:
         # Size and text (spec 012): every display (displays.listing), the kept interface
         # sizes {output key: percent}, the text size in percent
         self.displays, self.ui_sizes, self.text_size = [], {}, 100
+        self.font = "voice"                     # the person's font (spec 022)
         self.zone, self.h24, self.ntp, self.synced = ("Europe", "Berlin"), True, True, ""
         # Flatpak updates (spec 020): the policy word and how many apps wait (notify only)
         self.fp_updates, self.fp_pending = "automatic", 0
@@ -856,6 +857,26 @@ class Base:
             return
         self.text_size = percent
         self.changed()
+
+    def autograph(self):
+        """is there an Autograph to choose: the font made from the person's handwriting"""
+        return True
+
+    def set_font(self, choice):
+        """keep the person's font (spec 022): "voice", the theme's own, or "autograph", their
+        own handwriting"""
+        if choice == self.font:
+            return
+        try:
+            self._write_font(choice)
+        except (OSError, ValueError) as e:
+            self.error("Font", "The font couldn’t be kept: %s" % (getattr(e, "strerror", None) or e))
+            return
+        self.font = choice
+        self.changed()
+
+    def _write_font(self, choice):
+        pass
 
     def _write_ui_size(self, k, percent):
         pass
@@ -1766,6 +1787,7 @@ class Real(Base):
         mons = outputs.gdk_monitors()
         self.screens = outputs.listing(outs, mons, self.density, here)
         self.ui_sizes, self.text_size = ui_size.read_ui_size(), ui_size.read_text_size()
+        self.font = ui_size.read_font()
         self.displays = displays.listing(outs, mons, self.density, ui_size.read_output_scale(), self.ui_sizes, here)
 
     def _write_density(self, k, v):
@@ -1776,6 +1798,13 @@ class Real(Base):
 
     def _write_text_size(self, percent):
         ui_size.write_text_size(percent)
+
+    def _write_font(self, choice):
+        ui_size.write_font(choice)
+
+    def autograph(self):
+        from glassine_ui.paint import autograph_installed
+        return autograph_installed()
 
     # -- Wi-Fi (NetworkManager)
     def read_wifi(self, rescan=False):
@@ -2435,6 +2464,13 @@ class Real(Base):
         was = self.text_size
         super().set_text_size(percent)
         if self.text_size != was:
+            self.bg(lambda: run("glassine-theme-apply", self.theme))
+
+    def set_font(self, choice):
+        """the apps' font follows (glassine-theme-apply)"""
+        was = self.font
+        super().set_font(choice)
+        if self.font != was:
             self.bg(lambda: run("glassine-theme-apply", self.theme))
 
     def set_rot_auto(self, on):

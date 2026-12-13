@@ -319,7 +319,7 @@ def _groove(c, x, ty, w, pct):
     t = c.t
     P.box(c.cr, x, ty + P.px(t["grooveTop"]), w, P.px(t["grooveH"]), t["grooveR"], t["grooveBg"], t["grooveSh"])
     if pct > 0:
-        P.fill(c.cr, x, ty + P.px(t["fillTop"]), w * pct / 100, P.px(t["fillH"]), t["ink"])
+        P.fill(c.cr, x, ty + P.px(t["fillTop"]), w * pct / 100, P.px(t["fillH"]), t["fill"])
 
 
 def _fs(f, px):
@@ -1019,7 +1019,7 @@ class Themes(Block):
                 P.rule(cr, tx, ty + 30 + bb[0], tw, x_t["barBorder"])
             if x_t["stitch"] != "none":
                 for sy in (ty + 4, ty + 26 - 1):
-                    P.rule(cr, tx + 4, sy + 1, tw - 8, "1px dashed rgba(255,255,255,.6)")
+                    P.rule(cr, tx + 4, sy + 1, tw - 8, "1px dashed " + x_t["stitchColor"])
             P.box(cr, tx + 14, ty + 52, tw - 28, 120, x_t["cardR"], x_t["cardBg"], x_t["cardSh"], x_t["cardBorder"])
             c.txt("Aa", x_t["headFont"], tx + 26, ty + 64, x_t["ink"])
             ah = c.m("Aa", x_t["headFont"])[1]
@@ -1057,7 +1057,7 @@ class Themes(Block):
         rx = x + w - 26
         P.box(cr, rx, mid - 13, 26, 26, "50%", None, None, t["keyline2"] + t["ink"])
         if on:
-            P.box(cr, rx + 7, mid - 6, 12, 12, "50%", t["ink"])
+            P.box(cr, rx + 7, mid - 6, 12, 12, "50%", t["fill"])
         P.rule(cr, x, y + h, w, t["sep"])
         c.hit(x, ry, w, h - 6, fn)
 
@@ -1110,7 +1110,7 @@ class Curve(Block):
                 h = max(3, round(v * bh / 100))
                 bx = x + i * (bw + 2)
                 if i <= int(self.now):
-                    P.fill(cr, bx, yy + bh - h, bw, h, t["ink"])
+                    P.fill(cr, bx, yy + bh - h, bw, h, t["fill"])
                 else:
                     P.box(cr, bx, yy + bh - h, bw, h, "0", None, "inset 0 0 0 1px " + t["ink"])
             yy += bh + 10
@@ -1161,7 +1161,7 @@ class Offset(Block):
         P.fill(c.cr, x + gw / 2 - 1, gy + 8, 2, 30, t["ink"])
         v = self.off
         if v:
-            P.fill(c.cr, x + gw * min(50, 50 + v) / 100, gy + P.px(t["fillTop"]), gw * abs(v) / 100, P.px(t["fillH"]), t["ink"])
+            P.fill(c.cr, x + gw * min(50, 50 + v) / 100, gy + P.px(t["fillTop"]), gw * abs(v) / 100, P.px(t["fillH"]), t["fill"])
         kx = x + gw * (50 + v) / 100 + P.px(t["knobML"])
         P.box(c.cr, kx, gy + P.px(t["knobTop"]), P.px(t["knobW"]), P.px(t["knobH"]), t["knobR"], t["knobBg"], None, t["knobBd"])
         bx = x + w - rw

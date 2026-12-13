@@ -319,6 +319,10 @@ class UI:
             self.be.set_ui_size(k, percent)
             self._size_noted()
 
+    def set_font(self, choice):
+        if choice != self.be.font:
+            self.be.set_font(choice)
+
     def set_text_size(self, percent):
         if percent != self.be.text_size:
             self.be.set_text_size(percent)
@@ -708,6 +712,13 @@ class UI:
         self.redraw()
 
 
+def ornament(page):
+    """which of the voice's drawings a page gets: neighbours in the tabs differ, a page keeps its own"""
+    top = page.split("#")[0]
+    ids = [t[0] for t in pages.TABS]
+    return ids.index(top) if top in ids else sum(map(ord, top))
+
+
 class Renderer:
     """draws the whole window into a cairo context; collects the hits"""
 
@@ -724,6 +735,7 @@ class Renderer:
         millimetres of a design px on the display (0: unknown, no minimums)"""
         ui, t = self.ui, self.theme()
         S.set_voice_metrics(voices.voice(ui.be.theme if ui.be.theme in THEMES else "white"), mm, ui.be.text_size / 100.0)
+        S.set_font(ui.be.font)
         L = ui.L = Layout(W, H, t)
         c = B.Ctx(cr, t, scale)
         c.narrow, c.short, c.labels = L.narrow, L.short, L.labels
@@ -734,6 +746,9 @@ class Renderer:
         self.card = (cx, cy, cw, ch)
         ui.card = self.card
         P.box(cr, cx, cy, cw, ch, t["cardR"], t["cardBg"], t["cardSh"], t["cardBorder"])
+        # the voice's ornaments (spec 022): a watermark in the card's corner, a page's own each time
+        v = voices.voice(ui.be.theme if ui.be.theme in THEMES else "white")
+        P.underlay(cr, v, "corner", cx, cy, cw, ch, r=13, pick=ornament(ui.page))
         if t["emboss"] != "none":                       # stationery: a frame 7 px inside
             P.box(cr, cx + 7, cy + 7, cw - 14, ch - 14, "3px", None, None, "1px solid " + t["frameCol"])
         # the page: collapsed / paged to the card, the pager at its bottom
@@ -863,6 +878,12 @@ class Renderer:
         f = t["headFont"] if not L.compact else re.sub(r"[\d.]+px", "22px" if L.labels else "19px", t["headFont"], count=1)
         th = c.m(page.title or " ", f, caps=caps)[1]
         c.txt(page.title, f, hx, y + (hh - th) / 2, caps=caps, maxw=right - hx, ls=P.ls_em(t["headLs"]))
+        # a small sticker after the title where there is room for it (a sub-page has its back pill there)
+        v = voices.voice(self.ui.be.theme if self.ui.be.theme in THEMES else "white")
+        dw, dh = P.decoration_size(v, "accent-small", ornament(self.ui.page))
+        tw = c.m(page.title or " ", f, caps=caps, ls=P.ls_em(t["headLs"]))[0]
+        if dw and not back_fn and not L.compact and hx + tw + 16 + dw <= right:
+            P.decoration(cr, v, "accent-small", hx + tw + 16, y + (hh - dh) / 2, ornament(self.ui.page))
         P.rule(cr, x, y + hh, w, t["headRule"])
 
     def tabs(self, c, x, y):
@@ -987,7 +1008,7 @@ class Renderer:
         cr.restore()
         tag = "%s %s%s h%g" % (m["kind"], m["index"], (" " + m["section"]) if m["section"] else "", m["h"])
         tw, th = c.m(tag, "400 9px 'IBM Plex Mono'")
-        P.fill(cr, m["x"] + m["w"] + 4 - tw - 4, m["y"], tw + 4, th, "#ffffff")
+        P.fill(cr, m["x"] + m["w"] + 4 - tw - 4, m["y"], tw + 4, th, self.theme()["paper"])
         c.txt(tag, "400 9px 'IBM Plex Mono'", m["x"] + m["w"] + 2, m["y"], (0.85, 0, 0, 1), align=2)
 
     def close_sheet(self):
@@ -1074,9 +1095,9 @@ class Window(Gtk.ApplicationWindow):
         """the displays again, then a redraw at the factor of the one the window is on
         (none when nothing changed: every paint is a panel update)"""
         be = self.ui.be
-        was = (be.displays, be.text_size, dict(be.ui_sizes))
+        was = (be.displays, be.text_size, be.font, dict(be.ui_sizes))
         be.read_screens()
-        if (be.displays, be.text_size, be.ui_sizes) != was:
+        if (be.displays, be.text_size, be.font, be.ui_sizes) != was:
             self.redraw()
         return False
 
@@ -1307,7 +1328,7 @@ class App(Gtk.Application):
         """the session's output-scale (a display's factor) and the text size: a change is
         read again and drawn once"""
         self.size_mons = []
-        for path in (S.output_scale_path(), S.text_size_path(), S.ui_size_path()):
+        for path in (S.output_scale_path(), S.text_size_path(), S.font_path(), S.ui_size_path()):
             if not path:
                 continue
             m = Gio.File.new_for_path(path).monitor_file(Gio.FileMonitorFlags.NONE, None)
@@ -1325,7 +1346,7 @@ def P_read(path):
 
 def render(argv, be):
     """--render OUT.png [--page P [--app ID]] [--theme T] [--sheet forget-net|forget-dev|pair] [--size WxH | --px WxH]
-    [--factor F] [--density D] [--text PERCENT] [--ui-size PERCENT]
+    [--factor F] [--density D] [--text PERCENT] [--font voice|autograph] [--ui-size PERCENT]
     --size: the window in design px; --px: in device px (its design size is that over the factor); --factor: the
     display's device px per design px (2); --density: its px per mm (none: no minimums); --text: the text size (100);
     --ui-size: the interface size of the display Settings is on (100), which gives the factor at --density
@@ -1341,6 +1362,7 @@ def render(argv, be):
     pct = int(opt("--ui-size", "100"))
     fac = float(opt("--factor", repr(S.factor(dens, pct)) if "--ui-size" in argv and dens > 0 else "2"))
     mm = S.mm_per_px(fac, dens)
+    be.font = opt("--font", be.font)
     if "--text" in argv:
         be.text_size = int(opt("--text"))
     d = be.display()

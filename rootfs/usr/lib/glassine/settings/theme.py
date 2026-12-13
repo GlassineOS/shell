@@ -1,9 +1,9 @@
-"""The voices of glassine-settings in the E-ink scheme (claude.ai
-design "E-ink Shell": EinkSettingsCard). The values are GlassineOS/ui's voice data
+"""The voices of glassine-settings in the scheme of this display (spec 022: greys on
+e-ink, colour on a colour screen; the design: GlassineOS/ui designs/shell EinkSettingsCard). The values are GlassineOS/ui's voice data
 (glassine_ui.voices: scheme, shell, card); this file only maps them
 onto the keys the blocks draw with, plus the widget constants the design writes inline
 in its markup (toggle 64x36, pills 48 high, radius 999px, 1.5px ink keylines...).
-Only E-ink: no colour palettes, no paper/night schemes, the pen choice is moot. CSS-like strings are interpreted by glassine_ui.paint.
+No night scheme, and the pen choice is moot. CSS-like strings are interpreted by glassine_ui.paint.
 """
 import re
 
@@ -26,6 +26,7 @@ def _voice(v):
         "screenBg": paper, "ink": ink, "paper": paper, "sheet": sheet, "dim": dim,
         # the keyline for a colour: a border's, a heavier one's, an inset ring's
         "keyline": "2px pencil " if hand else "1.5px solid ", "keyline2": "2.5px pencil " if hand else "2px solid ", "keyring": ring,
+        "fill": acc,                                 # how far a bar or a slider is
         "accent": acc, "onAccent": on_acc, "highlight": il["highlight"],
         "sub": k["subC"],
         "fontUI": k["F"],
