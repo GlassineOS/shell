@@ -26,6 +26,12 @@ s=socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM); s.bind(os.environ["XDG_RUNTIM
 f=open("/tmp/shell.log","a")
 while True:
     m=s.recv(4096); f.write(m.replace(b"\0",b" ").decode()+"\n"); f.flush()' &
+# glassine-bgprio stand-in: what is asked to be thawed
+python3 -c '
+import socket
+s=socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM); s.bind("/run/glassine-bgprio.sock")
+f=open("/tmp/thaw.log","a")
+while True: f.write(s.recv(64).decode()+"\n"); f.flush()' &
 sleep 0.3
 GLASSINE_SWAYD_TEST=1 /tmp/glassine-swayd -v 2>/tmp/swayd.log &
 SWAYD=$!
@@ -433,8 +439,11 @@ cmd "scrmove 1 1"
 expect "scrmove 1 1: back" "$(geo)" "S1 1 0 0 702 936 | $L2 | S3 3 0 0 702 936"
 cmd "scrmove 3 1"
 expect "scrmove past the end: nothing" "$(cur)" "1 2 3 focus 3"
+THAW=$(printf 'thaw %d\n' 0x$(id S2a) 0x$(id S2b) | sort | tr '\n' ' ')
+: > /tmp/thaw.log
 cmd "scrclose 2"
 expect "scrclose 2: its apps closed, renumbered" "$(geo)" "S1 1 0 0 702 936 | S3 2 0 0 702 936"
+expect "... each was thawed first (a frozen one would not see the close)" "$(sort /tmp/thaw.log | tr '\n' ' ')" "$THAW"
 expect "... the view stays" "$(cur)" "1 2 focus 2"
 cmd "scrclose 2"
 expect "scrclose the current screen: the view goes to the one before" "$(cur) $(geo)" "1 focus 1 S1 1 0 0 702 936"

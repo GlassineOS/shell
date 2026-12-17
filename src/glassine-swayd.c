@@ -2328,6 +2328,22 @@ static int empty_screen(void)
     return 1;
 }
 
+/* an app closes. A long-hidden one is frozen (glassine-bgprio) and wouldn't see the
+ * request until the person goes to it: thawed first, as glassine-shell's be_close does */
+static void app_close(long id)
+{
+    struct sockaddr_un a = { .sun_family = AF_UNIX };
+    snprintf(a.sun_path, sizeof a.sun_path, "/run/glassine-bgprio.sock");
+    char m[32];
+    int n = snprintf(m, sizeof m, "thaw %ld", id), fd = socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+    if (fd >= 0) {
+        if (sendto(fd, m, n, MSG_DONTWAIT, (struct sockaddr *)&a, sizeof a) != n && errno != ENOENT && errno != ECONNREFUSED)
+            WARN("thaw %ld: %s", id, strerror(errno));
+        close(fd);
+    }
+    cadd("[con_id=%ld] kill", id);
+}
+
 /* scrclose: every app on screen n closes, the screen goes (the view first leaves it) */
 static void scr_close(long n)
 {
@@ -2341,8 +2357,8 @@ static void scr_close(long n)
         if (home_on[0]) { cadd("[con_id=%ld] move scratchpad", home_id); home_on[0] = 0; }
         if (t) cadd("workspace \"%s\"", t->name);
     }
-    for (int a = 0; a < w->nv; a++) cadd("[con_id=%ld] kill", w->v[a].id);
-    for (int a = 0; a < w->nf; a++) if (w->f[a].id != home_id) cadd("[con_id=%ld] kill", w->f[a].id);
+    for (int a = 0; a < w->nv; a++) app_close(w->v[a].id);
+    for (int a = 0; a < w->nf; a++) if (w->f[a].id != home_id) app_close(w->f[a].id);
     crun();
 }
 
