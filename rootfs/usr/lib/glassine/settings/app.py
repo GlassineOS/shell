@@ -10,7 +10,7 @@ network's password is typed on the card's own keyboard (the design's), so it
 works without an input method.
 
   glassine-settings [PAGE]            open (or raise) at a topic: wifi bt sound eink
-                                 apps power keyboard appearance time storage about
+                                 apps power keyboard appearance pen time storage about
   glassine-settings app ID            open at an app's page (ID: its .desktop file's
                                  name without .desktop, e.g. firefox-esr)
   glassine-settings --demo            the design's sample data instead of the device
@@ -336,6 +336,8 @@ class UI:
                 self.ui_disp = None             # coming back: the display Settings is on again
             if self.size_note == 1:
                 self.size_note = 2
+        if pages.top_of(page) != pages.top_of(self.page):
+            self.tp = None                              # the tab rail shows the page of the new tab's (a More tab's earlier turn is over)
         self.page, self.sheet = page, None
         self.ppm_edit, self.ppm_txt, self.ppm_err = False, "", None
         if screen is not None:
@@ -1350,7 +1352,7 @@ def render(argv, be):
     --size: the window in design px; --px: in device px (its design size is that over the factor); --factor: the
     display's device px per design px (2); --density: its px per mm (none: no minimums); --text: the text size (100);
     --ui-size: the interface size of the display Settings is on (100), which gives the factor at --density
-    [--ask SSID [--eap] [--uuid U] [--user U]] [--pw PW] [--ppm TEXT [--done]] [--pp N] [--pick KEY] [--pk PRESET] [--markers OUT.json] [--outline]
+    [--ask SSID [--eap] [--uuid U] [--user U]] [--pw PW] [--ppm TEXT [--done]] [--pp N] [--pick KEY] [--pk PRESET] [--pen kind=K,width=MM,soft=P,nib=P,angle=D] [--markers OUT.json] [--outline]
     [--acc PRESET] [--import FILE]: an Accounts state (accounts.preset), or FILE read by the account service for import
     P may be a section's sub-page ("power#2"); --pick KEY opens a choice row's page (gestures: g3Up ...)"""
     global OUTLINE
@@ -1375,6 +1377,8 @@ def render(argv, be):
     if opt("--theme"):
         be.theme = opt("--theme")
     ui = UI(be, lambda: None)
+    if "--pen" in argv:                                 # the Pen state: kind=brush,width=1.4,soft=80,nib=20,angle=40
+        be.set_pen(**{k: (v if k == "kind" else float(v)) for k, _, v in (kv.partition("=") for kv in opt("--pen").split(","))})
     page = opt("--page", "wifi")
     extra = {"wifi-new": dict(net="FRITZ!Box 7590 KL"), "wifi-net": dict(net="Pi-Home"), "bt-dev": dict(dev="kb"),
              "time-city": dict(region="Europe"), "app": dict(app=opt("--app", "Firefox ESR")),

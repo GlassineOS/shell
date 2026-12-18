@@ -24,7 +24,7 @@ size() { case $1 in full) echo 702x884 ;; column) echo 350x884 ;; row) echo 702x
 for t in ${THEMES:-white editorial stationery scrapbook}; do
     for w in ${WINS:-full column row quarter}; do
         n=$t; [ $w = full ] || n=$t-$w
-        for pg in ${PAGES:-wifi wifi-net wifi-new bt bt-dev bt-add sound light light-range eink render-apps apps origins app power keyboard kb-langs kb-words gestures appearance time time-zone time-city storage about admin-auth}; do
+        for pg in ${PAGES:-wifi wifi-net wifi-new bt bt-dev bt-add sound light light-range eink render-apps apps origins app power keyboard kb-langs kb-words gestures appearance pen time time-zone time-city storage about admin-auth}; do
             extra=; [ "$pg" = wifi-new ] && extra="--pw kranich"; [ "$pg" = admin-auth ] && extra="--pw secret --auth-err"
             python3 $S --demo --render /out/shots/$n-$pg.png --page $pg --theme $t --size $(size $w) $extra 2>/out/err.txt || { echo "FAIL $n $pg"; cat /out/err.txt; fail=1; }
         done
@@ -45,6 +45,14 @@ for t in ${THEMES:-white editorial stationery scrapbook}; do
     # glassine-nm-agent's deep link (wifi-ask SSID [--eap]): a refused WPA2 password, an 802.1X login
     python3 $S --demo --render /out/shots/$t-wifi-ask.png --page wifi --ask "FRITZ!Box 7590 KL" --pw kranich --theme $t 2>/out/err.txt || { echo "FAIL $t wifi-ask"; cat /out/err.txt; fail=1; }
     python3 $S --demo --render /out/shots/$t-wifi-ask-eap.png --page wifi --ask eduroam --eap --user sample@example.org --pw x --theme $t 2>/out/err.txt || { echo "FAIL $t wifi-ask-eap"; cat /out/err.txt; fail=1; }
+    # Pen (spec 023): each kind, the width at its ends, the nib's angles, every window size
+    for st in kind=pen,width=0.8 kind=pen,width=2 kind=brush,width=1.4,soft=20 kind=brush,width=1.4,soft=80 \
+              kind=calligraphy,width=1.2,nib=20,angle=40 kind=calligraphy,width=1.8,nib=60,angle=120; do
+        for w in full column quarter; do
+            n=$t; [ $w = full ] || n=$t-$w
+            python3 $S --demo --render /out/shots/$n-pen-$(echo $st | tr -d '=,').png --page pen --pen $st --theme $t --size $(size $w) 2>/out/err.txt || { echo "FAIL $n pen $st"; cat /out/err.txt; fail=1; }
+        done
+    done
     # About > System update (spec 021) in each state
     for st in available staged-soft staged-cold checking waiting failed short no-room packages not-started notify off none; do
         GLASSINE_DEMO_UPDATE=$st python3 $S --demo --render /out/shots/$t-about-update-$st.png --page about --theme $t 2>/out/err.txt || { echo "FAIL $t about update $st"; cat /out/err.txt; fail=1; }
@@ -123,6 +131,7 @@ want=$(grep -c '^## ' $P/rootfs/usr/share/glassine/sway/keys.conf)
 [ "$n" = "$want" ] && [ "$n" -ge 15 ] && echo "ok   keyboard shortcuts: $n from keys.conf" || { echo "FAIL keyboard shortcuts: $n parsed, $want labels"; fail=1; }
 python3 /t/tab.py $P || fail=1
 python3 /t/files.py $P || fail=1
+python3 /t/pen.py $P || fail=1
 python3 /t/homeconf.py $P || fail=1
 python3 /t/outputs.py $P || fail=1
 TMPDIR=/tmp python3 /t/power.py $P || fail=1
