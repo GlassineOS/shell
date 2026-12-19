@@ -40,7 +40,7 @@ behave as they did.
 **Given** an e-ink panel and the session's compositor,
 **When** the person taps a control,
 **Then** the repaint that answers it is a page, a drag is motion, as before (ui spec 008);
-the window announces no ink area (it has no canvas).
+the window announces no ink area, except the Pen page's try-out area (spec 023) while that page is open: the window announces it itself, as the pen's ink area, and withdraws it when the page is left.
 
 ### Scenario 4 – Other displays, other scales (Priority: P2)
 
