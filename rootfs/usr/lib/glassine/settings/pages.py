@@ -14,6 +14,7 @@ from . import accounts
 from . import predict
 from . import outputs
 from . import displays
+from . import penink
 
 def _panel():
     """an e-ink panel is in use: /etc/glassine/display.conf says anything but kind=drm (spec 016)"""
@@ -29,7 +30,7 @@ def _panel():
 PANEL = _panel()
 # the tabs on the card's right edge: (page, icon, label); the E-ink tab only with a panel
 TABS = [t for t in [("eink", "contrast", "E-ink"), ("apps", "apps", "Apps"), ("power", "battery_5_bar", "Power"),
-        ("appearance", "palette", "Appearance"), ("wifi", "wifi", "Wi-Fi"), ("sound", "volume_up", "Sound"),
+        ("appearance", "palette", "Appearance"), ("pen", "draw", "Pen"), ("wifi", "wifi", "Wi-Fi"), ("sound", "volume_up", "Sound"),
         ("light", "light_mode", "Light"), ("bt", "bluetooth", "Bluetooth"), ("accounts", "calendar_month", "Accounts"),
         ("keyboard", "keyboard", "Keyboard"),
         ("gestures", "swipe", "Gestures"), ("time", "schedule", "Date & time"), ("storage", "hard_drive", "Storage"), ("about", "info", "About")]
@@ -41,7 +42,7 @@ PARENT = {"wifi-net": "wifi", "wifi-new": "wifi", "bt-dev": "bt", "bt-add": "bt"
           "pkg-updates": "packages", "pkg-output": "packages", "kb-langs": "keyboard", "kb-words": "keyboard"}
 PARENT.update(accounts.PARENT)
 SHORT = {"keyboard": "Keyboard", "apps": "Apps", "gestures": "Gestures", "wifi": "Wi-Fi", "bt": "Bluetooth", "light": "Light", "eink": "E-ink",
-         "time": "Date", "time-zone": "Regions", "appearance": "Appearance",
+         "time": "Date", "time-zone": "Regions", "appearance": "Appearance", "pen": "Pen",
          "accounts": "Accounts", "account": "Account"}
 REFRESH = ("wifi", "bt-add", "power", "storage", "about")
 FREEZES = [("off", "Off"), ("auto", "Auto"), ("always", "Always")]
@@ -360,6 +361,33 @@ def phase(be, x):
     if f == 0:
         return "Night since %s" % hm(set_ + 0.75) if x > 12 else "Night until %s" % hm(rise - 0.75)
     return "Day" if f == 1 else "Morning, brightening" if x < 12 else "Evening, dimming"
+
+
+# Pen (spec 023): the default ink where no app or ink area sets a brush (backend.PEN_*)
+PEN_OPTS = [("pen", "Pen"), ("brush", "Brush"), ("charcoal", "Charcoal"), ("calligraphy", "Calligraphy")]
+PEN_SUB = {"pen": "A hard, round line, thinner when you press lightly",
+           "brush": "A fine point that swells and fades out, as a brush's hairs touch and leave the paper",
+           "charcoal": "A grainy line with a soft, speckled edge",
+           "calligraphy": "A flat nib: thick across it, thin along it"}
+PEN_WIDTHS = [(round(v / 10, 1), "%.1f mm" % (v / 10)) for v in list(range(4, 13)) + [14, 16, 18, 20]]
+PEN_SOFT = [(20, "Firm"), (50, "Medium"), (80, "Soft")]
+PEN_SOFT_SUB = {20: "A crisp edge with a little fade", 50: "The edge fades over half the line", 80: "Mostly fade: a spray-like line"}
+PEN_DENSITIES = [(v, "%d %%" % v) for v in range(20, 101, 10)]
+PEN_NIBS = [(20, "Broad"), (35, "Medium"), (60, "Round")]
+PEN_NIB_SUB = {20: "A wide, flat nib: the line along it is a fifth as thick", 35: "A flat nib: a third",
+               60: "A nearly round nib: little contrast"}
+PEN_ANGLES = [(a, "%d°" % a) for a in range(0, 180, 15)]
+PEN_PPM = 4.5                    # design px per mm without a measured display: the Note Air's panel (9 px/mm at factor 2)
+
+
+def snap(opts, v):
+    """the option value nearest to v (the file may hold any number)"""
+    return min((o[0] for o in opts), key=lambda x: abs(x - v))
+
+
+def pen_summary(pen):
+    """Appearance's row for the page: the kind and the width"""
+    return "%s · %.1f mm" % (dict(PEN_OPTS)[pen["kind"]], pen["width"])
 
 
 def choice(ui, label, sub, opts, cur, set_fn, icon=None, title=None, key=None):
@@ -895,6 +923,9 @@ def build(ui, be):
         add(B.Toggle("Open apps on their own screen", "An app opened from the drawer gets a new screen" if be.own_ws else
                      "An app opened from the drawer joins the current screen (up to 4 windows)",
                      be.own_ws, lambda: be.set_own_ws(not be.own_ws)))
+        add(B.Head("Pen"))
+        add(B.Item("Pen", "The default ink of the pen", icon="draw", val=pen_summary(be.pen), chev=True,
+                   fn=lambda: ui.go("pen"), sum_txt=pen_summary(be.pen)))
         # displays of unknown size (spec 011; none on a tablet's panel). A section of one
         # link row shows without its head (fit), so a lone display's row says "Screen size"
         if be.screens:
@@ -904,6 +935,27 @@ def build(ui, be):
             one = len(be.screens) == 1
             add(B.Item("Screen size" if one else x["name"], "%s · %s" % (x["name"], st) if one else st,
                        chev=True, fn=(lambda x=x: ui.go("screen-size", screen=x["key"]))))
+
+    elif p == "pen":
+        title = "Pen"
+        pen = be.pen
+        d = be.display()
+        ppm = d["density"] / d["factor"] if d and d.get("density") and d.get("factor") else PEN_PPM
+        add(B.Note("The ink for apps that set no pen of their own, from the next stroke on."))
+        add(penink.PenSample(pen, ppm))
+        add(penink.PenTray(ui.tryout, pen, ppm))
+        add(B.Segments("Kind", PEN_SUB[pen["kind"]], PEN_OPTS, pen["kind"], lambda v: be.set_pen(kind=v)))
+        add(B.Stepper("Width", "The line at full pressure", PEN_WIDTHS, pen["width"], lambda v: be.set_pen(width=v)))
+        if pen["kind"] == "charcoal":
+            sv = snap(PEN_SOFT, pen["soft"])
+            add(B.Segments("Softness", PEN_SOFT_SUB[sv], PEN_SOFT, sv, lambda v: be.set_pen(soft=v)))
+            add(B.Stepper("Density", "How much of the line is ink: the rest is grain", PEN_DENSITIES,
+                          snap(PEN_DENSITIES, pen["density"]), lambda v: be.set_pen(density=v)))
+        elif pen["kind"] == "calligraphy":
+            nv = snap(PEN_NIBS, pen["nib"])
+            add(B.Segments("Nib", PEN_NIB_SUB[nv], PEN_NIBS, nv, lambda v: be.set_pen(nib=v)))
+            add(B.Stepper("Angle", "The nib’s slope on the page, from horizontal, rising to the right", PEN_ANGLES,
+                          snap(PEN_ANGLES, pen["angle"]), lambda v: be.set_pen(angle=v)))
 
     elif p == "screen-size":
         x = be.screen(ui.screen)

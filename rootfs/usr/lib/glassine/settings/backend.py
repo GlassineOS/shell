@@ -258,6 +258,37 @@ def fluid_paint(f):
     """an app's own Fluidity as its eink.conf paint="""
     return "gc16" if f == "calm" else "gc16-" + FLUID_LV[f]
 FREEZES = ("off", "auto", "always")
+# Pen (spec 023): the default ink where no app or ink area sets a brush: eink.conf's
+# @pen=pen|brush|charcoal|calligraphy and @pen_width=MM @pen_soft=PCT @pen_density=PCT @pen_nib=PCT
+# @pen_angle=DEG (glassine-epdd-desktop, epd-penstyle.h; the painter of finished strokes: glassine_ui.penstyle).
+# width: mm at full pressure; soft, density: percent (charcoal's edge and body); nib: percent;
+# angle: the nib's slope on the page, degrees counter-clockwise from horizontal
+PEN_KINDS = ("pen", "brush", "charcoal", "calligraphy")
+PEN_DEFAULT = {"kind": "pen", "width": 0.8, "soft": 50, "density": 100, "nib": 35, "angle": 45}
+PEN_RANGE = {"width": (0.3, 3.0), "soft": (0, 100), "density": (20, 100), "nib": (10, 100), "angle": (0, 180)}
+
+
+def pen_of(get):
+    """the Pen state from eink.conf's globals (get(key) -> str|None); a missing or damaged
+    line is its default, a number is kept in its range (what the daemon does)"""
+    pen = dict(PEN_DEFAULT)
+    k = get("pen")
+    if k in PEN_KINDS:
+        pen["kind"] = k
+    for key, (lo, hi) in PEN_RANGE.items():
+        try:
+            v = float(get("pen_" + key))
+        except (TypeError, ValueError):
+            continue
+        if v == v:
+            v = max(lo, min(hi, v))
+            pen[key] = round(v, 2) if key == "width" else int(round(v))
+    return pen
+
+
+def pen_val(key, v):
+    """a Pen value as eink.conf's text: width 0.8, the rest whole numbers"""
+    return ("%.2f" % v).rstrip("0").rstrip(".") if key == "width" else str(int(round(v)))
 # Apps > an app > Content (one choice, not two toggles):
 # what counts as motion; Fluidity says how motion is drawn
 CONTENTS = ("normal", "pages", "moving")
@@ -416,6 +447,7 @@ class Base:
         self.dpat = "blue"              # dither_pattern=blue|bayer|dizzy (the dots of dither=on; an app's own: its dither=)
         self.dzreuse = False            # dizzy_reuse=on|off (dizzy: the dots move with a scroll)
         self.grey = "luminance"         # grey=luminance|luma (glassine-epdd-desktop: colours to grey)
+        self.pen = dict(PEN_DEFAULT)    # Pen (spec 023): the default ink; PEN_DEFAULT is what a device shows before a choice
         self.hammer = True              # hammer_top=2|0 (the rail hammer, glassine-epdd-desktop's default on)
         self.pointer = True             # pointer=on|off (sway: the mouse pointer on the panel, glassine-epdd-desktop's default on)
         self.boost_run = False          # boost_run=on|off (full CPU clock through a motion run; glassine-epdd-desktop's default off)
@@ -697,6 +729,10 @@ class Base:
             self.set_app_mode(aid, "tiled")
 
     # the desktop GPU switch (both backends; open_apps is theirs)
+    def set_pen(self, **kv):
+        """a Pen row (kind, width, soft, density, nib, angle); the first change also names the kind"""
+        self.pen.update(kv)
+        self.changed()
     def arm_desk(self):
         """the desktop switch's first tap: name what a restart closes"""
         self.desk_armed, self.desk_closes = time.time(), self.open_apps()
@@ -1643,6 +1679,7 @@ class Real(Base):
         self.dzreuse = e.get("dizzy_reuse") == "on"
         self.grey = "luma" if e.get("grey") == "luma" else "luminance"
         self.hammer = e.get("hammer_top", "2") not in ("0", "")
+        self.pen = pen_of(e.get)
         self.pointer = e.get("pointer", "on") != "off"
         self.boost_run = e.get("boost_run", "off") == "on"
         try:
@@ -2205,6 +2242,13 @@ class Real(Base):
         sway's own grey output follows at the desktop's next start)"""
         self.grey = v
         self._try(lambda: self.eink.set("grey", v))
+
+    def set_pen(self, **kv):
+        """the default ink (spec 023): @pen= and the changed row's line; the panel daemon
+        re-reads eink.conf and draws the next stroke with it"""
+        super().set_pen(**kv)
+        self._try(lambda: self.eink.set_many([("pen", self.pen["kind"])] +
+                                             [("pen_" + k, pen_val(k, v)) for k, v in kv.items() if k != "kind"]))
 
     def set_hammer(self, on):
         """the rail hammer: arrivals at black / white get 2 frames more (glassine-epdd-desktop hammer_top=)"""
