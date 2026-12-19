@@ -84,6 +84,6 @@ check("page: Appearance's line", PG.pen_summary(dict(B.PEN_DEFAULT, kind="callig
 # the sample's shape = the daemon's (epd-penstyle.c ps_build, at 9 px/mm)
 sh = lambda **kv: penink.shape(dict(B.PEN_DEFAULT, **kv), 9)
 check("shape: the default pen is the built-in 3-7 disc (within a pixel)", [round(v, 1) for v in sh()[:2]], [3.1, 7.2])
-check("shape: brush softness 100 -> hardness 0.15, light touch lighter", (round(sh(kind="brush", soft=100)[2], 2), sh(kind="brush")[5]), (0.15, True))
+check("shape: brush softness 100 -> hardness 0.15, full ink at any touch", (round(sh(kind="brush", soft=100)[2], 2), sh(kind="brush")[5]), (0.15, False))
 check("shape: calligraphy nib 20 % at the angle's side", (sh(kind="calligraphy", nib=20)[3], round(sh(kind="calligraphy", nib=20)[4], 3)), (0.2, 0.04))
 sys.exit(fail)

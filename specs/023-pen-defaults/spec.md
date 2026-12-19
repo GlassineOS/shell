@@ -47,7 +47,8 @@ slope on the page (it turns with the page when the screen rotates).
 ### Scenario 3 – A softer brush (Priority: P2)
 
 **When** the person chooses Brush and a softness, **Then** strokes have a soft edge
-that grows with the softness, and a light touch makes a thinner and lighter stroke.
+that grows with the softness, and a light touch makes a thinner stroke. The middle of the
+line stays full ink at any touch (a grey line shows as dots on the panel).
 
 ### Scenario 4 – An app's own brush still wins (Priority: P1)
 

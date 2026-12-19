@@ -1,6 +1,7 @@
 """The Pen page's sample stroke (spec 023): a line drawn the way glassine-epdd-desktop draws the default
 ink (epd-penstyle.c, epd-brush.c): round dabs along the path, their diameter from the
-pressure; a brush's edge falls off with its softness and a light touch is lighter; a
+pressure; a brush's edge falls off with its softness (every dab full ink at its core: the daemon's
+dabs darken, they never add up); a
 calligraphy nib is an ellipse at a fixed slope on the page. Drawn at the panel's real
 size, so the width shows what the pen will make. A guide, not the daemon's own picture."""
 import math
@@ -18,7 +19,7 @@ def shape(pen, ppm):
     W = max(1.0, min(60.0, pen["width"] * ppm))
     k = pen["kind"]
     if k == "brush":
-        return max(1.0, W * 0.35), W, 1 - 0.85 * pen["soft"] / 100.0, 1.0, 0.12, True
+        return max(1.0, W * 0.35), W, 1 - 0.85 * pen["soft"] / 100.0, 1.0, 0.12, False
     if k == "calligraphy":
         e = max(0.1, min(1.0, pen["nib"] / 100.0))
         return W * 0.8, W, 1.0, e, max(0.04, min(0.25, 0.2 * e)), False

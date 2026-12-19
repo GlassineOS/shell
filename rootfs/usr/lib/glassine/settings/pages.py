@@ -366,7 +366,7 @@ def phase(be, x):
 # Pen (spec 023): the default ink where no app or ink area sets a brush (backend.PEN_*)
 PEN_OPTS = [("pen", "Pen"), ("brush", "Brush"), ("calligraphy", "Calligraphy")]
 PEN_SUB = {"pen": "A hard, round line, thinner when you press lightly",
-           "brush": "A soft-edged line: thinner and lighter when you press lightly",
+           "brush": "A soft-edged line: thinner when you press lightly",
            "calligraphy": "A flat nib: thick across it, thin along it"}
 PEN_WIDTHS = [(round(v / 10, 1), "%.1f mm" % (v / 10)) for v in list(range(4, 13)) + [14, 16, 18, 20]]
 PEN_SOFT = [(20, "Firm"), (50, "Medium"), (80, "Soft")]
