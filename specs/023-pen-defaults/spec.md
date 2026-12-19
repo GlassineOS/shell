@@ -157,7 +157,8 @@ set, and the setting is not shown to have any effect there.
 - **FR-015**: The Pen page's try-out area is the Settings window's only ink area: the panel daemon previews the pen there and nowhere else on the
   page. The page draws a stroke while it is being written without the end taper, and the
   finished one with it. Touch does not write in it. Leaving the page, or the window closing,
-  forgets the strokes; the area is empty when the page opens.
+  forgets the strokes; the area is empty when the page opens. Every point the pen reports while it is down reaches
+  the area (a stroke of many motion events keeps all of them), so the finished stroke is the written one.
 - **FR-016**: Display only. The painter reads points and draws; it does not change, sort,
   filter, resample or store them, and the pen events an app receives are the same with every
   kind. A test shows, for every kind, that the handwriting app's stored strokes and its

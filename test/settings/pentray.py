@@ -86,7 +86,8 @@ def paint():
 before = copy.deepcopy(ui.tryout.strokes)
 s1 = paint()
 check(any(bytes(s1.get_data())), "the live stroke is drawn")
-tray.on_release(tray, ev(10 + 8 * 39, 20, 0.2))
+last = ui.tryout.strokes[0][-1]
+tray.on_release(tray, ev(last[0] * z, last[1] * z, 0.2))     # (the lift at the last point reported adds none)
 check(tray.cur is None and ui.tryout.strokes == before, "lifted: still the same points")
 s2 = paint()
 check(bytes(s1.get_data()) != bytes(s2.get_data()), "the lifted stroke is drawn again (its end tapered)")
@@ -96,6 +97,33 @@ ui.tryout.clear()
 check(ui.tryout.strokes == [], "Clear")
 tray.on_press(tray, ev(10, 10, 0.5))
 tray.on_release(tray, ev(10, 10, 0.5))
+# through GTK's own dispatch (a window with the real event mask and no compression), not the handlers called by hand:
+# a long stroke of motion events (no button state in them: a tablet tool's motion) ends with every point
+check(bool(tray.get_events() & Gdk.EventMask.POINTER_MOTION_MASK), "the area asks for every pointer motion, not only with a button")
+tray.get_window().set_event_compression(False)
+seat = Gdk.Display.get_default().get_default_seat()
+dev = seat.get_pointer()
+
+
+def gev(kind, px, py, **kw):
+    e = Gdk.Event.new(kind)
+    e.window = tray.get_window()
+    e.send_event = True
+    e.x, e.y, e.time = float(px), float(py), 0
+    e.set_device(dev)
+    for k, v in kw.items():
+        setattr(e, k, v)
+    return e
+
+
+ui.tryout.clear()
+Gtk.main_do_event(gev(Gdk.EventType.BUTTON_PRESS, 10, 10, button=1))
+for i in range(1, 120):
+    Gtk.main_do_event(gev(Gdk.EventType.MOTION_NOTIFY, 10 + 3 * i, 10 + 30 * (i % 5) / 5.0))
+Gtk.main_do_event(gev(Gdk.EventType.BUTTON_RELEASE, 10 + 3 * 120, 40, button=1))
+n = [len(st) for st in ui.tryout.strokes]
+check(n == [121], "a stroke of 120 motion events ends with all of them (+ the lift): %s" % n)
+check(tray.cur is None, "... and is lifted")
 ui.go("appearance")
 win.redraw()
 pump(40)

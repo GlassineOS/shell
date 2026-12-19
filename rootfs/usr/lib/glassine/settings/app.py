@@ -1066,7 +1066,11 @@ class PenTray(Gtk.DrawingArea):
         self.ink = None                 # a penstyle.Ink: the finished strokes, each drawn once
         self.cur = None                 # the stroke under the pen: [(x, y, pressure)] in design px of the area
         self.rect = None
-        self.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK | Gdk.EventMask.BUTTON1_MOTION_MASK)
+        # every point the pen reports, as the handwriting app's canvas takes them: plain pointer motion (a tablet tool's motion
+        # does not always carry the button state a BUTTON1 mask asks for) and no compression (GTK merges the motion between
+        # two frames, a slow panel leaves a stroke of two or three points: a straight line)
+        self.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK | Gdk.EventMask.POINTER_MOTION_MASK)
+        self.connect("realize", lambda w: w.get_window().set_event_compression(False))
         self.set_halign(Gtk.Align.START)
         self.set_valign(Gtk.Align.START)
         self.set_no_show_all(True)
@@ -1122,6 +1126,9 @@ class PenTray(Gtk.DrawingArea):
 
     def on_release(self, w, e):
         if self.cur is not None:
+            p = self.point(e)
+            if p[:2] != self.cur[-1][:2]:
+                self.cur.append(p)          # the lift's own point
             self.cur = None                 # lifted: drawn again with its end tapered
             self.queue_draw()
         return True
