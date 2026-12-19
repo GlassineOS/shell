@@ -322,8 +322,8 @@ class Real:
         d.add_filter(f)
 
         def resp(dlg, r):
-            path = dlg.get_filename() if r == Gtk.ResponseType.ACCEPT else None
-            dlg.destroy()
+            f = dlg.get_file() if r == Gtk.ResponseType.ACCEPT else None
+            path = f.get_path() if f else None
             done(path)
         d.connect("response", resp)
         self._chooser = d

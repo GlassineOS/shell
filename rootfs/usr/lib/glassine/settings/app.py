@@ -32,12 +32,13 @@ import time
 
 import cairo
 import gi
-gi.require_version("Gtk", "3.0")
-gi.require_version("Gdk", "3.0")
+gi.require_version("Gtk", "4.0")
+gi.require_version("Gdk", "4.0")
 from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from . import blocks as B  # noqa: E402
 from glassine_ui import paint as P  # noqa: E402
+from glassine_ui import content as CONTENT  # noqa: E402
 from glassine_ui import size as S  # noqa: E402
 from glassine_ui import voices  # noqa: E402
 from . import pages  # noqa: E402
@@ -551,9 +552,9 @@ class UI:
     def copy_text(self, text):
         """the clipboard (the Words page's folder path, when nothing opens folders)"""
         try:
-            cb = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
-            cb.set_text(text, -1)
-            cb.store()
+            cb = Gdk.Display.get_default().get_clipboard()
+            cb.set(text)
+            cb.store_async(GLib.PRIORITY_DEFAULT, None, None)
         except Exception:  # noqa: BLE001  (no display: nothing to copy to)
             return
         self.copied = text
@@ -1036,8 +1037,7 @@ def first_size():
     configure wins as soon as it arrives), the design size W0 x H0 only with no monitor known.
     A fixed design size here made the first frame the wrong size on any output not at scale 2."""
     try:
-        d = Gdk.Display.get_default()
-        m = d.get_primary_monitor() or d.get_monitor(0)
+        m = Gdk.Display.get_default().get_monitors().get_item(0)
         g = m.get_geometry()
         if g.width > 0 and g.height > 0:
             return g.width, g.height
@@ -1053,16 +1053,22 @@ class Window(Gtk.ApplicationWindow):
         self.r = Renderer(ui)
         self.set_default_size(*first_size())
         self.area = Gtk.DrawingArea()
-        self.area.set_can_focus(True)
-        self.area.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK | Gdk.EventMask.KEY_PRESS_MASK |
-                             Gdk.EventMask.BUTTON1_MOTION_MASK)
-        self.area.connect("draw", self.on_draw)
-        self.area.connect("button-press-event", self.on_press)
-        self.area.connect("button-release-event", self.on_release)
-        self.area.connect("motion-notify-event", self.on_motion)
-        self.connect("key-press-event", self.on_key)
+        self.area.set_focusable(True)
+        self.area.set_hexpand(True)
+        self.area.set_vexpand(True)
+        self.area.set_draw_func(self.on_draw)
+        # press, drag and release of a finger, the pen or the pointer: one gesture (a tap is a drag of nothing)
+        g = Gtk.GestureDrag()
+        g.set_button(0)
+        g.connect("drag-begin", self.on_press)
+        g.connect("drag-update", self.on_motion)
+        g.connect("drag-end", self.on_release)
+        self.area.add_controller(g)
+        self.keys = Gtk.EventControllerKey()
+        self.keys.connect("key-pressed", self.on_key)
+        self.add_controller(self.keys)
         self.connect("destroy", lambda *_: self.ui.be.osk_show(False) if self.ui.osk_up else None)   # the keyboard goes with the window
-        self.add(self.area)
+        self.set_child(self.area)
         ui.window = self
         ui.redraw_rect = self.redraw_rect
         self.im = None                  # Accounts: an input method for the drawn fields (spec 014 FR-040)
@@ -1071,16 +1077,23 @@ class Window(Gtk.ApplicationWindow):
         self.connect("realize", self.on_realize)
         ui.be.here_fn = self.here        # Screen size: the display the ruler is drawn on
         self.pressed = None
+        self.x0 = self.y0 = None        # where the press was (design: GTK px of the area)
         self.drag = None                # a held knob (a hit with .grab: none at present): move/done
         self.pending = 0
-        self.z = 1.0                    # design px per GTK px, as last drawn (F / N)
+        self.z = 1.0                    # design px per GTK px, as last drawn (F / scale)
         self.at = None                  # the display last drawn on
+        self.hints = CONTENT.Hints(self)    # what a repaint is, for the panel (ui spec 008)
 
-    def place(self):
-        """(z, mm) to draw with on the display the window is on: z = F / N design-to-GTK
-        scale (F: the session's factor for the display, N: GTK's whole scale; 1 without a
-        factor, or while the two do not belong together), mm: the millimetres of a design px"""
-        n = self.area.get_scale_factor()
+    def scale(self):
+        """the surface's device scale: fractional where the compositor gives one (1.608333), else whole"""
+        gs = self.get_surface()
+        return gs.get_scale() if gs is not None else float(self.area.get_scale_factor())
+
+    def place(self, n=None):
+        """(z, mm) to draw with on the display the window is on: z = F / n design-to-GTK
+        scale (F: the session's factor for the display, n: the surface's scale; n itself
+        without a factor, or while the two do not belong together), mm: the millimetres of a design px"""
+        n = n or self.scale()
         here = self.here()
         if here != self.at:             # another display (or the first draw): its factor, read off the paint
             self.at = here
@@ -1088,7 +1101,7 @@ class Window(Gtk.ApplicationWindow):
         d = self.ui.be.display_at(here)
         if not d:
             return 1.0, 0.0
-        f = d["factor"] if d["applied"] and max(1, math.floor(d["factor"] + 0.5)) == n else float(n)
+        f = d["factor"] if d["applied"] and max(1, math.floor(d["factor"] + 0.5)) == max(1, math.floor(n + 0.5)) else float(n)
         return f / n, S.mm_per_px(f, d["density"])
 
     def replace(self):
@@ -1103,8 +1116,8 @@ class Window(Gtk.ApplicationWindow):
 
     def here(self):
         """the logical (x, y) of the display the window is on (None: not shown yet)"""
-        w = self.get_window()
-        m = w and self.get_display().get_monitor_at_window(w)
+        gs = self.get_surface()
+        m = gs and self.get_display().get_monitor_at_surface(gs)
         g = m and m.get_geometry()
         return (g.x, g.y) if g else None
 
@@ -1123,9 +1136,7 @@ class Window(Gtk.ApplicationWindow):
         changes (an account's status line, spec 014 FR-003). A whole repaint on its way covers it"""
         if self.pending:
             return
-        x, y, w, h = rect
-        z = self.z or 1.0
-        self.area.queue_draw_area(int(math.floor(x * z)), int(math.floor(y * z)), int(math.ceil(w * z)) + 2, int(math.ceil(h * z)) + 2)
+        self.area.queue_draw()          # (GTK 4 has no rectangle: the compositor's damage is what changed in the picture)
 
     # -- the input method: the drawn fields of Accounts tell the system's keyboard their
     # purpose (an address, a user name, a password: private, nothing learned or suggested)
@@ -1136,7 +1147,8 @@ class Window(Gtk.ApplicationWindow):
 
     def on_realize(self, *a):
         self.im = Gtk.IMMulticontext()
-        self.im.set_client_window(self.get_window())
+        self.im.set_client_widget(self.area)
+        self.keys.set_im_context(self.im)       # the keys go through the input method first
         self.im.connect("commit", lambda im, s: self.ui.acc.insert(s))
         self.im.connect("preedit-changed", lambda im: self.ui.acc.set_preedit(im.get_preedit_string()[0]))
         self.im.connect("delete-surrounding", self.im_delete)
@@ -1175,59 +1187,68 @@ class Window(Gtk.ApplicationWindow):
         im.set_surrounding(s, -1, len(s.encode()))
         return True
 
-    def on_draw(self, area, cr):
-        a = area.get_allocation()
-        self.z, mm = self.place()
-        W, H = a.width, a.height
-        if self.z != 1:
-            cr.scale(self.z, self.z)
-            W, H = W / self.z, H / self.z
-        self.r.draw(cr, W, H, area.get_scale_factor(), mm)
-        return True
+    def on_draw(self, area, cr, w, h):
+        """the page drawn as a render draws it, into an image of the surface's own device pixels, and put on the
+        surface one for one. GTK 4 hands a draw function a recording that it replays at the surface's scale
+        (1.608333 ...), with text laid out on logical pixels; the picture of device pixels, painted at that scale,
+        is replayed exactly: a device pixel in, a device pixel out"""
+        n = self.scale()
+        self.z, mm = self.place(n)
+        iw, ih = int(math.ceil(w * n - 1e-6)), int(math.ceil(h * n - 1e-6))
+        fac = self.z * n
+        surf, scr = surface_px(iw, ih, fac)
+        self.r.draw(scr, iw / fac, ih / fac, int(surf.get_device_scale()[0]), mm)
+        surf.flush()
+        pic = cairo.ImageSurface.create_for_data(surf.get_data(), cairo.FORMAT_RGB24, iw, ih, surf.get_stride())
+        pic.set_device_scale(n, n)
+        cr.set_source_surface(pic, 0, 0)
+        cr.get_source().set_filter(cairo.FILTER_NEAREST)
+        cr.paint()
 
-    def on_press(self, area, ev):
-        if ev.button == 1 and ev.type == Gdk.EventType.BUTTON_PRESS:
+    def on_press(self, g, x, y):
+        if g.get_current_button() == 1:
             # the target's rect, not the callable: every draw makes new ones, and a
             # draw can land between press and release (the tap that focuses the
             # window repaints it as active: , every such tap was lost)
-            x, y = ev.x / self.z, ev.y / self.z     # hits are in design px
+            self.x0, self.y0 = x, y
+            self.area.grab_focus()
+            x, y = x / self.z, y / self.z     # hits are in design px
             self.pressed, fn = self.r.hit(x, y)
             if getattr(fn, "grab", None):
                 self.drag, self.pressed = fn.grab(x, y), None
-        return True
+        else:
+            self.pressed = None
+            self.x0 = None
 
-    def on_motion(self, area, ev):
-        if self.drag is not None and self.drag.move(ev.x / self.z, ev.y / self.z):
+    def on_motion(self, g, dx, dy):
+        if self.drag is not None and self.x0 is not None and self.drag.move((self.x0 + dx) / self.z, (self.y0 + dy) / self.z):
             self.redraw()                   # one paint per stop crossed
-        return True
 
-    def on_release(self, area, ev):
+    def on_release(self, g, dx, dy):
+        if self.x0 is None:
+            return
+        x, y = (self.x0 + dx) / self.z, (self.y0 + dy) / self.z
         if self.drag is not None:           # the drag ends wherever the finger is
             d, self.drag = self.drag, None
-            if ev.button == 1:
-                d.done(ev.x / self.z, ev.y / self.z)
-            else:
-                d.cancel()
+            d.done(x, y)
             self.redraw()
-            return True
-        x, y = ev.x / self.z, ev.y / self.z
+            return
         rect, fn = self.r.hit(x, y)
-        if ev.button == 1 and fn is not None and rect == self.pressed:
+        if fn is not None and rect == self.pressed:
             if getattr(fn, "xy", False):
                 fn(x, y)
             else:
                 fn()
         self.pressed = None
-        return True
 
-    def on_key(self, w, ev):
+    def on_key(self, ctl, keyval, keycode, state):
         """a hardware keyboard: types into the password field, Escape closes a sheet / goes back"""
         ui = self.ui
-        name = Gdk.keyval_name(ev.keyval) or ""
+        name = Gdk.keyval_name(keyval) or ""
         # t13: Tab / Shift-Tab move the focus over every control, Enter or Space press it
         hits = self.r.hits
         if name in ("Tab", "ISO_Left_Tab") and hits:
-            back = name == "ISO_Left_Tab" or ev.state & Gdk.ModifierType.SHIFT_MASK
+            back = name == "ISO_Left_Tab" or state & Gdk.ModifierType.SHIFT_MASK
             i = getattr(ui, "kfocus", None)
             i = i if i is not None else (0 if back else -1)
             ui.kfocus = (i + (-1 if back else 1)) % len(hits)
@@ -1245,7 +1266,7 @@ class Window(Gtk.ApplicationWindow):
         if name in ("Left", "Right", "Up", "Down") and getattr(ui, "kfocus", None) is not None and hits and not typing:
             arrow = getattr(hits[ui.kfocus % len(hits)][1], "arrow", None)
             if arrow:
-                arrow(1 if name in ("Right", "Up") else -1, bool(ev.state & Gdk.ModifierType.SHIFT_MASK))
+                arrow(1 if name in ("Right", "Up") else -1, bool(state & Gdk.ModifierType.SHIFT_MASK))
                 self.redraw()
                 return True
         if name == "Escape":                    # the top sheet, the keyboard, then a step back
@@ -1270,7 +1291,7 @@ class Window(Gtk.ApplicationWindow):
             elif name in ("Return", "KP_Enter"):
                 ui.key("done")
             else:
-                ch = chr(Gdk.keyval_to_unicode(ev.keyval) or 0)
+                ch = chr(Gdk.keyval_to_unicode(keyval) or 0)
                 if ch.isprintable() and ch:
                     ui.type(ch)
             return True
@@ -1300,7 +1321,7 @@ class App(Gtk.Application):
             self.ui = UI(self.be, lambda: self.win and self.win.redraw())
             self.be.read_screens()          # the displays before the first paint (spec 012)
             self.win = Window(self, self.ui)
-            self.win.show_all()
+            self.win.present()
             self.watch_theme()
             self.watch_size()
             self.ui.go(page if page and page not in ("app", "wifi-ask") else pages.FIRST)
@@ -1453,8 +1474,13 @@ def render(argv, be):
 def surface(W, H, fac):
     """an image for a W x H design px window on a display of factor fac, as GTK gets it:
     device scale N = max(1, round(fac)), the context scaled by fac / N -> (surface, context)"""
+    return surface_px(int(math.floor(W * fac + 0.5)), int(math.floor(H * fac + 0.5)), fac)
+
+
+def surface_px(px, py, fac):
+    """the same for a window of px x py device pixels (what the window draws into)"""
     n = max(1, math.floor(fac + 0.5))
-    surf = cairo.ImageSurface(cairo.FORMAT_RGB24, int(math.floor(W * fac + 0.5)), int(math.floor(H * fac + 0.5)))
+    surf = cairo.ImageSurface(cairo.FORMAT_RGB24, px, py)
     surf.set_device_scale(n, n)
     cr = cairo.Context(surf)
     if fac != n:
