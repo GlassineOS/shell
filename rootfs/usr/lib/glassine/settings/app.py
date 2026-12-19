@@ -44,6 +44,8 @@ from . import pages  # noqa: E402
 from . import packages  # noqa: E402
 from . import accounts  # noqa: E402
 from . import outputs  # noqa: E402
+from . import penink  # noqa: E402
+from glassine_ui import penstyle  # noqa: E402
 from .theme import THEMES  # noqa: E402
 
 W0, H0 = 702, 884                 # the window's default size: a panel below glassine-shell's bar at Default, design px
@@ -255,6 +257,7 @@ class UI:
         self.pick = None                 # the choice page: {key, title, opts, cur, set, from}
         self.tp = None                   # the tabs' page when they need a More tab
         self.L = Layout(W0, H0)
+        self.tryout = penink.TryOut()    # the Pen page's try-out area (spec 023): its strokes, while the page is open
         self.net = self.dev = self.region = self.app = None
         self.net_info = {}
         self.pw, self.show_pw = "", False
@@ -1048,6 +1051,90 @@ def first_size():
     return W0, H0
 
 
+class PenTray(Gtk.DrawingArea):
+    """the Pen page's try-out area (spec 023): a transparent widget laid over the hole the page leaves (penink.PenTray).
+    Its GType name is what the session's GTK module announces as the window's ink area (settings/__init__.py), so the
+    panel daemon previews the pen here and nowhere else in the window. The pen writes in it, a finger does not. It
+    draws the finished strokes in the chosen look (glassine_ui.penstyle: the preview's numbers), the one under the
+    pen without the end taper, the lifted ones with it. Nothing written is kept (penink.TryOut)."""
+    __gtype_name__ = "GlassinePenTray"
+
+    def __init__(self, to):
+        super().__init__()
+        self.to = to
+        self.z = 1.0                    # GTK px per design px, as last placed
+        self.ink = None                 # a penstyle.Ink: the finished strokes, each drawn once
+        self.cur = None                 # the stroke under the pen: [(x, y, pressure)] in design px of the area
+        self.rect = None
+        self.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK | Gdk.EventMask.BUTTON1_MOTION_MASK)
+        self.set_halign(Gtk.Align.START)
+        self.set_valign(Gtk.Align.START)
+        self.set_no_show_all(True)
+        self.connect("draw", self.on_draw)
+        self.connect("button-press-event", self.on_press)
+        self.connect("motion-notify-event", self.on_motion)
+        self.connect("button-release-event", self.on_release)
+        to.changed = self.queue_draw
+
+    def place(self, rect, z):
+        """the hole (x, y, w, h: design px of the window) at z GTK px per design px; None: this page has no try-out
+        area (the strokes are forgotten, the widget goes: no ink area)"""
+        if rect is None:
+            self.cur = None
+            if self.get_visible():
+                self.hide()
+            self.rect = None
+            self.to.leave()
+            return
+        x, y, w, h = [int(round(v * z)) for v in rect]
+        self.z = z
+        if (x, y, w, h) != self.rect:
+            self.rect = (x, y, w, h)
+            self.set_margin_start(x)
+            self.set_margin_top(y)
+            self.set_size_request(w, h)
+        if not self.get_visible():
+            self.show()
+
+    def point(self, e):
+        r = e.get_axis(Gdk.AxisUse.PRESSURE)
+        if isinstance(r, tuple):            # (found, value) on some PyGObject versions
+            r = r[1] if r[0] else None
+        return (e.x / self.z, e.y / self.z, r)
+
+    @staticmethod
+    def is_pen(e):
+        d = e.get_source_device()
+        return d is None or d.get_source() != Gdk.InputSource.TOUCHSCREEN
+
+    def on_press(self, w, e):
+        if e.button == 1 and self.is_pen(e):
+            self.cur = [self.point(e)]
+            self.to.strokes.append(self.cur)
+            self.queue_draw()
+        return True
+
+    def on_motion(self, w, e):
+        if self.cur is not None:
+            self.cur.append(self.point(e))
+            self.queue_draw()
+        return True
+
+    def on_release(self, w, e):
+        if self.cur is not None:
+            self.cur = None                 # lifted: drawn again with its end tapered
+            self.queue_draw()
+        return True
+
+    def on_draw(self, w, cr):
+        to = self.to
+        if self.ink is None or self.ink.style != to.style or self.ink.ppm != to.ppm or self.ink.color != to.color:
+            self.ink = penstyle.Ink(to.style, to.ppm, to.color)
+        cr.scale(self.z, self.z)
+        self.ink.paint(cr, to.strokes, live=self.cur)
+        return True
+
+
 class Window(Gtk.ApplicationWindow):
     def __init__(self, app, ui):
         super().__init__(application=app, title="Settings")
@@ -1064,7 +1151,12 @@ class Window(Gtk.ApplicationWindow):
         self.area.connect("motion-notify-event", self.on_motion)
         self.connect("key-press-event", self.on_key)
         self.connect("destroy", lambda *_: self.ui.be.osk_show(False) if self.ui.osk_up else None)   # the keyboard goes with the window
-        self.add(self.area)
+        # the Pen page's try-out area lies over the page where the page leaves a hole (a real ink area)
+        self.tray = PenTray(ui.tryout)
+        ov = Gtk.Overlay()
+        ov.add(self.area)
+        ov.add_overlay(self.tray)
+        self.add(ov)
         ui.window = self
         ui.redraw_rect = self.redraw_rect
         self.im = None                  # Accounts: an input method for the drawn fields (spec 014 FR-040)
@@ -1185,7 +1277,14 @@ class Window(Gtk.ApplicationWindow):
             cr.scale(self.z, self.z)
             W, H = W / self.z, H / self.z
         self.r.draw(cr, W, H, area.get_scale_factor(), mm)
+        GLib.idle_add(self.sync_tray)       # (not inside the draw: placing it asks for a new layout)
         return True
+
+    def sync_tray(self):
+        """the Pen page's try-out area where the page left its hole, else none (spec 023 FR-015)"""
+        c = getattr(self.ui, "c", None)
+        self.tray.place(c.tray if c is not None else None, self.z)
+        return False
 
     def on_press(self, area, ev):
         if ev.button == 1 and ev.type == Gdk.EventType.BUTTON_PRESS:
@@ -1352,7 +1451,7 @@ def render(argv, be):
     --size: the window in design px; --px: in device px (its design size is that over the factor); --factor: the
     display's device px per design px (2); --density: its px per mm (none: no minimums); --text: the text size (100);
     --ui-size: the interface size of the display Settings is on (100), which gives the factor at --density
-    [--ask SSID [--eap] [--uuid U] [--user U]] [--pw PW] [--ppm TEXT [--done]] [--pp N] [--pick KEY] [--pk PRESET] [--pen kind=K,width=MM,soft=P,nib=P,angle=D] [--markers OUT.json] [--outline]
+    [--ask SSID [--eap] [--uuid U] [--user U]] [--pw PW] [--ppm TEXT [--done]] [--pp N] [--pick KEY] [--pk PRESET] [--pen kind=K,width=MM,soft=P,density=P,nib=P,angle=D] [--try] [--markers OUT.json] [--outline]
     [--acc PRESET] [--import FILE]: an Accounts state (accounts.preset), or FILE read by the account service for import
     P may be a section's sub-page ("power#2"); --pick KEY opens a choice row's page (gestures: g3Up ...)"""
     global OUTLINE
@@ -1444,6 +1543,16 @@ def render(argv, be):
     surf, cr = surface(W, H, fac)
     r = Renderer(ui)
     r.draw(cr, W, H, int(surf.get_device_scale()[0]), mm)
+    if "--try" in argv and ui.c.tray:                   # the Pen page's try-out area with a scribble in it (spec 023)
+        x, y, w, h = ui.c.tray
+        to = ui.tryout
+        to.strokes[:] = penink.scribble(w, h)
+        cr.save()
+        cr.translate(x, y)
+        cr.rectangle(0, 0, w, h)
+        cr.clip()
+        penstyle.Ink(to.style, to.ppm, to.color).paint(cr, to.strokes)
+        cr.restore()
     if out != "-":                                      # "-": no file (the tests read the surface)
         surf.write_to_png(out)
     if "--markers" in argv:

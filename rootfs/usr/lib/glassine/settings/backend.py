@@ -259,12 +259,13 @@ def fluid_paint(f):
     return "gc16" if f == "calm" else "gc16-" + FLUID_LV[f]
 FREEZES = ("off", "auto", "always")
 # Pen (spec 023): the default ink where no app or ink area sets a brush: eink.conf's
-# @pen=pen|brush|calligraphy and @pen_width=MM @pen_soft=PCT @pen_nib=PCT @pen_angle=DEG
-# (glassine-epdd-desktop, epd-penstyle.h). width: mm at full pressure; soft, nib: percent;
+# @pen=pen|brush|charcoal|calligraphy and @pen_width=MM @pen_soft=PCT @pen_density=PCT @pen_nib=PCT
+# @pen_angle=DEG (glassine-epdd-desktop, epd-penstyle.h; the painter of finished strokes: glassine_ui.penstyle).
+# width: mm at full pressure; soft, density: percent (charcoal's edge and body); nib: percent;
 # angle: the nib's slope on the page, degrees counter-clockwise from horizontal
-PEN_KINDS = ("pen", "brush", "calligraphy")
-PEN_DEFAULT = {"kind": "pen", "width": 0.8, "soft": 50, "nib": 35, "angle": 45}
-PEN_RANGE = {"width": (0.3, 3.0), "soft": (0, 100), "nib": (10, 100), "angle": (0, 180)}
+PEN_KINDS = ("pen", "brush", "charcoal", "calligraphy")
+PEN_DEFAULT = {"kind": "pen", "width": 0.8, "soft": 50, "density": 100, "nib": 35, "angle": 45}
+PEN_RANGE = {"width": (0.3, 3.0), "soft": (0, 100), "density": (20, 100), "nib": (10, 100), "angle": (0, 180)}
 
 
 def pen_of(get):
@@ -729,7 +730,7 @@ class Base:
 
     # the desktop GPU switch (both backends; open_apps is theirs)
     def set_pen(self, **kv):
-        """a Pen row (kind, width, soft, nib, angle); the first change also names the kind"""
+        """a Pen row (kind, width, soft, density, nib, angle); the first change also names the kind"""
         self.pen.update(kv)
         self.changed()
     def arm_desk(self):

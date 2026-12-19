@@ -364,13 +364,15 @@ def phase(be, x):
 
 
 # Pen (spec 023): the default ink where no app or ink area sets a brush (backend.PEN_*)
-PEN_OPTS = [("pen", "Pen"), ("brush", "Brush"), ("calligraphy", "Calligraphy")]
+PEN_OPTS = [("pen", "Pen"), ("brush", "Brush"), ("charcoal", "Charcoal"), ("calligraphy", "Calligraphy")]
 PEN_SUB = {"pen": "A hard, round line, thinner when you press lightly",
-           "brush": "A soft-edged line: thinner when you press lightly",
+           "brush": "A fine point that swells and fades out, as a brush's hairs touch and leave the paper",
+           "charcoal": "A grainy line with a soft, speckled edge",
            "calligraphy": "A flat nib: thick across it, thin along it"}
 PEN_WIDTHS = [(round(v / 10, 1), "%.1f mm" % (v / 10)) for v in list(range(4, 13)) + [14, 16, 18, 20]]
 PEN_SOFT = [(20, "Firm"), (50, "Medium"), (80, "Soft")]
 PEN_SOFT_SUB = {20: "A crisp edge with a little fade", 50: "The edge fades over half the line", 80: "Mostly fade: a spray-like line"}
+PEN_DENSITIES = [(v, "%d %%" % v) for v in range(20, 101, 10)]
 PEN_NIBS = [(20, "Broad"), (35, "Medium"), (60, "Round")]
 PEN_NIB_SUB = {20: "A wide, flat nib: the line along it is a fifth as thick", 35: "A flat nib: a third",
                60: "A nearly round nib: little contrast"}
@@ -939,15 +941,16 @@ def build(ui, be):
         pen = be.pen
         d = be.display()
         ppm = d["density"] / d["factor"] if d and d.get("density") and d.get("factor") else PEN_PPM
-        add(B.Note("The ink where an app sets no pen of its own. Apps that do keep theirs. "
-                   "A change applies to the next stroke."))
+        add(B.Note("The ink for apps that set no pen of their own, from the next stroke on."))
         add(penink.PenSample(pen, ppm))
-        add(B.Head("Stroke"))
+        add(penink.PenTray(ui.tryout, pen, ppm))
         add(B.Segments("Kind", PEN_SUB[pen["kind"]], PEN_OPTS, pen["kind"], lambda v: be.set_pen(kind=v)))
         add(B.Stepper("Width", "The line at full pressure", PEN_WIDTHS, pen["width"], lambda v: be.set_pen(width=v)))
-        if pen["kind"] == "brush":
+        if pen["kind"] == "charcoal":
             sv = snap(PEN_SOFT, pen["soft"])
             add(B.Segments("Softness", PEN_SOFT_SUB[sv], PEN_SOFT, sv, lambda v: be.set_pen(soft=v)))
+            add(B.Stepper("Density", "How much of the line is ink: the rest is grain", PEN_DENSITIES,
+                          snap(PEN_DENSITIES, pen["density"]), lambda v: be.set_pen(density=v)))
         elif pen["kind"] == "calligraphy":
             nv = snap(PEN_NIBS, pen["nib"])
             add(B.Segments("Nib", PEN_NIB_SUB[nv], PEN_NIBS, nv, lambda v: be.set_pen(nib=v)))
