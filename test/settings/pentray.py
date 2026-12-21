@@ -1,8 +1,8 @@
-"""Pen > Try it here (spec 023 FR-015): the page's try-out area is a GTK widget of the type name the session's
-ink module announces (GlassinePenTray), the only one Settings has, placed where the page leaves its hole,
-hidden (and its strokes forgotten) when another page is shown. The pen writes in it, a finger does not; a
-stroke being written is drawn without the end taper, the lifted one with it; the page's own points are
-untouched by the painting. Run under a display server:
+"""Pen > Try it here (spec 023 FR-015): the page's try-out area is a GTK widget (PenTray), the only ink area
+Settings announces (glassine_ui.ink.Areas), placed where the page leaves its hole, hidden (and its strokes
+forgotten) when another page is shown. The pen writes in it, a finger does not; a stroke being written is drawn
+without the end taper, the lifted one with it; the page's own points are untouched by the painting. The points
+the toolkit merged between two frames (a motion event's history) are all kept. Run under a display server:
     DISPLAY=:N GDK_BACKEND=x11 python3 pentray.py REPO
 Exit 1 on a failed check."""
 import copy
@@ -33,8 +33,8 @@ def pump(n=30):
         GLib.usleep(5000)
 
 
-check(os.environ.get("GLASSINE_INK_WIDGETS") == "GlassinePenTray", "the ink module is told Settings' only canvas widget")
-check(settings.child_env().get("GLASSINE_INK_WIDGETS") is None, "... and a program Settings starts is not")
+check(settings.child_env().get("GLASSINE_INK_WIDGETS") == os.environ.get("GLASSINE_INK_WIDGETS"),
+      "a program Settings starts gets the session's ink areas list, none of Settings'")
 
 be = backend.Demo()
 app = Gtk.Application(application_id="org.glassine.SettingsPenTrayTest")
@@ -42,10 +42,10 @@ app.register(None)
 ui = A.UI(be, lambda: win.redraw())
 win = A.Window(app, ui)
 win.set_default_size(702, 884)
-win.show_all()
+win.present()
 pump()
 tray = win.tray
-check(type(tray).__gtype__.name == "GlassinePenTray", "the widget's type name is GlassinePenTray")
+check(win.areas.rects() == [], "no ink area before the Pen page")
 check(not tray.get_visible(), "no try-out area on the first page")
 ui.go("pen")
 win.redraw()
@@ -53,9 +53,11 @@ pump(40)
 check(ui.c.tray is not None and tray.get_visible(), "the Pen page: the area is there")
 z = win.z
 x, y, w, h = [int(round(v * z)) for v in ui.c.tray]
-a = tray.get_allocation()
-ax, ay = tray.translate_coordinates(win, 0, 0)         # in the window (the overlay places it by margins)
-check((ax, ay, a.width, a.height) == (x, y, w, h), "placed on the page's hole: %s vs %s" % ((ax, ay, a.width, a.height), (x, y, w, h)))
+ok, bounds = tray.compute_bounds(win.area)         # (the overlay places it by margins)
+check(ok and (round(bounds.get_x()), round(bounds.get_y()), tray.get_width(), tray.get_height()) == (x, y, w, h),
+      "placed on the page's hole: %s vs %s" % ((bounds.get_x(), bounds.get_y(), tray.get_width(), tray.get_height()), (x, y, w, h)))
+r = win.areas.rects()
+check(len(r) == 1 and r[0][2:] == (w, h), "its area is the window's ink area: %s" % (r,))
 
 
 def ev(px, py, press=0.5, touch=False, button=1):
@@ -78,7 +80,7 @@ check(live is ui.tryout.strokes[0], "the stroke under the pen is the live one")
 def paint():
     s = cairo.ImageSurface(cairo.FORMAT_ARGB32, max(w, 1), max(h, 1))
     cr = cairo.Context(s)
-    tray.on_draw(tray, cr)
+    tray.on_draw(tray, cr, w, h)
     s.flush()
     return s
 
@@ -97,32 +99,34 @@ ui.tryout.clear()
 check(ui.tryout.strokes == [], "Clear")
 tray.on_press(tray, ev(10, 10, 0.5))
 tray.on_release(tray, ev(10, 10, 0.5))
-# through GTK's own dispatch (a window with the real event mask and no compression), not the handlers called by hand:
-# a long stroke of motion events (no button state in them: a tablet tool's motion) ends with every point
-check(bool(tray.get_events() & Gdk.EventMask.POINTER_MOTION_MASK), "the area asks for every pointer motion, not only with a button")
-tray.get_window().set_event_compression(False)
-seat = Gdk.Display.get_default().get_default_seat()
-dev = seat.get_pointer()
+# the motion event as GTK 4 hands it: the points merged between frames in its history, then the live one
+OFF = 5.0                                              # the widget's origin in the surface
+X, Y, PR = int(Gdk.AxisUse.X), int(Gdk.AxisUse.Y), int(Gdk.AxisUse.PRESSURE)
 
 
-def gev(kind, px, py, **kw):
-    e = Gdk.Event.new(kind)
-    e.window = tray.get_window()
-    e.send_event = True
-    e.x, e.y, e.time = float(px), float(py), 0
-    e.set_device(dev)
-    for k, v in kw.items():
-        setattr(e, k, v)
-    return e
+def motion(i, hist):
+    def axes(px, py, pr):
+        a = [0.0] * 12
+        a[X], a[Y], a[PR] = px + OFF, py + OFF, pr
+        return a
+    dev = types.SimpleNamespace(get_source=lambda: Gdk.InputSource.PEN)
+    px, py = 10 + 3 * i, 10 + 30 * (i % 5) / 5.0
+    e = types.SimpleNamespace(get_history=lambda: [types.SimpleNamespace(time=t, axes=axes(10 + 3 * t, 10 + 30 * (t % 5) / 5.0, 0.4)) for t in hist],
+                              get_position=lambda: (px + OFF, py + OFF), get_axis=lambda ax: (True, 0.5),
+                              get_device=lambda: dev, get_time=lambda: i)
+    tray.controller_motion(types.SimpleNamespace(get_current_event=lambda: e), px, py)
 
 
 ui.tryout.clear()
-Gtk.main_do_event(gev(Gdk.EventType.BUTTON_PRESS, 10, 10, button=1))
-for i in range(1, 120):
-    Gtk.main_do_event(gev(Gdk.EventType.MOTION_NOTIFY, 10 + 3 * i, 10 + 30 * (i % 5) / 5.0))
-Gtk.main_do_event(gev(Gdk.EventType.BUTTON_RELEASE, 10 + 3 * 120, 40, button=1))
+tray.on_press(tray, ev(10, 10, 0.5))
+motion(40, range(1, 40))                               # 39 merged points, then the live one
+motion(80, range(41, 80))
+motion(81, [])                                         # a frame with nothing merged
+tray.on_release(tray, ev(10 + 3 * 81, 10 + 30 * (81 % 5) / 5.0, 0.5))
 n = [len(st) for st in ui.tryout.strokes]
-check(n == [121], "a stroke of 120 motion events ends with all of them (+ the lift): %s" % n)
+check(n == [82], "a stroke of 81 motion points ends with all of them (history + live): %s" % n)
+st = ui.tryout.strokes[0]
+check(abs(st[7][0] - (10 + 3 * 7) / z) < 1e-9 and st[7][2] == 0.4, "a history point: its own place (the surface offset taken out) and pressure")
 check(tray.cur is None, "... and is lifted")
 ui.go("appearance")
 win.redraw()

@@ -151,10 +151,24 @@ python3 /t/updnotice.py $P || fail=1
 Xvfb :91 -screen 0 1872x1872x24 -nolisten tcp >/dev/null 2>&1 &
 xv=$!
 for i in $(seq 50); do [ -e /tmp/.X11-unix/X91 ] && break; sleep 0.2; done
-DISPLAY=:91 GDK_BACKEND=x11 GDK_SCALE=2 GDK_DPI_SCALE=1.5 timeout -s KILL 300 python3 /t/dpi.py $P 2>/out/err.txt || { fail=1; cat /out/err.txt; }
-DISPLAY=:91 GDK_BACKEND=x11 timeout -s KILL 120 python3 /t/accounts_im.py $P 2>/out/err.txt || { fail=1; cat /out/err.txt; }
-DISPLAY=:91 GDK_BACKEND=x11 timeout -s KILL 120 python3 /t/pentray.py $P 2>/out/err.txt || { fail=1; cat /out/err.txt; }
+DISPLAY=:91 GDK_BACKEND=x11 GDK_SCALE=2 GDK_DPI_SCALE=1.5 GSK_RENDERER=cairo timeout -s KILL 300 python3 /t/dpi.py $P 2>/out/err.txt || { fail=1; cat /out/err.txt; }
+DISPLAY=:91 GDK_BACKEND=x11 GDK_SCALE=2 GDK_DPI_SCALE=1.5 timeout -s KILL 300 python3 /t/dpi_setup.py $P 2>/out/err.txt || { fail=1; cat /out/err.txt; }
+DISPLAY=:91 GDK_BACKEND=x11 GSK_RENDERER=cairo timeout -s KILL 120 python3 /t/accounts_im.py $P 2>/out/err.txt || { fail=1; cat /out/err.txt; }
+DISPLAY=:91 GDK_BACKEND=x11 GSK_RENDERER=cairo timeout -s KILL 120 python3 /t/pentray.py $P 2>/out/err.txt || { fail=1; cat /out/err.txt; }
 kill $xv 2>/dev/null
+# Settings on a fractional output scale (spec 024): a headless sway, the window drawn on the output's own pixels
+mkdir -p /tmp/xdg && chmod 700 /tmp/xdg
+frac() {        # frac MODE SCALE [report]; fractional.py takes REPO SHOT MODE SCALE
+    printf 'output HEADLESS-1 mode %s scale %s\n' "$1" "$2" > /tmp/sway.conf
+    rm -f /tmp/xdg/wayland-1 /tmp/xdg/wayland-1.lock
+    XDG_RUNTIME_DIR=/tmp/xdg WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman sway -c /tmp/sway.conf >/tmp/sway.log 2>&1 &
+    sw=$!
+    for i in $(seq 50); do [ -e /tmp/xdg/wayland-1 ] && break; sleep 0.2; done
+    XDG_RUNTIME_DIR=/tmp/xdg WAYLAND_DISPLAY=wayland-1 GDK_BACKEND=wayland GSK_RENDERER=cairo timeout -s KILL 180 python3 /t/fractional.py $P /out/fractional-$2.png "$1" "$2" ${3:-} 2>/out/err.txt || { fail=1; cat /out/err.txt; tail -5 /tmp/sway.log; }
+    kill $sw 2>/dev/null; wait $sw 2>/dev/null
+}
+frac 1872x1400 1.6
+frac 1872x1404 1.608333 report
 # Settings opened on the page Home asks for (glassine-shell launch org.glassine.Settings new updates)
 for t in ${THEMES:-white}; do
     python3 $S --demo --render /out/shots/$t-start-updates.png --page pkg-updates --theme $t 2>/out/err.txt || { echo "FAIL $t pkg-updates"; cat /out/err.txt; fail=1; }

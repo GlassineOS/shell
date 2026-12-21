@@ -8,21 +8,10 @@ import os
 
 GDK_DPI_SCALE = os.environ.pop("GDK_DPI_SCALE", None)
 
-# The session's GTK module (glassine-ink, spec 003) announces the ink areas of the canvas widgets it
-# knows by type name: Settings' only one is the Pen page's try-out area (spec 023). The list replaces the
-# module's default, so it is Settings' own and not for the programs it starts.
-INK_WIDGETS = "GlassinePenTray"
-INK_WIDGETS_WAS = os.environ.get("GLASSINE_INK_WIDGETS")
-os.environ["GLASSINE_INK_WIDGETS"] = INK_WIDGETS
-
 
 def child_env():
-    """the environment for a program Settings starts: its own text scale back, the ink areas' list as it was"""
+    """the environment for a program Settings starts: its own text scale back"""
     env = dict(os.environ)
     if GDK_DPI_SCALE is not None:
         env["GDK_DPI_SCALE"] = GDK_DPI_SCALE
-    if INK_WIDGETS_WAS is None:
-        env.pop("GLASSINE_INK_WIDGETS", None)
-    else:
-        env["GLASSINE_INK_WIDGETS"] = INK_WIDGETS_WAS
     return env

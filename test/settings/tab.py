@@ -5,7 +5,7 @@ import sys
 import cairo
 import gi
 
-gi.require_version("Gdk", "3.0")
+gi.require_version("Gdk", "4.0")
 from gi.repository import Gdk  # noqa: E402
 
 sys.path.insert(0, sys.argv[1] + "/rootfs/usr/lib/glassine")
@@ -30,10 +30,7 @@ def draw():
 
 
 def key(name):
-    ev = Gdk.Event.new(Gdk.EventType.KEY_PRESS)
-    ev.keyval = Gdk.keyval_from_name(name)
-    ev.state = 0
-    return A.Window.on_key(Win(), None, ev)
+    return A.Window.on_key(Win(), None, Gdk.keyval_from_name(name), 0, 0)
 
 
 draw()
@@ -70,10 +67,7 @@ def size(W, H, page):
 
 
 def keyed(name, shift=False):
-    ev = Gdk.Event.new(Gdk.EventType.KEY_PRESS)
-    ev.keyval = Gdk.keyval_from_name(name)
-    ev.state = Gdk.ModifierType.SHIFT_MASK if shift else 0
-    return A.Window.on_key(Win(), None, ev)
+    return A.Window.on_key(Win(), None, Gdk.keyval_from_name(name), 0, Gdk.ModifierType.SHIFT_MASK if shift else 0)
 
 
 def focus_on(pred):

@@ -1,7 +1,7 @@
 """Accounts (spec 014 FR-040): the drawn fields reach the system's keyboard through the
 window's input method with their purpose (an address, a user name, a password: private),
 and what the keyboard commits lands in the focused field. Run under a display server:
-    DISPLAY=:N GDK_BACKEND=x11 python3 accounts_im.py REPO
+    DISPLAY=:N GDK_BACKEND=x11 GSK_RENDERER=cairo python3 accounts_im.py REPO
 Exit 1 on a failed check."""
 import sys
 
@@ -31,7 +31,7 @@ app = Gtk.Application(application_id="org.glassine.SettingsImTest")
 app.register(None)
 ui = A.UI(be, lambda: win.redraw())
 win = A.Window(app, ui)
-win.show_all()
+win.present()
 pump()
 check(win.im is not None, "the window has an input method once shown")
 ui.go("accounts")
@@ -59,7 +59,8 @@ ui.acc.escape()
 check(win.im_purpose is None and not ui.typing(), "Escape: the field lets the keyboard go")
 ui.go("wifi")
 check(win.im_purpose is None, "other pages: no input method focus")
-# a status change in a real window: only its row is queued (FR-003)
+# a status change in a real window: one repaint of the widget, at once (FR-003; GTK 4 has no rectangle to queue, the
+# compositor's damage is what changed in the picture)
 ui.go("accounts")
 import time
 end = time.monotonic() + 10
@@ -68,11 +69,11 @@ while ("nc" not in ui.acc.rows or win.pending) and time.monotonic() < end:
     time.sleep(0.02)
 queued = []
 full = []
-win.area.queue_draw_area = lambda *a: queued.append(a)
+win.area.queue_draw = lambda *a: queued.append(a)
 win.redraw = lambda: full.append(1)
 ui.redraw = win.redraw
 ui.acc.s._set_status("nc", {"state": "synced", "words": "Synced just now", "action": "sync-now"})
-check(len(queued) == 1 and not full, "a status change in the window: only its row (%r, %d full)" % (queued, len(full)))
+check(len(queued) == 1 and not full, "a status change in the window: one repaint of the drawing, not the burst of a full redraw (%r, %d full)" % (queued, len(full)))
 win.destroy()
 pump()
 sys.exit(fail)

@@ -86,7 +86,7 @@ def gdk_monitors():
     """the display server's monitors [{x, y, w_mm, h_mm}] (logical position), None: no display"""
     try:
         import gi
-        gi.require_version("Gdk", "3.0")
+        gi.require_version("Gdk", "4.0")
         from gi.repository import Gdk
     except (ImportError, ValueError):
         return None
@@ -94,8 +94,9 @@ def gdk_monitors():
     if d is None:
         return None
     r = []
-    for i in range(d.get_n_monitors()):
-        m = d.get_monitor(i)
+    ms = d.get_monitors()
+    for i in range(ms.get_n_items()):
+        m = ms.get_item(i)
         g = m.get_geometry()
         r.append(dict(x=g.x, y=g.y, w_mm=m.get_width_mm(), h_mm=m.get_height_mm()))
     return r
