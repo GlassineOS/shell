@@ -3,6 +3,9 @@
 //! touch, pointer, keyboard and the output's fractional scale. The program draws every device
 //! pixel; only what changed between two pictures is reported to the compositor, and nothing is
 //! when nothing did (on e-ink every report is a refresh). Touch is enough for everything.
+mod clipboard;
+mod pen;
+
 use smithay_client_toolkit::reexports::calloop::{
     ping,
     timer::{TimeoutAction, Timer},
@@ -11,6 +14,7 @@ use smithay_client_toolkit::reexports::calloop::{
 use smithay_client_toolkit::reexports::calloop_wayland_source::WaylandSource;
 use smithay_client_toolkit::{
     compositor::{CompositorHandler, CompositorState},
+    data_device_manager::DataDeviceManagerState,
     delegate_compositor, delegate_keyboard, delegate_output, delegate_pointer, delegate_registry, delegate_seat, delegate_shm,
     delegate_touch, delegate_xdg_shell, delegate_xdg_window,
     output::{OutputHandler, OutputState},
@@ -72,6 +76,29 @@ pub trait App {
     fn key(&mut self, k: Key) -> bool;
     /// [`Waker::wake`] was called
     fn wake(&mut self) -> bool;
+    /// the outputs, before the first picture and when they change
+    fn outputs(&mut self, _: &[Output]) {}
+    /// a text to put on the clipboard, after a tap or a key
+    fn copied(&mut self) -> Option<String> { None }
+    /// where the pen writes on the picture drawn last (window units): there it gives strokes, not taps
+    fn ink_area(&self) -> Option<(f64, f64, f64, f64)> { None }
+    fn ink(&mut self, _: Ink) {}
+    /// draws only the ink again, over the last picture
+    fn draw_ink(&mut self, _: &cairo::ImageSurface, _: &Frame) {}
+}
+
+/// The pen in the ink area: x, y (window units) and pressure (0 to 1).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Ink { Down(f64, f64, f64), Move(f64, f64, f64), Up }
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Output {
+    /// its place among the others, logical px
+    pub at: (i32, i32),
+    /// 0: not known
+    pub mm: (i32, i32),
+    /// the window is on it
+    pub here: bool,
 }
 
 /// Wakes the program from another thread.
@@ -104,7 +131,18 @@ struct State<A: App> {
     frac: u32,
     int_scale: i32,
     dirty: bool,
+    /// only the ink is
+    dirty_ink: bool,
     frame_pending: bool,
+    /// the last tap's or key's, which the clipboard asks for
+    serial: u32,
+    compositor: CompositorState,
+    clipboard: clipboard::Clipboard,
+    tablets: pen::Tablets,
+    ink: pen::InkArea,
+    /// the stroke is ink
+    writing: bool,
+    outputs: Vec<Output>,
     keyboard: Option<wl_keyboard::WlKeyboard>,
     pointer: Option<wl_pointer::WlPointer>,
     touch: Option<wl_touch::WlTouch>,
@@ -168,6 +206,34 @@ impl<A: App + 'static> State<A> {
             self.draw();
         }
     }
+    fn redraw_ink(&mut self) {
+        self.dirty_ink = true;
+        if !self.frame_pending {
+            self.draw();
+        }
+    }
+
+    fn tell_outputs(&mut self) {
+        let on = self.output.clone().or_else(|| self.output_state.outputs().next());
+        let l: Vec<Output> = self.output_state.outputs().filter_map(|o| {
+            let i = self.output_state.info(&o)?;
+            Some(Output { at: i.logical_position.unwrap_or(i.location), mm: i.physical_size, here: on.as_ref() == Some(&o) })
+        }).collect();
+        if l != self.outputs {
+            self.app.outputs(&l);
+            self.outputs = l;
+        }
+    }
+
+    /// after a tap or a key
+    fn acted(&mut self, again: bool) {
+        if let Some(t) = self.app.copied() {
+            self.clipboard.copy(t, self.serial, &self.qh);
+        }
+        if again {
+            self.redraw();
+        }
+    }
 
     fn free_buffer(&mut self, w: i32, h: i32) -> Option<usize> {
         if self.px != (w, h) {
@@ -189,16 +255,22 @@ impl<A: App + 'static> State<A> {
         let s = self.scale();
         let (w, h) = (((lw as f64 * s).round() as i32).max(1), ((lh as f64 * s).round() as i32).max(1));
         let Some(i) = self.free_buffer(w, h) else { return };
-        self.dirty = false;
+        // with the last picture there, ink alone is drawn over a copy of it
+        let only_ink = !std::mem::take(&mut self.dirty) && self.shown.is_some();
+        self.dirty_ink = false;
         let frame = Frame { scale: s, output: self.output_key() };
         let stride = w as usize * 4;
         let len = stride * h as usize;
         let old = self.shown.map(|j| self.pool.raw_data_mut(&self.bufs[j].slot()).as_ptr());
         let Some(px) = self.bufs[i].canvas(&mut self.pool) else { return };
+        if let (true, Some(p)) = (only_ink, old) {
+            // SAFETY: another slot of the same mapping, which nothing writes to while it is shown
+            px[..len].copy_from_slice(unsafe { std::slice::from_raw_parts(p, len) });
+        }
         {
             // SAFETY: the surface is gone before the pool's memory moves or is used again
             let Ok(to) = (unsafe { cairo::ImageSurface::create_for_data_unsafe(px.as_mut_ptr(), cairo::Format::Rgb24, w, h, stride as i32) }) else { return };
-            self.app.draw(&to, &frame);
+            if only_ink { self.app.draw_ink(&to, &frame) } else { self.app.draw(&to, &frame) }
             to.finish();
         }
         // SAFETY: another slot of the same mapping, which nothing writes to while it is shown
@@ -206,6 +278,7 @@ impl<A: App + 'static> State<A> {
             None => Some((0, 0, w, h)),
             Some(o) => changed(o, &px[..len], stride),
         };
+        self.sync_ink_area();
         let Some((dx, dy, dw, dh)) = part else { return };
         let surface = self.window.wl_surface().clone();
         if let Some(v) = &self.viewport {
@@ -236,9 +309,8 @@ impl<A: App + 'static> State<A> {
                 None => return,
             },
         };
-        if self.app.key(k) {
-            self.redraw();
-        }
+        let again = self.app.key(k);
+        self.acted(again);
     }
 
     // The toolkit's own repeat panics when a keyboard goes away while one of its keys is held (the
@@ -259,22 +331,41 @@ impl<A: App + 'static> State<A> {
         self.held = timer.ok().map(|t| (e.raw_code, t));
     }
 
-    fn down(&mut self, id: i32, p: (f64, f64)) {
-        if self.finger.is_none() {
-            self.finger = Some((id, p));
-            self.app.press(p.0, p.1);
+    fn down(&mut self, id: i32, p: (f64, f64)) { self.down_with(id, p, None) }
+    /// `ink`: the pressure of what can write
+    fn down_with(&mut self, id: i32, p: (f64, f64), ink: Option<f64>) {
+        if self.finger.is_some() {
+            return;
+        }
+        self.finger = Some((id, p));
+        match ink.filter(|_| self.writes_at(p)) {
+            Some(pr) => {
+                self.writing = true;
+                self.app.ink(Ink::Down(p.0, p.1, pr));
+                self.redraw_ink();
+            }
+            None => self.app.press(p.0, p.1),
         }
     }
-    fn moved(&mut self, id: i32, p: (f64, f64)) {
+    fn moved(&mut self, id: i32, p: (f64, f64)) { self.moved_with(id, p, 1.0) }
+    fn moved_with(&mut self, id: i32, p: (f64, f64), pressure: f64) {
         if let Some(f) = self.finger.as_mut().filter(|f| f.0 == id) {
             f.1 = p;
+            if self.writing {
+                self.app.ink(Ink::Move(p.0, p.1, pressure));
+                self.redraw_ink();
+            }
         }
     }
     fn up(&mut self, id: i32) {
         if let Some((_, p)) = self.finger.filter(|f| f.0 == id) {
             self.finger = None;
-            if self.app.release(p.0, p.1) {
-                self.redraw();
+            if std::mem::take(&mut self.writing) {
+                self.app.ink(Ink::Up);
+                self.redraw_ink();
+            } else {
+                let again = self.app.release(p.0, p.1);
+                self.acted(again);
             }
         }
     }
@@ -289,13 +380,14 @@ impl<A: App + 'static> CompositorHandler for State<A> {
     fn transform_changed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: wl_output::Transform) {}
     fn frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: u32) {
         self.frame_pending = false;
-        if self.dirty {
+        if self.dirty || self.dirty_ink {
             self.draw();
         }
     }
     fn surface_enter(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, o: &wl_output::WlOutput) {
         let before = self.output_key();
         self.output = Some(o.clone());
+        self.tell_outputs();
         if self.output_key() != before {
             self.redraw();
         }
@@ -305,8 +397,8 @@ impl<A: App + 'static> CompositorHandler for State<A> {
 
 impl<A: App + 'static> OutputHandler for State<A> {
     fn output_state(&mut self) -> &mut OutputState { &mut self.output_state }
-    fn new_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
-    fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) {}
+    fn new_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) { self.tell_outputs() }
+    fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_output::WlOutput) { self.tell_outputs() }
     fn output_destroyed(&mut self, _: &Connection, _: &QueueHandle<Self>, o: wl_output::WlOutput) {
         if self.output.as_ref() == Some(&o) {
             self.output = None;
@@ -331,6 +423,11 @@ impl<A: App + 'static> SeatHandler for State<A> {
     fn seat_state(&mut self) -> &mut SeatState { &mut self.seat_state }
     fn new_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, _: wl_seat::WlSeat) {}
     fn new_capability(&mut self, _: &Connection, qh: &QueueHandle<Self>, seat: wl_seat::WlSeat, cap: Capability) {
+        // (here, not in new_seat: that is not called for a seat which was there before the window)
+        self.tablets.seat(&seat, qh);
+        if self.clipboard.device.is_none() {
+            self.clipboard.device = self.clipboard.manager.as_ref().map(|m| m.get_data_device(qh, &seat));
+        }
         match cap {
             Capability::Keyboard if self.keyboard.is_none() => {
                 self.keyboard = self.seat_state.get_keyboard(qh, &seat, None).ok();
@@ -357,7 +454,8 @@ impl<A: App + 'static> SeatHandler for State<A> {
 impl<A: App + 'static> KeyboardHandler for State<A> {
     fn enter(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_keyboard::WlKeyboard, _: &wl_surface::WlSurface, _: u32, _: &[u32], _: &[Keysym]) {}
     fn leave(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_keyboard::WlKeyboard, _: &wl_surface::WlSurface, _: u32) { self.let_go() }
-    fn press_key(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_keyboard::WlKeyboard, _: u32, e: KeyEvent) {
+    fn press_key(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_keyboard::WlKeyboard, serial: u32, e: KeyEvent) {
+        self.serial = serial;
         self.hold(&e);
         self.key(e);
     }
@@ -379,7 +477,10 @@ impl<A: App + 'static> KeyboardHandler for State<A> {
 }
 
 impl<A: App + 'static> TouchHandler for State<A> {
-    fn down(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_touch::WlTouch, _: u32, _: u32, _: wl_surface::WlSurface, id: i32, p: (f64, f64)) { self.down(id, p) }
+    fn down(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_touch::WlTouch, serial: u32, _: u32, _: wl_surface::WlSurface, id: i32, p: (f64, f64)) {
+        self.serial = serial;
+        self.down(id, p)
+    }
     fn up(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_touch::WlTouch, _: u32, _: u32, id: i32) { self.up(id) }
     fn motion(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_touch::WlTouch, _: u32, id: i32, p: (f64, f64)) { self.moved(id, p) }
     fn shape(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_touch::WlTouch, _: i32, _: f64, _: f64) {}
@@ -392,7 +493,10 @@ impl<A: App + 'static> PointerHandler for State<A> {
         const LEFT: u32 = 0x110;
         for e in events.iter().filter(|e| &e.surface == self.window.wl_surface()).cloned().collect::<Vec<_>>() {
             match e.kind {
-                PointerEventKind::Press { button: LEFT, .. } => self.down(-1, e.position),
+                PointerEventKind::Press { button: LEFT, serial, .. } => {
+                    self.serial = serial;
+                    self.down_with(-1, e.position, Some(1.0));
+                }
                 PointerEventKind::Motion { .. } => self.moved(-1, e.position),
                 PointerEventKind::Release { button: LEFT, .. } => self.up(-1),
                 _ => {}
@@ -472,6 +576,14 @@ pub fn run<A: App + 'static>(title: &str, app_id: &str, make: impl FnOnce(Waker)
     window.set_app_id(app_id);
     let mut s = State {
         app: make(Waker(ping)),
+        dirty_ink: false,
+        serial: 0,
+        clipboard: clipboard::Clipboard::new(DataDeviceManagerState::bind(&globals, &qh).ok()),
+        tablets: pen::Tablets::new(bind(&globals, &qh)),
+        ink: pen::InkArea::new(bind(&globals, &qh), window.wl_surface(), &qh),
+        writing: false,
+        outputs: Vec::new(),
+        compositor,
         registry_state: RegistryState::new(&globals),
         seat_state: SeatState::new(&globals, &qh),
         output_state: OutputState::new(&globals, &qh),
@@ -501,6 +613,11 @@ pub fn run<A: App + 'static>(title: &str, app_id: &str, make: impl FnOnce(Waker)
     };
     // the outputs first: their scale is the first picture's
     queue.roundtrip(&mut s).map_err(|e| e.to_string())?;
+    // a pen may be all there is
+    for seat in s.seat_state.seats().collect::<Vec<_>>() {
+        s.tablets.seat(&seat, &qh);
+    }
+    s.tell_outputs();
     s.window.commit();
     WaylandSource::new(conn, queue).insert(handle).map_err(|e| e.to_string())?;
     while !s.exit {

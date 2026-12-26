@@ -25,6 +25,10 @@ mod hand {
 
 // ---- values ----
 
+/// the voices, in the colours of this machine's screen
+pub fn themes() -> &'static [crate::theme::Theme] { if glassine_ui::scheme() == "paper" { crate::theme::PAPER } else { crate::theme::EINK } }
+pub fn theme(name: &str) -> &'static crate::theme::Theme { themes().iter().find(|t| t.name == name).unwrap_or(&themes()[0]) }
+
 pub fn color(s: &str) -> Option<Rgba> {
     let s = s.trim();
     if let Some(h) = s.strip_prefix('#') {
@@ -417,13 +421,46 @@ pub struct T<'a> {
 
 struct Laid { lo: pango::Layout, lh: Option<f64>, size: i32 }
 
+thread_local! {
+    /// is text set in the person's own handwriting, and how large it is where it stands in for a family
+    static AUTOGRAPH: std::cell::RefCell<Option<std::collections::HashMap<String, f64>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// before every picture: the font may be made anew at any time
+pub fn set_autograph(on: bool) { AUTOGRAPH.set(on.then(Default::default)) }
+
+/// the mean height of five small letters at 100 px
+fn small_height(cr: &Context, family: &str) -> f64 {
+    let lo = pangocairo::functions::create_layout(cr);
+    let mut d = pango::FontDescription::new();
+    d.set_family(family);
+    d.set_absolute_size(100.0 * pango::SCALE as f64);
+    lo.set_font_description(Some(&d));
+    ["x", "n", "o", "e", "a"].iter().map(|c| { lo.set_text(c); lo.extents().0.height() as f64 }).sum::<f64>() / 5.0
+}
+
+/// Autograph's size for a text in `family`: its small letters as high as the family's. None: the
+/// text keeps its family, as one of a fixed width always does.
+fn autograph(cr: &Context, family: &str) -> Option<f64> {
+    AUTOGRAPH.with_borrow_mut(|a| {
+        let m = a.as_mut().filter(|_| !family.to_lowercase().contains("mono"))?;
+        Some(*m.entry(family.into()).or_insert_with(|| {
+            let (a, b) = (small_height(cr, "Autograph"), small_height(cr, family));
+            if a > 0.0 && b > 0.0 { (b / a).clamp(0.8, 1.5) } else { 1.0 }
+        }))
+    })
+}
+
 fn layout(cr: &Context, s: &str, f: &str, o: &T) -> Laid {
     let sp = spec(f);
     let mut d = pango::FontDescription::new();
-    d.set_family(&sp.family);
-    d.set_absolute_size(glassine_ui::grown_px(sp.px) * pango::SCALE as f64);
-    d.set_weight(weight(o.weight.unwrap_or(sp.weight)));
-    if sp.italic {
+    let own = autograph(cr, &sp.family);
+    d.set_family(if own.is_some() { "Autograph" } else { &sp.family });
+    d.set_absolute_size(glassine_ui::grown_px(sp.px) * own.unwrap_or(1.0) * pango::SCALE as f64);
+    // it has one weight, thickened from bold on, and no italic: a hand's slant is its own
+    let w = o.weight.unwrap_or(sp.weight);
+    d.set_weight(weight(if own.is_some() && w > 500 { 700 } else { w }));
+    if sp.italic && own.is_none() {
         d.set_style(pango::Style::Italic);
     }
     let size = d.size();
@@ -598,7 +635,7 @@ pub fn icon(cr: &Context, name: &str, sz: f64, cx: f64, cy: f64, col: &str, scal
         src(cr, c);
         cr.set_line_width((sz / 12.0).max(1.5));
         cr.new_sub_path();
-        cr.arc(cx, cy, sz * 0.40, 0.0, 6.2832);
+        cr.arc(cx, cy, sz * 0.40, 0.0, std::f64::consts::TAU);
         let _ = cr.stroke();
         match name {
             "radio_button_unchecked" => return,

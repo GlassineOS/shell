@@ -54,6 +54,17 @@ STATES = {
         "words": P("kb-words"), **{"%s-%s" % (p, k): P(p, "@GLASSINE_DEMO_KB=" + k) for p in ("keyboard", "kb-langs", "kb-words")
                                    for k in ("empty", "no-opener", "unreadable", "layout-missing", "missing")},
     },
+    "appearance": {
+        "appearance": P("appearance"), "appearance-2": P("appearance", "--pp", "1"), "appearance-3": P("appearance", "--pp", "2"),
+        **{"appearance-%d" % i: P("appearance#%d" % i) for i in range(5)}, "autograph": P("appearance#1", "--font", "autograph"), "ui-size": P("appearance#2", "--ui-size", "120"),
+        **{"%s-%s" % (n, k): P(p, *a, "@GLASSINE_DEMO_SCREEN=" + k) for k in ("unknown", "set", "elsewhere")
+           for n, p, a in (("app", "appearance#2", ()), ("app-6", "appearance#6", ()), ("size", "screen-size", ()), ("size-ppm", "screen-size", ("--ppm", "3,7")), ("size-bad", "screen-size", ("--ppm", "0.2", "--done")))},
+    },
+    "pen": {
+        "pen": P("pen"), "pen-2": P("pen", "--pp", "1"),
+        **{"pen-" + n: P("pen", "--pen", v) for n, v in (("brush", "kind=brush,width=1.4"), ("fine", "kind=brush,width=0.4"), ("charcoal", "kind=charcoal,width=2,soft=80,density=60"),
+           ("coal", "kind=charcoal,width=1.2"), ("nib", "kind=calligraphy,width=1.6,nib=20,angle=40"), ("round", "kind=calligraphy,nib=60,angle=90"))},
+    },
     "gestures": {"gestures": P("gestures"), "gestures-1": P("gestures#1"), "g2Tap": P("gestures", "--pick", "g2Tap"), "g3Up": P("gestures", "--pick", "g3Up")},
     "system": {
         "storage": P("storage"), "about": P("about"), "about-0": P("about#0"), "about-1": P("about#1"),
@@ -79,7 +90,7 @@ def pixels(path):
 
 
 def small(n, most):
-    return n <= 50 and most <= 16 or n <= 200 and most <= 5
+    return n <= 1 or n <= 50 and most <= 16 or n <= 200 and most <= 5      # (one: a speck of charcoal)
 
 
 def one(job):
@@ -87,7 +98,7 @@ def one(job):
     v, st, z = job
     args = [a for a in chosen[st] if a[0] != "@"] + z + ["--theme", v]
     env = dict(a[1:].split("=", 1) for a in chosen[st] if a[0] == "@")
-    for k in ("GLASSINE_DEMO_DOTS", "GLASSINE_DEMO_KB", "GLASSINE_DEMO_UPDATE"):
+    for k in ("GLASSINE_DEMO_DOTS", "GLASSINE_DEMO_KB", "GLASSINE_DEMO_UPDATE", "GLASSINE_DEMO_SCREEN"):
         os.environ.pop(k, None)
     os.environ.update(env)
     name = "%s-%s-%s" % (v, st, "-".join(x for x in z if x[0] != "-"))

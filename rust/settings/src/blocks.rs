@@ -14,6 +14,8 @@ pub type Rect = (f64, f64, f64, f64);
 pub type Act = Rc<dyn Fn(&mut Ui)>;
 pub type At = Rc<dyn Fn(&mut Ui, f64, f64)>;
 pub type Arrow = Rc<dyn Fn(&mut Ui, i32)>;
+/// takes a new value, or a step
+type Set = Rc<dyn Fn(&mut Ui, i32)>;
 /// sets the choice with this index
 type Pick = Rc<dyn Fn(&mut Ui, usize)>;
 
@@ -41,6 +43,8 @@ pub struct Ctx<'a> {
     /// a narrow page, a low window
     pub narrow: bool,
     pub short: bool,
+    /// the pen's area on the page, and design px per mm
+    pub tray: Option<(Rect, f64)>,
 }
 
 impl Ctx<'_> {
@@ -125,8 +129,6 @@ pub trait Block {
     /// what a folded section's row says of it
     fn summ(&self) -> Option<String> { None }
     /// the design's name of the widget, and its label: for `--markers`
-    fn kind(&self) -> &'static str { "block" }
-    fn label(&self) -> &str { "" }
     fn as_head(&self) -> Option<&Head> { None }
     /// a row with a chevron: alone in its section it needs no head
     fn chev(&self) -> bool { false }
@@ -178,8 +180,6 @@ impl Head {
 }
 
 impl Block for Head {
-    fn kind(&self) -> &'static str { "section-head" }
-    fn label(&self) -> &str { &self.label }
     fn as_head(&self) -> Option<&Head> { Some(self) }
     fn height(&self, c: &Ctx, w: f64) -> f64 { 20.0 + self.lay(c, w).rh + 9.0 + border_w(c.t.sepSoft) }
     fn draw(&self, c: &mut Ctx, x: f64, y: f64, w: f64) {
@@ -217,8 +217,6 @@ impl Toggle {
 }
 
 impl Block for Toggle {
-    fn kind(&self) -> &'static str { "tog" }
-    fn label(&self) -> &str { &self.label }
     fn summ(&self) -> Option<String> { Some(format!("{} {}", self.label, self.state().to_lowercase())) }
     fn height(&self, c: &Ctx, w: f64) -> f64 {
         (12.0 + col_h(c, &self.label, &self.sub, self.tw(c, w), COL).max(36.0) + 14.0).max(58.0) + c.sep()
@@ -264,8 +262,6 @@ impl Stepper {
 }
 
 impl Block for Stepper {
-    fn kind(&self) -> &'static str { "step" }
-    fn label(&self) -> &str { &self.label }
     fn summ(&self) -> Option<String> { Some(self.opts[self.i].clone()) }
     fn height(&self, c: &Ctx, w: f64) -> f64 {
         let h = if self.wraps(c, w) {
@@ -302,7 +298,7 @@ impl Block for Stepper {
 // ---- a slider ----
 
 /// 0 to 100 in steps of 10; a tap sets it
-pub struct Slider { label: String, val: i32, text: String, set: Rc<dyn Fn(&mut Ui, i32)> }
+pub struct Slider { label: String, val: i32, text: String, set: Set }
 
 impl Slider {
     /// `text`: the value as shown
@@ -321,8 +317,6 @@ impl Slider {
 }
 
 impl Block for Slider {
-    fn kind(&self) -> &'static str { "slider" }
-    fn label(&self) -> &str { &self.label }
     fn summ(&self) -> Option<String> { Some(self.text.clone()) }
     fn height(&self, c: &Ctx, w: f64) -> f64 { 14.0 + self.row(c, w).3 + 4.0 + 44.0 + 10.0 + c.sep() }
     fn draw(&self, c: &mut Ctx, x: f64, y: f64, w: f64) {
@@ -354,8 +348,6 @@ impl Meter {
 }
 
 impl Block for Meter {
-    fn kind(&self) -> &'static str { "meter" }
-    fn label(&self) -> &str { &self.label }
     fn summ(&self) -> Option<String> { Some(self.label.clone()) }
     fn height(&self, c: &Ctx, w: f64) -> f64 { 16.0 + self.row(c, w).1 .2 + 40.0 + 4.0 + c.sep() }
     fn draw(&self, c: &mut Ctx, x: f64, y: f64, w: f64) {
@@ -392,8 +384,6 @@ impl Segments {
 }
 
 impl Block for Segments {
-    fn kind(&self) -> &'static str { "seg" }
-    fn label(&self) -> &str { &self.label }
     fn summ(&self) -> Option<String> { self.cur.map(|i| self.opts[i].clone()) }
     fn height(&self, c: &Ctx, w: f64) -> f64 {
         let (rows, sh) = (self.opts.len().div_ceil(self.cols(c, w)), gh(48.0, c.t.segFont));
@@ -452,8 +442,6 @@ impl Dither {
 }
 
 impl Block for Dither {
-    fn kind(&self) -> &'static str { "dither-pattern" }
-    fn label(&self) -> &str { &self.label }
     fn summ(&self) -> Option<String> {
         self.cur.map(|i| if i == 0 { "No dithering".into() } else { format!("{} dithering", self.opts[i]) })
     }
@@ -495,8 +483,6 @@ impl Radio {
 }
 
 impl Block for Radio {
-    fn kind(&self) -> &'static str { "radio" }
-    fn label(&self) -> &str { &self.label }
     fn summ(&self) -> Option<String> { self.on.then(|| self.label.clone()) }
     fn focus(&self) -> bool { self.on }
     fn height(&self, c: &Ctx, w: f64) -> f64 { (26.0 + col_h(c, &self.label, &self.sub, w - 40.0, self.o())).max(54.0) + c.sep() }
@@ -597,8 +583,6 @@ impl Item {
 }
 
 impl Block for Item {
-    fn kind(&self) -> &'static str { if self.section { "section-link" } else { "item" } }
-    fn label(&self) -> &str { &self.label }
     fn chev(&self) -> bool { self.chev }
     fn summ(&self) -> Option<String> { self.sum.clone().or_else(|| self.val.clone()).or_else(|| Some(self.label.clone())) }
     fn pick(&self) -> Option<(&'static str, Act)> { Some((self.pick_key?, self.tap.clone()?)) }
@@ -685,8 +669,6 @@ impl Kv {
 }
 
 impl Block for Kv {
-    fn kind(&self) -> &'static str { "kv" }
-    fn label(&self) -> &str { &self.label }
     fn summ(&self) -> Option<String> { Some(self.val.clone()) }
     fn height(&self, c: &Ctx, w: f64) -> f64 {
         let (_, vh, lh) = self.lay(c, w);
@@ -713,8 +695,6 @@ impl Button {
 }
 
 impl Block for Button {
-    fn kind(&self) -> &'static str { "btn" }
-    fn label(&self) -> &str { &self.label }
     fn height(&self, c: &Ctx, _: f64) -> f64 { 22.0 + gh(48.0, c.t.btnFont) + 6.0 }
     fn draw(&self, c: &mut Ctx, x: f64, y: f64, _: f64) {
         let t = c.t;
@@ -738,7 +718,6 @@ impl Block for Button {
 pub struct Field { pub label: String, pub val: String, pub hint: &'static str, pub caret: bool, pub act: Option<Act> }
 
 impl Block for Field {
-    fn label(&self) -> &str { &self.label }
     fn height(&self, c: &Ctx, _: f64) -> f64 { 18.0 + c.m(&self.label, c.t.lblFont, c.lbl()).1 + 10.0 + gh(52.0, c.t.fieldFont) + 8.0 }
     fn draw(&self, c: &mut Ctx, x: f64, y: f64, w: f64) {
         let t = c.t;
@@ -774,8 +753,6 @@ impl Block for Field {
 pub struct Note(pub String);
 
 impl Block for Note {
-    fn kind(&self) -> &'static str { "note" }
-    fn label(&self) -> &str { &self.0 }
     fn height(&self, c: &Ctx, w: f64) -> f64 { 16.0 + c.m(&self.0, c.t.dateFont, wrap(w)).1 + 10.0 }
     fn draw(&self, c: &mut Ctx, x: f64, y: f64, w: f64) {
         c.txt(&self.0, c.t.dateFont, x, y + 16.0, c.t.sub, wrap(w));
@@ -824,7 +801,7 @@ impl Pager {
 // ---- the topics' own ----
 
 /// a ruler `mm` long at `per` design px a millimetre: its length is the measurement, nothing scales it
-pub struct Ruler { pub mm: f64, pub per: f64, pub card: bool, label: String, set: Rc<dyn Fn(&mut Ui, i32)> }
+pub struct Ruler { pub mm: f64, pub per: f64, pub card: bool, label: String, set: Set }
 
 impl Ruler {
     const BAND: f64 = 46.0;
@@ -836,8 +813,6 @@ impl Ruler {
 }
 
 impl Block for Ruler {
-    fn kind(&self) -> &'static str { "ruler" }
-    fn label(&self) -> &str { &self.label }
     fn summ(&self) -> Option<String> { Some(self.label.clone()) }
     fn height(&self, c: &Ctx, _: f64) -> f64 {
         14.0 + c.m(&self.label, c.t.dateFont, T::default()).1 + 10.0 + Self::BAND + 14.0 + gh(48.0, c.t.btnFont) + 14.0 + c.sep()
@@ -877,7 +852,7 @@ impl Block for Ruler {
 }
 
 /// the four ways up, as cells. Degrees.
-pub struct Rotation { pub auto: bool, pub lock: i32, pub sensor: i32, set: Rc<dyn Fn(&mut Ui, i32)> }
+pub struct Rotation { pub auto: bool, pub lock: i32, pub sensor: i32, set: Set }
 
 impl Rotation {
     const NAMES: [&'static str; 4] = ["Upright", "Turned right", "Upside down", "Turned left"];
@@ -895,7 +870,6 @@ impl Rotation {
 }
 
 impl Block for Rotation {
-    fn kind(&self) -> &'static str { "rot" }
     fn summ(&self) -> Option<String> {
         let (word, cur) = if self.auto { ("Auto", self.sensor) } else { ("Locked", self.lock) };
         Some(format!("{word} · {}", Self::NAMES[(cur / 90).rem_euclid(4) as usize]))
@@ -982,7 +956,6 @@ impl Themes {
 }
 
 impl Block for Themes {
-    fn kind(&self) -> &'static str { "themes" }
     fn summ(&self) -> Option<String> { self.0.iter().find(|t| t.on).map(|t| t.name.clone()) }
     fn height(&self, c: &Ctx, w: f64) -> f64 {
         20.0 + Self::th(c) + 12.0 + self.0.iter().map(|t| t.text_h(c, true, self.tw(w), 2.0)).fold(0.0, f64::max)
@@ -1028,7 +1001,6 @@ impl ThemeRow {
 }
 
 impl Block for ThemeRow {
-    fn kind(&self) -> &'static str { "themes" }
     fn summ(&self) -> Option<String> { self.0.on.then(|| self.0.name.clone()) }
     fn height(&self, c: &Ctx, w: f64) -> f64 {
         let (_, ph, rp, tw, by) = Self::lay(c, w);
@@ -1079,8 +1051,6 @@ impl Curve {
 }
 
 impl Block for Curve {
-    fn kind(&self) -> &'static str { "curve" }
-    fn label(&self) -> &str { &self.title }
     fn summ(&self) -> Option<String> { Some(self.aside.clone()) }
     fn height(&self, c: &Ctx, _: f64) -> f64 {
         let rows: f64 = self.rows.iter().map(|r| Self::row(c, r.0, &r.1).2 + 6.0 + Self::bar_h(c) + 10.0).sum();
@@ -1123,7 +1093,7 @@ impl Block for Curve {
 }
 
 /// the person's shift of a schedule, -50 to 50 in steps of 5, with Reset
-pub struct Offset { label: &'static str, sub: String, val: String, off: i32, set: Rc<dyn Fn(&mut Ui, i32)> }
+pub struct Offset { label: &'static str, sub: String, val: String, off: i32, set: Set }
 
 impl Offset {
     pub fn new(label: &'static str, sub: String, val: String, off: i32, set: impl Fn(&mut Ui, i32) + 'static) -> Offset { Offset { label, sub, val, off, set: Rc::new(set) } }
@@ -1138,8 +1108,6 @@ impl Offset {
 }
 
 impl Block for Offset {
-    fn kind(&self) -> &'static str { "offset" }
-    fn label(&self) -> &str { self.label }
     fn summ(&self) -> Option<String> { Some(self.val.clone()) }
     fn height(&self, c: &Ctx, w: f64) -> f64 { 10.0 + self.top(c, w).1 .2 + 4.0 + 48.0 + 6.0 + c.sep() }
     fn draw(&self, c: &mut Ctx, x: f64, y: f64, w: f64) {

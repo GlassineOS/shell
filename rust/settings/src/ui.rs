@@ -43,13 +43,15 @@ impl Sheet {
     }
 }
 
+type Chosen = Rc<dyn Fn(&mut Ui, &str)>;
+
 /// a page of choices, opened from a row
 pub struct Pick {
     pub title: String,
     /// value ("#": a group's head), name, sub line
     pub opts: Vec<[&'static str; 3]>,
     pub cur: String,
-    pub set: Rc<dyn Fn(&mut Ui, &str)>,
+    pub set: Chosen,
     pub from: String,
 }
 
@@ -66,7 +68,15 @@ pub const FOCUS: usize = usize::MAX;
 pub struct Ui {
     pub be: Backend,
     pub theme: String,
-    pub text_size: i32,
+    /// the display whose size is shown; "": the one Settings is on
+    pub ui_disp: String,
+    /// a size was changed: a word about open apps
+    pub size_note: bool,
+    /// the display that is measured, its number while it is typed, and was that no number?
+    pub screen: String,
+    pub ppm: Option<String>,
+    pub ppm_err: bool,
+    pub tryout: crate::pen::TryOut,
     pub view: View,
     /// "power", or a section of it: "power#1"
     pub page: String,
@@ -79,6 +89,8 @@ pub struct Ui {
     pub pk: crate::pages::packages::State,
     /// what was copied last
     pub copied: String,
+    /// on its way to the clipboard
+    pub copy: Option<String>,
     pub pw: String,
     pub user: String,
     pub fld: Fld,
@@ -126,8 +138,8 @@ pub fn ornament(page: &str) -> u32 {
 impl Ui {
     pub fn new(be: Backend, theme: &str) -> Ui {
         Ui {
-            be, theme: theme.into(), text_size: 100, view: View::default(), page: String::new(), net: String::new(), info: NetInfo::default(),
-            region: String::new(), app: String::new(), own: HashSet::new(), pk: Default::default(), copied: String::new(), pw: String::new(), user: String::new(), fld: Fld::Pw, show_pw: false, asked: false, eap: false, uuid: None,
+            be, theme: theme.into(), ui_disp: String::new(), size_note: false, screen: String::new(), ppm: None, ppm_err: false, tryout: Default::default(), view: View::default(), page: String::new(), net: String::new(), info: NetInfo::default(),
+            region: String::new(), app: String::new(), own: HashSet::new(), pk: Default::default(), copied: String::new(), copy: None, pw: String::new(), user: String::new(), fld: Fld::Pw, show_pw: false, asked: false, eap: false, uuid: None,
             sheet: None, pick: None, auth: None, pp: HashMap::new(), tp: None, kfocus: None, osk: false,
         }
     }
@@ -159,6 +171,13 @@ impl Ui {
         if self.top_of(page) != self.top_of(&self.page) {
             self.tp = None;
         }
+        if topic(page) != topic(&self.page) {
+            self.size_note = false;
+            if page == "appearance" {
+                self.ui_disp.clear();
+            }
+        }
+        (self.ppm, self.ppm_err) = (None, false);
         self.page = page.into();
         (self.sheet, self.kfocus) = (None, None);
         self.pk.kb &= page == "packages";
@@ -192,6 +211,8 @@ impl Ui {
         }
     }
 
+    pub fn put(&mut self, text: &str) { (self.copied, self.copy) = (text.into(), Some(text.into())) }
+
     pub fn close_sheet(&mut self) {
         if let Some(f) = self.sheet.take().and_then(|s| s.on_cancel) {
             f(self);
@@ -208,6 +229,9 @@ impl Ui {
     pub fn escape(&mut self) {
         if self.sheet.is_some() {
             self.close_sheet();
+        } else if self.ppm.take().is_some() {
+            self.ppm_err = false;
+            self.sync_osk();
         } else if let Some(p) = self.parent(&self.page) {
             self.go(&p);
         }
@@ -226,7 +250,7 @@ impl Ui {
     // ---- the keys of a text field ----
 
     /// a drawn text field takes the keys
-    pub fn typing(&self) -> bool { self.sheet.is_none() && (matches!(self.page.as_str(), "wifi-new" | "admin-auth") || self.pk.kb) }
+    pub fn typing(&self) -> bool { self.sheet.is_none() && (matches!(self.page.as_str(), "wifi-new" | "admin-auth") || self.pk.kb || self.ppm.is_some()) }
 
     pub fn sync_osk(&mut self) {
         let want = self.typing();
@@ -248,13 +272,28 @@ impl Ui {
 
     pub fn typed(&mut self, s: &str) {
         let s: String = s.chars().filter(|c| !c.is_control()).collect();
+        if let Some(p) = &mut self.ppm {
+            // digits and one separator
+            for c in s.chars().filter(|c| c.is_ascii_digit() || matches!(c, '.' | ',')) {
+                if p.len() < 7 && (c.is_ascii_digit() || !p.contains(['.', ','])) {
+                    p.push(c);
+                    self.ppm_err = false;
+                }
+            }
+            return;
+        }
         self.field().push_str(&s);
     }
 
-    pub fn backspace(&mut self) { self.field().pop(); }
+    pub fn backspace(&mut self) {
+        self.ppm_err = false;
+        match &mut self.ppm { Some(p) => p.pop(), None => self.field().pop() };
+    }
 
     pub fn enter(&mut self) {
-        if self.pk.kb {
+        if self.ppm.is_some() {
+            self.keep_ppm();
+        } else if self.pk.kb {
             self.pkg_search();
         } else if self.page == "admin-auth" {
             self.auth_submit();

@@ -12,6 +12,7 @@ mod backend;
 mod blocks;
 mod clock;
 mod css;
+mod display;
 mod dots;
 mod draw;
 mod eink;
@@ -20,6 +21,7 @@ mod gestures;
 mod light;
 mod packages;
 mod pages;
+mod pen;
 mod power;
 mod sound;
 mod sys;
@@ -32,7 +34,7 @@ mod wifi;
 use backend::Backend;
 use blocks::{Hit, Rect, Tap};
 use cairo::{Context, Format, ImageSurface};
-use glassine_window::{Frame, Key, Waker};
+use glassine_window::{Frame, Ink, Key, Output, Waker};
 use ui::{Fld, Sheet, Ui};
 
 struct Args(Vec<String>);
@@ -54,14 +56,20 @@ fn theme_file() -> String {
     std::fs::read_to_string(run + "/glassine-shell.theme").map_or("white".into(), |t| t.trim().to_string())
 }
 
-/// draws the window for a display of `factor` device px per design px; the targets in design px
-fn picture(ui: &mut Ui, to: &ImageSurface, factor: f64, mm: f64) -> Option<Vec<Hit>> {
+/// design px on a surface, and its device scale
+fn context(to: &ImageSurface, factor: f64) -> Option<(Context, f64)> {
     let n = (factor + 0.5).floor().max(1.0);
     to.set_device_scale(n, n);
     let cr = Context::new(to).ok()?;
     if factor != n {
         cr.scale(factor / n, factor / n);
     }
+    Some((cr, n))
+}
+
+/// draws the window for a display of `factor` device px per design px; the targets in design px
+fn picture(ui: &mut Ui, to: &ImageSurface, factor: f64, mm: f64) -> Option<Vec<Hit>> {
+    let (cr, n) = context(to, factor)?;
     Some(draw::draw(ui, &cr, to.width() as f64 / factor, to.height() as f64 / factor, n, mm))
 }
 
@@ -75,7 +83,16 @@ fn render(a: &Args, mut ui: Ui) -> Result<(), String> {
             ((w * factor + 0.5).floor(), (h * factor + 0.5).floor())
         }
     };
-    ui.text_size = a.num("--text").unwrap_or(100.0) as i32;
+    let d = &mut ui.be.display;
+    d.text = a.num("--text").unwrap_or(d.text as f64) as i32;
+    d.autograph = a.opt("--font").map_or(d.autograph, |f| f == "autograph");
+    if let (Some(p), Some(s)) = (a.num("--ui-size"), d.screens.first_mut()) {
+        (s.percent, s.factor) = (p as i32, factor);
+    }
+    ui.screen = d.unsized_.first().map_or(String::new(), |x| x.key.clone());
+    for (k, v) in a.opt("--pen").iter().flat_map(|p| p.split(',')).filter_map(|p| p.split_once('=')) {
+        ui.be.sample_pen(k, v);
+    }
     let page = a.opt("--page").unwrap_or("wifi");
     ui.net = match page { "wifi-new" => "FRITZ!Box 7590 KL", "wifi-net" => "Pi-Home", _ => "" }.into();
     ui.region = "Europe".into();
@@ -116,6 +133,14 @@ fn render(a: &Args, mut ui: Ui) -> Result<(), String> {
             q.err = "That isn’t an administrator’s password.";
         }
     }
+    if let (Some(s), "screen-size") = (a.opt("--ppm"), page) {
+        ui.type_ppm();
+        ui.ppm = Some(String::new());
+        ui.typed(s);
+        if a.has("--done") {
+            ui.enter();
+        }
+    }
     match a.opt("--sheet") {
         Some("forget-net") => {
             ui.net = "Pi-Home".into();
@@ -126,6 +151,10 @@ fn render(a: &Args, mut ui: Ui) -> Result<(), String> {
         _ => {}
     }
     let s = ImageSurface::create(Format::Rgb24, w as i32, h as i32).map_err(|e| e.to_string())?;
+    if a.has("--try") {
+        picture(&mut ui, &s, factor, glassine_ui::mm_per_px(factor, density));
+        ui.tryout.scribble();
+    }
     picture(&mut ui, &s, factor, glassine_ui::mm_per_px(factor, density)).ok_or("the picture could not be drawn")?;
     let mut f = std::fs::File::create(a.opt("--render").unwrap_or("out.png")).map_err(|e| e.to_string())?;
     s.write_to_png(&mut f).map_err(|e| e.to_string())
@@ -142,7 +171,9 @@ impl Settings {
 impl glassine_window::App for Settings {
     fn draw(&mut self, to: &ImageSurface, f: &Frame) {
         self.ui.theme = theme_file();
-        self.ui.text_size = glassine_ui::text_size_read(None);
+        if !self.ui.be.demo {
+            self.ui.be.display.text = glassine_ui::text_size_read(None);
+        }
         // the session's factor for this display, when the surface's scale belongs to it
         let o = f.output.as_ref().and_then(|k| glassine_ui::output_scale_find(None, k));
         let whole = |v: f64| (v + 0.5).floor().max(1.0);
@@ -195,6 +226,33 @@ impl glassine_window::App for Settings {
     fn wake(&mut self) -> bool {
         self.ui.news(false)
     }
+
+    fn outputs(&mut self, all: &[Output]) {
+        let at = |o: &Output| (o.at.0 as i64, o.at.1 as i64);
+        let m = all.iter().map(|o| display::Monitor { at: at(o), mm: (o.mm.0 as f64, o.mm.1 as f64) }).collect();
+        self.ui.be.seen(m, all.iter().find(|o| o.here).map(at));
+    }
+
+    fn copied(&mut self) -> Option<String> { self.ui.copy.take() }
+
+    fn ink_area(&self) -> Option<Rect> { self.ui.tryout.rect.map(|(x, y, w, h)| (x * self.z, y * self.z, w * self.z, h * self.z)) }
+
+    fn ink(&mut self, e: Ink) {
+        let Some((ax, ay, ..)) = self.ui.tryout.rect else { return };
+        let at = |x: f64, y: f64, p: f64| (x / self.z - ax, y / self.z - ay, p);
+        match e {
+            Ink::Down(x, y, p) => self.ui.tryout.down(at(x, y, p)),
+            Ink::Move(x, y, p) => self.ui.tryout.moved(at(x, y, p)),
+            Ink::Up => self.ui.tryout.up(),
+        }
+    }
+
+    fn draw_ink(&mut self, to: &ImageSurface, f: &Frame) {
+        let factor = self.z * f.scale;
+        if let Some((cr, n)) = context(to, factor) {
+            draw::tray(&mut self.ui, &cr, n, true);
+        }
+    }
 }
 
 fn main() {
@@ -209,7 +267,7 @@ fn main() {
             ui.be.on_news(move || w.wake());
             match a.0.first().map(String::as_str) {
                 Some("wifi-ask") if a.0.len() > 1 => ui.ask(&a.0[1], a.has("--eap"), a.opt("--uuid").map(String::from)),
-                Some(p) if ui::tabs().iter().any(|t| t.0 == p) => ui.go(p),
+                Some(p) if ui::tabs().iter().any(|t| t.0 == p) || pages::parent(p).is_some() => ui.go(p),
                 _ => ui.go("wifi"),
             }
             Settings { ui, hits: Vec::new(), pressed: None, z: 1.0 }

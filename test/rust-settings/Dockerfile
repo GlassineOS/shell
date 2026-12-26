@@ -3,7 +3,7 @@
 FROM rust:1.99-alpine3.24
 RUN apk add --no-cache musl-dev make git build-base pkgconf cairo-dev pango-dev librsvg-dev glib-dev fontconfig-dev \
         wayland-dev libxkbcommon-dev adwaita-icon-theme gtk-update-icon-cache fontconfig \
-        python3 py3-gobject3 py3-cairo gtk4.0 py3-numpy sway grim wtype wayland-protocols wlr-protocols \
+        python3 py3-gobject3 py3-cairo gtk4.0 py3-numpy sway grim wtype wl-clipboard wayland-protocols wlr-protocols \
     && rustup component add rustfmt clippy
 # without the file capability (SYS_NICE), which a container does not have
 RUN cp /usr/bin/sway /usr/local/bin/sway

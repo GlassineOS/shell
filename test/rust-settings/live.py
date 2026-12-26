@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""live.py OUT PROGRAM measure|flow WxH SCALE: both Settings in a headless sway.
+"""live.py OUT PROGRAM measure|flow|hand WxH SCALE: both Settings in a headless sway.
 measure: time from start to the first picture, pictures drawn while starting, memory with the page open.
-flow: the same taps and keys in both, a screenshot after each step, compared."""
+flow: the same taps and keys in both, a screenshot after each step, compared.
+hand: the Rust one alone: writing in the pen's area, and copying."""
 import json
 import os
 import re
@@ -85,6 +86,66 @@ try:
                              pictures=[x[1] for x in t], **{k + "_mb": round(statistics.median(x[k] for x in m), 1) for k in m[0]})
         json.dump(res, open("%s/measure-%s.json" % (out, mode), "w"), indent=1)
         print(mode, scale, json.dumps(res, indent=1))
+    elif what == "hand":
+        import cairo
+        import numpy as np
+        w, h = (str(int(int(v) / float(scale))) for v in mode.split("x"))
+        if not os.path.exists(run + "/vptr"):
+            os.mkfifo(run + "/vptr")
+        ptr = subprocess.Popen([out + "/vptr", run + "/vptr", w, h], env=env)
+        bad = 0
+
+        def check(ok, text):
+            global bad
+            bad += not ok
+            print(("ok   " if ok else "FAIL ") + text, flush=True)
+
+        def do(*l, wait=.5):
+            for c in l:
+                open(run + "/vptr", "w").write(c + "\n")
+                time.sleep(.03)
+            time.sleep(wait)
+
+        def shot(name):
+            subprocess.run(["grim", "%s/hand-%s.png" % (out, name)], env=env, check=True)
+            i = cairo.ImageSurface.create_from_png("%s/hand-%s.png" % (out, name))
+            return np.frombuffer(i.get_data(), np.uint8).reshape(i.get_height(), i.get_stride()).copy()
+
+        def differ(a, b):
+            """x0, y0, x1, y1 in window units, None: the same"""
+            ys, xs = np.nonzero(a != b)
+            return tuple(round(v / float(scale)) for v in (xs.min() // 4, ys.min(), xs.max() // 4, ys.max())) if len(xs) else None
+
+        def write(x):
+            do("move %d 350" % x, "down", *["move %d %d" % (x + 4 * i, 350 + i) for i in range(1, 30)], wait=.4)
+
+        p = subprocess.Popen(RS + ["pen", "--demo"], env=env)
+        time.sleep(1.5)
+        start = shot("start")
+        write(100)
+        live = shot("live")
+        d = differ(start, live)
+        check(d is not None and d[0] >= 90 and d[1] >= 340 and d[2] <= 230 and d[3] <= 390, "a stroke is drawn while it is written, and only it: %s" % (d,))
+        do("up")
+        write(300)
+        do("up")
+        d = differ(live, shot("two"))
+        check(d is not None and d[0] >= 285, "the next leaves the first as it is: %s" % (d,))
+        do("tap 463 264")
+        check(differ(start, shot("clear")) is None, "Clear leaves the page as it was, with the frame's corners")
+        write(100)
+        do("up", "tap 620 406", "tap 620 338")
+        check(differ(start, shot("back")) is None, "another page and back: nothing is kept")
+        stop(p)
+        p = subprocess.Popen(RS + ["kb-words", "--demo"], env=dict(env, GLASSINE_DEMO_KB="no-opener"))
+        time.sleep(1.5)
+        do("tap 444 572")
+        got = subprocess.run(["wl-paste", "-n"], env=env, capture_output=True, text=True, timeout=5).stdout
+        check(got.endswith("/.local/share/glassine/predict"), "Copy puts the folder on the clipboard: %r" % got)
+        shot("copied")
+        check(p.poll() is None, "it still runs")
+        stop(p)
+        sys.exit(bad > 0)
     else:
         import cairo
         import numpy as np
@@ -148,7 +209,7 @@ try:
         print("ok   the same nmcli calls (%d)" % len(l[0]) if l[0] == l[1] else "FAIL nmcli calls:\n%s\n%s" % tuple(l))
         sys.exit(1 if bad or l[0] != l[1] else 0)
 finally:
-    if what == "flow":
+    if what != "measure":
         ptr.kill()
     sway.send_signal(signal.SIGTERM)
     sway.wait()

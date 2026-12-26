@@ -16,6 +16,8 @@ const NAMES: &str = "400 13.5px/1.4 'IBM Plex Mono',monospace";
 /// a plan's packages on one page of its sheet
 const PER: usize = 6;
 
+type AfterPlan = Rc<dyn Fn(&mut Ui, Arc<Plan>)>;
+
 /// what the pages keep
 #[derive(Default)]
 pub struct State {
@@ -36,8 +38,6 @@ pub fn is(page: &str) -> bool { page == "packages" || page.split('-').next() == 
 struct Search { val: String, focus: bool }
 
 impl Block for Search {
-    fn kind(&self) -> &'static str { "search" }
-    fn label(&self) -> &str { "Search" }
     fn height(&self, _: &Ctx, _: f64) -> f64 { 14.0 + 52.0 + 14.0 }
     fn draw(&self, c: &mut Ctx, x: f64, y: f64, w: f64) {
         let (t, fy) = (c.t, y + 14.0);
@@ -70,8 +70,6 @@ impl Pkg {
 }
 
 impl Block for Pkg {
-    fn kind(&self) -> &'static str { "pkg" }
-    fn label(&self) -> &str { &self.name }
     fn height(&self, c: &Ctx, _: f64) -> f64 {
         let sub = c.m(if self.text.is_empty() { " " } else { &self.text }, c.t.dateFont, T::default()).1;
         (12.0 + self.top(c) + 5.0 + sub + 13.0).max(48.0) + border_w(c.t.sep)
@@ -118,8 +116,6 @@ impl Status {
 }
 
 impl Block for Status {
-    fn kind(&self) -> &'static str { "status" }
-    fn label(&self) -> &str { &self.label }
     fn height(&self, c: &Ctx, _: f64) -> f64 { 14.0 + 12.0 + (c.m(&self.label, c.t.rowFont, T::default()).1 + 5.0 + self.vh(c)).max(26.0) + 12.0 + 8.0 }
     fn draw(&self, c: &mut Ctx, x: f64, y: f64, w: f64) {
         let t = c.t;
@@ -138,8 +134,6 @@ impl Block for Status {
 struct Para(String);
 
 impl Block for Para {
-    fn kind(&self) -> &'static str { "para" }
-    fn label(&self) -> &str { &self.0 }
     fn height(&self, c: &Ctx, w: f64) -> f64 { 16.0 + c.m(if self.0.is_empty() { " " } else { &self.0 }, c.t.rowFont, wrap(w)).1 + 12.0 }
     fn draw(&self, c: &mut Ctx, x: f64, y: f64, w: f64) { c.txt(&self.0, c.t.rowFont, x, y + 16.0, c.t.ink, wrap(w)); }
 }
@@ -148,8 +142,6 @@ impl Block for Para {
 struct Mono(String);
 
 impl Block for Mono {
-    fn kind(&self) -> &'static str { "mono" }
-    fn label(&self) -> &str { &self.0 }
     fn height(&self, c: &Ctx, w: f64) -> f64 { 6.0 + 10.0 + c.m(if self.0.is_empty() { " " } else { &self.0 }, MONO, wrap(w - 28.0)).1 + 10.0 + 6.0 }
     fn draw(&self, c: &mut Ctx, x: f64, y: f64, w: f64) {
         c.boxed((x, y + 6.0, w, self.height(c, w) - 12.0), c.t.segR, c.t.sheet, "", "");
@@ -576,7 +568,7 @@ pub fn preset(ui: &mut Ui, name: &str) {
         (ui.pk.sel, ui.pk.from) = (sel.into(), from.into());
         ui.go("pkg");
     };
-    let plan = |ui: &mut Ui, op, n: &str, end: Rc<dyn Fn(&mut Ui, Arc<Plan>)>| {
+    let plan = |ui: &mut Ui, op, n: &str, end: AfterPlan| {
         let p = Arc::new(ui.be.packages.sample_plan(op, n));
         end(ui, p);
     };

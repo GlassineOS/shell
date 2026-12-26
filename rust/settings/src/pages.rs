@@ -16,6 +16,7 @@ pub fn parent(page: &str) -> Option<&'static str> {
         "time-zone" => "time",
         "time-city" => "time-zone",
         "app" | "origins" | "packages" => "apps",
+        "screen-size" => "appearance",
         "render-apps" => "eink",
         "kb-langs" | "kb-words" => "keyboard",
         p if packages::is(p) => "packages",
@@ -34,6 +35,7 @@ pub fn short(page: &str) -> Option<&'static str> {
 
 macro_rules! add { ($b:ident, $($x:expr),+ $(,)?) => {{ $($b.push(Box::new($x));)+ }} }
 
+mod appearance;
 mod apps;
 pub mod packages;
 mod system;
@@ -46,6 +48,7 @@ fn words(o: &[(&'static str, &str)]) -> Vec<(&'static str, String)> { opts(o) }
 fn known(o: &[(&'static str, &str)], v: &str) -> &'static str { o.iter().find(|o| o.0 == v).map_or("", |o| o.0) }
 
 /// A row with the current choice, which opens its options as a page.
+#[allow(clippy::too_many_arguments)]
 fn choice(ui: &Ui, title: &str, label: &str, sub: &str, opts: &[[&'static str; 3]], cur: &str, key: &'static str, set: impl Fn(&mut Ui, &str) + 'static) -> Item {
     let v = opts.iter().find(|o| o[0] == cur).map_or(cur, |o| o[1]).to_string();
     let row = if ui.view.cw < 360.0 {
@@ -76,6 +79,9 @@ pub fn build(ui: &mut Ui) -> Page {
         "time" => time(ui, &mut b),
         "time-zone" => regions(ui, &mut b),
         "time-city" => cities(ui, &mut b),
+        "appearance" => appearance::appearance(ui, &mut b),
+        "pen" => appearance::ink(ui, &mut b),
+        "screen-size" => appearance::screen_size(ui, &mut b),
         "eink" => apps::eink(ui, &mut b),
         "render-apps" => apps::drawing(ui, &mut b),
         "origins" => apps::origins(&mut b),

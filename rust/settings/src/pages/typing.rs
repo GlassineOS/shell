@@ -147,7 +147,7 @@ pub fn learned(ui: &Ui, b: &mut Blocks) -> String {
         add!(b, Item::new("Open the word folder", t.dir_shown()).icon("folder").opens(|ui| ui.be.open_words()));
     } else {
         let dir = t.dir.clone();
-        add!(b, Item::new("Word folder", &t.dir).button(if ui.copied == t.dir { "Copied" } else { "Copy" }, move |ui| ui.copied = dir.clone()),
+        add!(b, Item::new("Word folder", &t.dir).button(if ui.copied == t.dir { "Copied" } else { "Copy" }, move |ui| ui.put(&dir)),
             Note("Nothing on this system opens folders. The words are in the file “words” there; a text editor opens it.".into()));
     }
     let some = t.dir_there && !bad && n + gone > 0;

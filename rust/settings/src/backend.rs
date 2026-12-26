@@ -33,6 +33,8 @@ pub struct Backend {
     pub light: crate::light::Light,
     pub power: crate::power::Power,
     pub clock: crate::clock::Clock,
+    pub display: crate::display::Display,
+    pub pen: crate::pen::Pen,
     pub eink: crate::eink::Eink,
     pub apps: crate::apps::Apps,
     pub packages: crate::packages::Packages,
@@ -49,7 +51,7 @@ impl Backend {
         let (tx, rx) = channel();
         let mut b = Backend {
             demo, wifi: Default::default(), sound: Default::default(), light: Default::default(), power: Default::default(),
-            clock: Default::default(), eink: Default::default(), apps: Default::default(), packages: crate::packages::Packages::new(),
+            clock: Default::default(), display: Default::default(), pen: Default::default(), eink: Default::default(), apps: Default::default(), packages: crate::packages::Packages::new(),
             typing: Default::default(), gestures: Default::default(), system: Default::default(), post: Post { tx, wake: Arc::new(|| {}) }, rx, running: 0,
         };
         if demo {
@@ -57,6 +59,7 @@ impl Backend {
             (b.power, b.clock) = (crate::power::Power::sample(), crate::clock::Clock::sample());
             (b.eink, b.apps, b.packages) = (crate::eink::Eink::sample(), crate::apps::Apps::sample(), crate::packages::Packages::sample());
             (b.typing, b.system) = (crate::typing::Typing::sample(), crate::system::System::sample());
+            b.display = crate::display::Display::sample();
         } else {
             b.read_local();
         }
@@ -93,6 +96,8 @@ impl Backend {
         self.power.read();
         self.clock.read();
         self.eink.read();
+        self.pen = crate::pen::Pen::of(|k| crate::eink::CONF.get(k));
+        self.read_display();
         self.typing.read();
         self.gestures.read();
         self.system.read();
@@ -109,6 +114,7 @@ impl Backend {
             Some("sound") => self.read_sound(),
             Some("apps" | "app" | "render" | "eink" | "origins") => self.apps.read(),
             Some("packages" | "pkg") => self.ensure_packages(),
+            Some("appearance" | "pen" | "screen") => self.read_screens(),
             Some("keyboard" | "kb") => {
                 self.ensure_packages();
                 self.read_words();

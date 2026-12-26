@@ -91,7 +91,7 @@ pub fn home() -> String { std::env::var("HOME").unwrap_or("/home/user".into()) }
 
 /// a local time (now, or seconds since 1970) in `format`
 pub fn at(secs: Option<i64>, format: &str) -> String {
-    let t = secs.map_or_else(DateTime::now_local, |s| DateTime::from_unix_local(s));
+    let t = secs.map_or_else(DateTime::now_local, DateTime::from_unix_local);
     t.and_then(|t| t.format(format)).map(String::from).unwrap_or_default()
 }
 

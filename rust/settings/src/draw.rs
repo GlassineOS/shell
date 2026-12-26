@@ -2,7 +2,8 @@
 //! The whole window: the card, its header, the index tabs, a page of rows and a sheet.
 use crate::blocks::{act, Act, Block, Blocks, Ctx, Hit, Item, Pager, Rect};
 use crate::css::{self, border_w, font_at, gh, gw, ls_em, px, T};
-use crate::theme::{Theme, EINK, PAPER};
+use crate::css::theme;
+use crate::theme::Theme;
 use crate::pages;
 use crate::ui::{ornament, tabs, Ui, View, FOCUS};
 use cairo::Context;
@@ -187,12 +188,13 @@ impl Pill<'_> {
 /// Draws the window; the tap targets, the last on top. `scale`: the surface's device scale;
 /// `mm`: the millimetres of a design px (0: unknown).
 pub fn draw(ui: &mut Ui, cr: &Context, w: f64, h: f64, scale: f64, mm: f64) -> Vec<Hit> {
-    let set = if glassine_ui::scheme() == "paper" { PAPER } else { EINK };
-    let t = set.iter().find(|t| t.name == ui.theme).unwrap_or(&set[0]);
+    let set = css::themes();
+    let t = theme(&ui.theme);
     let v = glassine_ui::voice(t.name);
-    glassine_ui::metrics_set(Metrics { mm_per_px: mm, text_factor: ui.text_size as f64 / 100.0, body_px: px(t.bodyPx), row_px: px(t.rowPx) });
+    glassine_ui::metrics_set(Metrics { mm_per_px: mm, text_factor: ui.be.display.text as f64 / 100.0, body_px: px(t.bodyPx), row_px: px(t.rowPx) });
+    css::set_autograph(ui.be.display.autograph && glassine_ui::font_installed());
     let l = Layout::new(w, h, t);
-    let mut c = Ctx { cr, t, off: set[0].dim, scale, hits: Vec::new(), narrow: l.cw < 400.0, short: h < 600.0 };
+    let mut c = Ctx { cr, t, off: set[0].dim, scale, hits: Vec::new(), narrow: l.cw < 400.0, short: h < 600.0, tray: None };
     ui.view = View { cw: l.cw, avail: l.avail, narrow: c.narrow };
     let c = &mut c;
     css::fill(cr, 0.0, 0.0, w, h, t.screenBg);
@@ -227,6 +229,13 @@ pub fn draw(ui: &mut Ui, cr: &Context, w: f64, h: f64, scale: f64, mm: f64) -> V
     }
     let _ = cr.restore();
     draw_tabs(ui, c, &l, cx + cw, cy + 15.0);
+    match c.tray.filter(|_| ui.sheet.is_none()) {
+        Some((r, ppm)) => {
+            (ui.tryout.rect, ui.tryout.ppm) = (Some(r), ppm);
+            tray(ui, cr, scale, false);
+        }
+        None => ui.tryout.leave(),
+    }
     if ui.sheet.is_some() {
         c.hits.clear();
         sheet(ui, c, &l, card);
@@ -242,6 +251,11 @@ pub fn draw(ui: &mut Ui, cr: &Context, w: f64, h: f64, scale: f64, mm: f64) -> V
         c.boxed((x - o, y - o, w + 2.0 * o, h + 2.0 * o), t.focusR, "", &format!("inset 0 0 0 {} {}", t.focusW, t.focusCol), "");
     }
     std::mem::take(&mut c.hits)
+}
+
+/// what is written in the pen's area; `again`: over the last picture, else over a new one
+pub fn tray(ui: &mut Ui, cr: &Context, scale: f64, again: bool) {
+    let _ = ui.tryout.draw(cr, &ui.be.pen, theme(&ui.theme).ink, scale, again);
 }
 
 /// `back`: the page behind this one and its name
