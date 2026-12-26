@@ -132,6 +132,7 @@ n=$(cd $P/rootfs/usr/lib/glassine && python3 -c 'from settings.backend import sw
 want=$(grep -c '^## ' $P/rootfs/usr/share/glassine/sway/keys.conf)
 [ "$n" = "$want" ] && [ "$n" -ge 15 ] && echo "ok   keyboard shortcuts: $n from keys.conf" || { echo "FAIL keyboard shortcuts: $n parsed, $want labels"; fail=1; }
 python3 /t/tab.py $P || fail=1
+timeout -s KILL 60 python3 /t/letters.py $P 2>/out/err.txt || { fail=1; tail -20 /out/err.txt; }
 python3 /t/files.py $P || fail=1
 python3 /t/pen.py $P || fail=1
 python3 /t/homeconf.py $P || fail=1
