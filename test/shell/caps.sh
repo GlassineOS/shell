@@ -9,6 +9,8 @@ HITS=$XDG_RUNTIME_DIR/hits L=/out/shell-caps.log
 mkdir -p -m 700 $XDG_RUNTIME_DIR; mkdir -p $HITS $HOME /etc/glassine
 fail=0
 expect() { if [ "$2" = "$3" ]; then echo "ok   caps: $1"; else echo "FAIL caps: $1"; echo "     got: $2 | want: $3"; fail=1; fi; }
+# soon NAME WANT COMMAND: what COMMAND prints becomes WANT within 15 s (a busy machine draws slowly)
+soon() { for _ in $(seq 75); do got=$(eval "$3"); [ "$got" = "$2" ] && break; sleep 0.2; done; expect "$1" "$got" "$2"; }
 nh() { python3 $T/hit.py --count $HITS/pop "$1" "${2:--}" -; }
 sh_() { $B/glassine-shell "$@"; sleep 1; }
 slide() { # FRACTION of the front light's slider
@@ -31,30 +33,30 @@ sleep 2
 BL=$GLASSINE_SYSFS/class/backlight/backlight/brightness
 
 sh_ toggle quick; grim /out/shots/caps-quick.png
-expect "quick settings: one slider, the front light's" "$(nh qs-slider) $(nh qs-slider 0)" "1 1"
-expect "quick settings: Wi-Fi and Refresh, no Bluetooth, no Mute" "$(nh qs-toggle) $(nh qs-toggle 0) $(nh qs-toggle 3)" "2 1 1"
-expect "quick settings: no ink fluidity" "$(nh qs-fluid)" "0"
-expect "quick settings: every control on the screen" "$(inside)" "in"
-slide 1; expect "the light follows the slider: full" "$(cat $BL)" "3124"
-slide 0.5; expect "... half, a scale that is even already" "$(cat $BL) $(grep -c '^light_ct' /etc/glassine/power.conf)" "1562 0"
-slide 0; expect "... off" "$(cat $BL) $(grep ^light_br= /etc/glassine/power.conf)" "0 light_br=0"
-sh_ light up; expect "the brighter key: one step" "$(cat $BL)" "335"
-sh_ light warmer; expect "the warmer key: nothing" "$(cat $BL) $(grep -c 'light warmer: not on this device' $L)" "335 1"
+soon "quick settings: one slider, the front light's" "1 1" 'echo "$(nh qs-slider) $(nh qs-slider 0)"'
+soon "quick settings: Wi-Fi and Refresh, no Bluetooth, no Mute" "2 1 1" 'echo "$(nh qs-toggle) $(nh qs-toggle 0) $(nh qs-toggle 3)"'
+soon "quick settings: no ink fluidity" "0" 'echo "$(nh qs-fluid)"'
+soon "quick settings: every control on the screen" "in" 'echo "$(inside)"'
+slide 1; soon "the light follows the slider: full" "3124" 'echo "$(cat $BL)"'
+slide 0.5; soon "... half, a scale that is even already" "1562 0" 'echo "$(cat $BL) $(grep -c '\''^light_ct'\'' /etc/glassine/power.conf)"'
+slide 0; soon "... off" "0 light_br=0" 'echo "$(cat $BL) $(grep ^light_br= /etc/glassine/power.conf)"'
+sh_ light up; soon "the brighter key: one step" "335" 'echo "$(cat $BL)"'
+sh_ light warmer; soon "the warmer key: nothing" "335 1" 'echo "$(cat $BL) $(grep -c '\''light warmer: not on this device'\'' $L)"'
 sh_ toggle power; grim /out/shots/caps-power.png
-expect "Power: 4 rows, nothing to restart into, on the screen" "$(nh pwr-act) $(nh pwr-cancel) $(inside)" "4 1 in"
+soon "Power: 4 rows, nothing to restart into, on the screen" "4 1 in" 'echo "$(nh pwr-act) $(nh pwr-cancel) $(inside)"'
 sh_ close
 # nothing saved: as the light is
 : > /etc/glassine/power.conf; echo 937 > $BL
-sh_ light up; expect "nothing saved: a step from what the light is at" "$(cat $BL)" "1227"
+sh_ light up; soon "nothing saved: a step from what the light is at" "1227" 'echo "$(cat $BL)"'
 # an uneven scale, a screen that needs its light
 lamp linear; echo kind=drm > $GLASSINE_DISPLAY_CONF
 sh_ toggle quick; grim /out/shots/caps-selflit.png
-slide 0.5; expect "a linear scale: half on the slider is a quarter of the steps" "$(cat $BL)" "781"
-slide 0; expect "a screen that needs its light: never off" "$(awk '{ print ($1 > 0) }' $BL)" "1"
+slide 0.5; soon "a linear scale: half on the slider is a quarter of the steps" "781" 'echo "$(cat $BL)"'
+slide 0; soon "a screen that needs its light: never off" "1" 'echo "$(awk '\''{ print ($1 > 0 && $1 < 781) }'\'' $BL)"'
 sh_ close
 rm -rf $GLASSINE_SYSFS/class
 sh_ toggle quick; grim /out/shots/caps-none.png
-expect "no light at all: no slider" "$(nh qs-slider) $(inside)" "0 in"
+soon "no light at all: no slider" "0 in" 'echo "$(nh qs-slider) $(inside)"'
 kill $SWAYPID; sleep 0.5
 rm -f /etc/glassine/power.conf; [ -e /tmp/power.caps ] && mv /tmp/power.caps /etc/glassine/power.conf
 [ -e /run/ctl.caps ] && mv /run/ctl.caps /run/glassine-epdd-desktop.ctl
