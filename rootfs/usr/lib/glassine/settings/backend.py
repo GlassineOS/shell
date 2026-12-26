@@ -416,6 +416,7 @@ class Base:
         self.dpat = "blue"              # dither_pattern=blue|bayer|dizzy (the dots of dither=on; an app's own: its dither=)
         self.dzreuse = False            # dizzy_reuse=on|off (dizzy: the dots move with a scroll)
         self.grey = "luminance"         # grey=luminance|luma (glassine-epdd-desktop: colours to grey)
+        self.soft = True              # Soft refresh: settle=melt|gc16 (glassine-epdd-desktop, default melt)
         self.hammer = True              # hammer_top=2|0 (the rail hammer, glassine-epdd-desktop's default on)
         self.pointer = True             # pointer=on|off (sway: the mouse pointer on the panel, glassine-epdd-desktop's default on)
         self.boost_run = False          # boost_run=on|off (full CPU clock through a motion run; glassine-epdd-desktop's default off)
@@ -1093,6 +1094,7 @@ class Demo(Base):
     def set_dpat(self, v): self.dpat = v; self.changed()
     def set_dzreuse(self, on): self.dzreuse = on; self.changed()
     def set_grey(self, v): self.grey = v; self.changed()
+    def set_soft(self, on): self.soft = on; self.changed()
     def set_hammer(self, on): self.hammer = on; self.changed()
     def set_pointer(self, on): self.pointer = on; self.changed()
     def set_boost_run(self, on): self.boost_run = on; self.changed()
@@ -1642,6 +1644,7 @@ class Real(Base):
         self.dpat = e.get("dither_pattern", "blue") if e.get("dither_pattern") in DITHER_PATS else "blue"
         self.dzreuse = e.get("dizzy_reuse") == "on"
         self.grey = "luma" if e.get("grey") == "luma" else "luminance"
+        self.soft = e.get("settle", "melt") != "gc16"
         self.hammer = e.get("hammer_top", "2") not in ("0", "")
         self.pointer = e.get("pointer", "on") != "off"
         self.boost_run = e.get("boost_run", "off") == "on"
@@ -2205,6 +2208,12 @@ class Real(Base):
         sway's own grey output follows at the desktop's next start)"""
         self.grey = v
         self._try(lambda: self.eink.set("grey", v))
+
+    def set_soft(self, on):
+        """Soft refresh: a scroll's end and still changes settle into their greys with the melt, no black flash
+        (glassine-epdd-desktop settle=melt), or with the flashing refresh (gc16)"""
+        self.soft = on
+        self._try(lambda: self.eink.set("settle", "melt" if on else "gc16"))
 
     def set_hammer(self, on):
         """the rail hammer: arrivals at black / white get 2 frames more (glassine-epdd-desktop hammer_top=)"""

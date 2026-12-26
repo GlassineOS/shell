@@ -36,7 +36,9 @@
  * when GLASSINE_SWAYD_SETTLE=1 (sway maps a window with its first
  * frame and applies a retile atomically, so the settle wait is
  * off by default). Also the app list for its app profiles
- * ("apps"/"app"/"active", see app_list).
+ * ("apps"/"app"/"active", see app_list), and "moment start|close|switch"
+ * when an app's window appeared or went or another workspace is
+ * shown: the panel may take its full refresh there (moments()).
  * launch a placeholder (app_id glassine-placeholder, from glassine-shell at the
  * tap; title "glassine-ph PID ID...") holds a tile for an app that
  * is starting: tiled and counted like any window, so the layout
@@ -1177,8 +1179,44 @@ void hd_dragging(int on)
     close(fd);
 }
 
+static Ws *ws_focused(void);
+/* the moments the person interrupts their own work: an app starts, goes, another screen comes. The panel's full refresh
+ * hides in them (glassine-epdd-desktop). Tiled app windows only: no placeholder (its app's window is the start, not the
+ * tap), no dialog, no Home. First, before the window hints of the same change */
+static void moments(void)
+{
+    static char ws[64];
+    static long had[MAXV];
+    static int nhad, init;
+    const Ws *f = ws_focused();
+    if (!f) return;
+    long now[MAXV];
+    int n = 0, nph = 0, came = 0, went = 0;
+    for (int a = 0; a < f->nv && n < MAXV; a++) {
+        if (f->v[a].ph_pid) nph++;
+        else now[n++] = f->v[a].id;
+    }
+    for (int i = 0; i < n; i++) { int k = 0; while (k < nhad && had[k] != now[i]) k++; came += k == nhad; }
+    for (int i = 0; i < nhad; i++) { int k = 0; while (k < n && now[k] != had[i]) k++; went += k == n; }
+    const char *what = NULL;
+    if (init && strcmp(ws, f->name)) {      /* (the same windows under another name: renumbered; only a placeholder: its app's start follows) */
+        if ((came || went) && (n || !nph)) what = "switch";
+    } else if (init) what = came ? "start" : went ? "close" : NULL;
+    snprintf(ws, sizeof ws, "%s", f->name);
+    memcpy(had, now, (size_t)n * sizeof *now);
+    nhad = n; init = 1;
+    if (!what) return;
+    char c[32];
+    int l = snprintf(c, sizeof c, "moment %s\n", what), fd = open(EPDD_CTL, O_WRONLY | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) return;
+    if (write(fd, c, (size_t)l) != l) LOG("moment: FIFO write failed");
+    close(fd);
+    LOG("moment %s", what);
+}
+
 static void hints(void)
 {
+    moments();
     app_list();
     for (int i = 0; i < nshown; i++) {          /* gone or moved: the old area */
         int still = 0;
@@ -2328,6 +2366,22 @@ static int empty_screen(void)
     return 1;
 }
 
+/* an app closes. A long-hidden one is frozen (glassine-bgprio) and wouldn't see the
+ * request until the person goes to it: thawed first, as glassine-shell's be_close does */
+static void app_close(long id)
+{
+    struct sockaddr_un a = { .sun_family = AF_UNIX };
+    snprintf(a.sun_path, sizeof a.sun_path, "/run/glassine-bgprio.sock");
+    char m[32];
+    int n = snprintf(m, sizeof m, "thaw %ld", id), fd = socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+    if (fd >= 0) {
+        if (sendto(fd, m, n, MSG_DONTWAIT, (struct sockaddr *)&a, sizeof a) != n && errno != ENOENT && errno != ECONNREFUSED)
+            WARN("thaw %ld: %s", id, strerror(errno));
+        close(fd);
+    }
+    cadd("[con_id=%ld] kill", id);
+}
+
 /* scrclose: every app on screen n closes, the screen goes (the view first leaves it) */
 static void scr_close(long n)
 {
@@ -2341,8 +2395,8 @@ static void scr_close(long n)
         if (home_on[0]) { cadd("[con_id=%ld] move scratchpad", home_id); home_on[0] = 0; }
         if (t) cadd("workspace \"%s\"", t->name);
     }
-    for (int a = 0; a < w->nv; a++) cadd("[con_id=%ld] kill", w->v[a].id);
-    for (int a = 0; a < w->nf; a++) if (w->f[a].id != home_id) cadd("[con_id=%ld] kill", w->f[a].id);
+    for (int a = 0; a < w->nv; a++) app_close(w->v[a].id);
+    for (int a = 0; a < w->nf; a++) if (w->f[a].id != home_id) app_close(w->f[a].id);
     crun();
 }
 

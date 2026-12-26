@@ -616,6 +616,8 @@ def build(ui, be):
         if be.debounce_ms:
             add(B.Toggle("Also with the keyboard up", "Letters you type appear a little later",
                          be.debounce_osk, lambda: be.set_debounce_osk(not be.debounce_osk)))
+        add(B.Toggle("Soft refresh", "Changes settle into their greys without a black flash; faint traces can stay a little longer",
+                     be.soft, lambda: be.set_soft(not be.soft)))
         add(B.Toggle("Anti-ghosting", "Predicts and cancels the ghosting fast paints leave",
                      be.payback, lambda: be.set_payback(not be.payback)))
         add(B.Toggle("Rail hammer", "Black and white get a little extra drive when they land: less ghosting while scrolling",

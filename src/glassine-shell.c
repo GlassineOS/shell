@@ -180,6 +180,18 @@ static void hit(double x, double y, double w, double h, int act, int arg, WinId 
 static struct { Surf *s; int act, arg; WinId win; double x, y, w, h; int consumed, down; double t;
                 } press;
 
+/* A pressed bar button wears the look its tap leads to (on its plate, or off it where it is on) instead of being
+ * inverted, and keeps it until what it shows or hides says so (BAR_LOOK_MS at most): one change of the panel a tap,
+ * none of them to black. act -1: none; until 0: the finger is down */
+#define BAR_LOOK_MS 600
+static struct { int act, on; double until; } barl = { -1, 0, 0 };
+static int bar_on(int act, int on)
+{
+    if (barl.act != act) return on;
+    if (barl.until && (on == barl.on || now_ms() >= barl.until)) { barl.act = -1; return on; }
+    return barl.on;
+}
+
 static void hits_dump(const Surf *s, const char *file);
 static void surf_hide(Surf *s)
 {
@@ -348,7 +360,7 @@ static void surf_render(Surf *s, View v)
     cairo_destroy(cr);
     cairo_surface_flush(s->img);
     if (!s->dock) be_surf_shape(s);
-    if (press.s == s && press.act != A_QS_SLIDER) {   /* touch feedback: the target inverted (a slider shows its knob instead) */
+    if (press.s == s && press.act != A_QS_SLIDER && !(s == &bar && barl.act == press.act)) {   /* touch feedback: the target inverted (a slider shows its knob, a bar button its plate) */
         uint32_t *p = (uint32_t *)cairo_image_surface_get_data(s->img);
         int stride = cairo_image_surface_get_stride(s->img) / 4;
         int ax = (int)floor(press.x * S) - x0, ay = (int)floor(press.y * S) - y0;
@@ -1326,6 +1338,19 @@ static const Box *plate(Gc *g, double x, double y, double w, double h, int on, c
     return b;
 }
 
+/* what a bar button with a plate shows now; -1: not one (its press is inverted) */
+static int bar_state(int act)
+{
+    switch (act) {
+    case A_BAR_HOME: return st.home_vis != 0;
+    case A_BAR_QS: return st.view == V_QS;
+    case A_BAR_NOTIF: return st.view == V_NOTIF;
+    case A_BAR_WS: return st.view == V_WS;
+    case A_BAR_REFRESH: case A_BAR_KBD: case A_BAR_CLOSE: return 0;
+    }
+    return -1;
+}
+
 static const char *wifi_icon(void)
 {
     static const char *const L[4] = { "network-wireless-signal-weak-symbolic", "network-wireless-signal-ok-symbolic",
@@ -1365,21 +1390,25 @@ static void view_bar(Gc *g)
     col fg;
     double x = 10;
     /* Home (spec 001 FR-001): pressed while Home is shown */
-    plate(g, x, cy - 18, 42, 36, st.home_vis, &fg);
+    plate(g, x, cy - 18, 42, 36, bar_on(A_BAR_HOME, st.home_vis != 0), &fg);
     ui_icon(g, "go-home-symbolic", 24, x + 21, cy, fg);
     hit(x, 0, 42, H, A_BAR_HOME, 0, 0);
     x += 42 + 6;
 
     double xr = LW - 10;
     xr -= 42;
-    plate(g, xr, cy - 18, 42, 36, st.view == V_QS, &fg);
+    plate(g, xr, cy - 18, 42, 36, bar_on(A_BAR_QS, st.view == V_QS), &fg);
     ui_icon(g, "preferences-system-symbolic", 22, xr + 21, cy, fg);
     hit(xr, 0, 42, H, A_BAR_QS, 0, 0);
     xr -= 6 + 38;
-    ui_icon(g, "view-refresh-symbolic", 22, xr + 19, cy, T->barFg);
+    fg = T->barFg;
+    if (bar_on(A_BAR_REFRESH, 0)) plate(g, xr, cy - 18, 38, 36, 1, &fg);
+    ui_icon(g, "view-refresh-symbolic", 22, xr + 19, cy, fg);
     hit(xr, 0, 38, H, A_BAR_REFRESH, 0, 0);
     xr -= 2 + 38;
-    ui_icon(g, "input-keyboard-symbolic", 22, xr + 19, cy, T->barFg);
+    fg = T->barFg;
+    if (bar_on(A_BAR_KBD, 0)) plate(g, xr, cy - 18, 38, 36, 1, &fg);
+    ui_icon(g, "input-keyboard-symbolic", 22, xr + 19, cy, fg);
     hit(xr, 0, 38, H, A_BAR_KBD, 0, 0);
     xr -= 6;
     if (st.batt >= 0) {
@@ -1434,12 +1463,12 @@ static void view_bar(Gc *g)
     }
     double nw = 8 + tw + (nnotes ? 6 + bw : 0) + 8;
     xr -= nw;
-    plate(g, xr, cy - 18, nw, 36, st.view == V_NOTIF, &fg);
+    const int non = bar_on(A_BAR_NOTIF, st.view == V_NOTIF);
+    plate(g, xr, cy - 18, nw, 36, non, &fg);
     ui_text(g, &T->numFont, st.clock, xr + 8, cy - th / 2, 0, 0, fg, NULL);
     if (nnotes) {
         /* inverted pill: the plate's ink, cut out in the bar's (or the on plate's) ground */
-        int on = st.view == V_NOTIF;
-        col cut = on ? (T->plateOn.bg ? T->plateOn.bg : T->screenBg) : T->barBg;
+        col cut = non ? (T->plateOn.bg ? T->plateOn.bg : T->screenBg) : T->barBg;
         double px = xr + 8 + tw + 6;
         ui_rrect(g, px, cy - 9, bw, 18, 9, fg);
         ui_text(g, &bf, cnt, px + bw / 2, cy - bh / 2, 1, 0, cut, NULL);
@@ -1465,7 +1494,7 @@ static void view_bar(Gc *g)
         if (fit < 0) fit = 0;
         if (n > fit) n = fit;
         double pw = 10 + fw + (n ? 8 + n * 20 + (n - 1) * 5 : 0) + 10;
-        plate(g, x, cy - 18, pw, 36, st.view == V_WS, &fg);
+        plate(g, x, cy - 18, pw, 36, bar_on(A_BAR_WS, st.view == V_WS), &fg);
         double sx = x + 10;
         screen_frame(g, sx, cy - FH / 2, fw, FH, fg);
         ui_text(g, &nf, lab, sx + fw / 2, cy - FH / 2 + 5 + (FH - 5 - 1.5 - nh) / 2, 1, 0, fg, NULL);
@@ -1483,7 +1512,7 @@ static void view_bar(Gc *g)
     const Client *fc = bar_focused();
     if (fc && xr - x >= 42) {
         double cxr = xr - 42;           /* the close button, right of the title, its own plate */
-        plate(g, cxr, cy - 18, 42, 36, 0, &fg);
+        plate(g, cxr, cy - 18, 42, 36, bar_on(A_BAR_CLOSE, 0), &fg);
         ui_icon(g, "window-close-symbolic", 22, cxr + 21, cy, fg);
         hit(cxr, 0, 42, H, A_BAR_CLOSE, 0, fc->w);
         double tw = cxr - 10 - x;       /* 10 px clear of the close button */
@@ -3409,7 +3438,7 @@ static void held(int a, int arg)
         press.s = NULL;             /* no inverted target: the hint is the feedback */
         render_pop();
     } else if (a == A_BAR_WS) {
-        if (press.s == &bar) { press.s = NULL; render_bar(); }
+        if (press.s == &bar) { press.s = NULL; if (barl.act == a) barl.until = now_ms() + BAR_LOOK_MS; render_bar(); }
         if (st.view != V_WS) set_view(V_WS);
     }
 }
@@ -3470,6 +3499,8 @@ void ev_pointer(int down, int rx_dev, int ry_dev)
         press.t = now_ms();
         press_long_due = h->act == A_QS_TOGGLE || h->act == A_QS_SLABEL ? press.t + HOLD_MS : 0;
         if (s == &bar && h->act == A_BAR_WS) gest.ws = gest.seq;
+        barl.act = -1;
+        if (s == &bar && bar_state(h->act) >= 0) { barl.act = h->act; barl.on = !bar_state(h->act); barl.until = 0; }
         if (h->act != A_QS_SLIDER && h->act != A_QS_SLABEL) {
             if (s == &bar) render_bar(); else render_pop();
         }
@@ -3485,6 +3516,11 @@ void ev_pointer(int down, int rx_dev, int ry_dev)
     press_long_due = 0;
     LOG("release %.0f,%.0f %s: hit %d/%d win %lx, pressed %d/%d win %lx%s", x, y, s == &bar ? "bar" : "pop",
         h ? h->act : -1, h ? h->arg : -1, h ? h->win : 0, pact, parg, pwin, consumed ? " consumed" : wasdown ? "" : " (no press)");
+    if (ps == &bar && barl.act >= 0) {  /* a tap that shows or hides something keeps the look until that is there */
+        if (h && !consumed && h->act == pact && h->arg == parg && h->win == pwin &&
+            pact != A_BAR_REFRESH && pact != A_BAR_KBD && pact != A_BAR_CLOSE) barl.until = now_ms() + BAR_LOOK_MS;
+        else barl.act = -1;
+    }
     if (ps) { if (ps == &bar) render_bar(); else if (ps->mapped) render_pop(); }
     if (pact == A_BACKDROP) {
         if (!h && s == &pop && st.view != V_IDLE) set_view(V_IDLE);
@@ -3716,7 +3752,7 @@ static void shutdown_screen(const char *line)
     if (st.view != V_IDLE) set_view(V_IDLE);
     if (st.drag) { st.drag = 0; surf_hide(&rail); }
     refresh_due = press_long_due = ws_hold_due = 0;
-    press.s = NULL; press.down = 0;
+    press.s = NULL; press.down = 0; barl.act = -1;
     run(be_osk_cmd(0), NULL);
     be_surf_frame(&shut, &sd.presented);
     surf_render(&shut, view_shut);
@@ -3953,6 +3989,7 @@ int main(int argc, char **argv)
         double due = status_due < clock_due ? status_due : clock_due;
         if (refresh_due && refresh_due < due) due = refresh_due;
         if (press_long_due && press_long_due < due) due = press_long_due;
+        if (barl.act >= 0 && barl.until && barl.until < due) due = barl.until;
         if (st.opening >= 0 && st.opening_t + 1000 < due) due = st.opening_t + 1000;
         if (ws_hold_due && ws_hold_due < due) due = ws_hold_due;
         if (bar_up && st.view == V_IDLE && bar_up_due < due) due = bar_up_due;     /* (a popup open: until it closes) */
@@ -3996,6 +4033,7 @@ int main(int argc, char **argv)
         while (waitpid(-1, NULL, WNOHANG) > 0) ;
         if (sd.on) { shutdown_step(t); continue; }
         if (refresh_due && t >= refresh_due) { refresh_due = 0; epdd("full\n"); }
+        if (barl.act >= 0 && barl.until && t >= barl.until) { barl.act = -1; render_bar(); }     /* (nothing came of the tap) */
         if (press_long_due && t >= press_long_due && press.s == &pop &&
             (press.act == A_QS_TOGGLE || press.act == A_QS_SLABEL)) {
             press_long_due = 0;
