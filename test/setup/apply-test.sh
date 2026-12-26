@@ -6,12 +6,12 @@
 # (setup.conf kept: only Wi-Fi/software asked), a full reset (/etc emptied: the
 # account comes back from the record, the system items are asked), a wiped home
 # (the account is asked; the homeless one is replaced), needs.py at each point.
-# test/setup/apply-test.sh
+# test/setup/apply-test.sh [DIR]     DIR: with the built glassine-setup-apply, else the Python one
 set -eu
 D=$(cd "$(dirname "$0")" && pwd)
 P=$(cd "$D/../.." && pwd)
-docker run --rm -v "$P":/p:ro alpine:3.24 sh -ec '
-apk add -q python3 tzdata >/dev/null
+docker run --rm -v "$P":/p:ro ${1:+-v "$(cd "$1" && pwd)":/b:ro} alpine:3.24 sh -ec '
+apk add -q python3 tzdata libgcc >/dev/null
 for g in input video audio wheel aid_inet aid_net_raw desktop; do addgroup -S $g 2>/dev/null || true; done
 mkdir -p /etc/skel/.config && echo seed > /etc/skel/.config/seed
 cat > /tmp/fake-apk <<EOS
@@ -33,6 +33,8 @@ mkdir -p /etc/NetworkManager/system-connections
 needs() { PYTHONPATH=/p/rootfs/usr/lib/glassine python3 -c "from setup.needs import needs; print(\" \".join(needs()))"; }
 AR=". /p/rootfs/usr/lib/glassine/accounts-record.sh"
 A="python3 /p/rootfs/usr/sbin/glassine-setup-apply"
+[ ! -e /b/glassine-setup-apply ] || A=/b/glassine-setup-apply
+echo "     | tested: $A"
 fail=0
 t() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
 sha_ok() { case $(grep ^anna: /etc/shadow | cut -d: -f2) in [$]6[$]*) return 0 ;; esac; grep ^anna: /etc/shadow | cut -c1-12; return 1; }

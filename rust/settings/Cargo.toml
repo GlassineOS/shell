@@ -1,0 +1,22 @@
+[package]
+name = "glassine-settings"
+description = "Settings"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+glassine-window = { path = "../window" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+qrcodegen = "1.8"
+toml_edit = "0.22"
+glassine-ui = { git = "https://github.com/GlassineOS/ui", rev = "8bdcf40f715f599e80ab9c37e0d559d02cde396a" }
+libc = "0.2"
+gio = "0.22"
+cairo-rs = { version = "0.22", features = ["png"] }
+pango = { version = "0.22", features = ["v1_50"] }
+pangocairo = "0.22"

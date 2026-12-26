@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! What a swipe of several fingers, a two-finger tap and a swipe from an edge do: a file the sway
+//! session reads at each one.
+use crate::backend::Backend;
+use crate::sys::{home, read, replace, why};
+use std::collections::BTreeMap;
+
+/// a gesture as its file names it ("3 up", "2 tap", "edge top") and what it does at first
+const ALL: [(&str, &str); 13] = [
+    ("2 tap", "right-click"), ("3 up", "fullscreen"), ("3 down", "minimize"), ("3 left", "screen-next"), ("3 right", "screen-prev"), ("4 up", "home"),
+    ("4 down", "refresh"), ("4 left", "move-next"), ("4 right", "move-prev"), ("edge top", "show-bar"), ("edge bottom", "nothing"), ("edge left", "nothing"),
+    ("edge right", "nothing"),
+];
+
+/// what a swipe can do: id, name, what that is ("#": a group's head)
+pub const ACTIONS: [[&str; 3]; 22] = [
+    ["nothing", "Nothing", "The swipe is ignored"], ["refresh", "Full refresh", "Flashes the panel to clear ghosting"],
+    ["#", "Screens", ""],
+    ["screen-next", "Next screen", "Shows the screen to the right"], ["screen-prev", "Previous screen", "Shows the screen to the left"],
+    ["move-next", "Window to next screen", "Moves the window under your fingers and follows it"],
+    ["move-prev", "Window to previous screen", "Moves the window under your fingers and follows it"], ["overview", "Overview", "Opens the screen switcher"],
+    ["#", "Window", ""],
+    ["minimize", "Minimize window", "Hides it until you reopen it. An immersive window leaves immersive first"],
+    ["fullscreen", "Immersive", "The window covers the whole screen, the top bar too"],
+    ["unfullscreen", "Leave immersive", "Brings the top bar and the other windows of the screen back"],
+    ["show-bar", "Show bar", "The top bar over an immersive app for a few seconds"], ["swap", "Swap tiled windows", "Trades places with its neighbour"],
+    ["close", "Close app", "Closes the window under your fingers"],
+    ["#", "Keys", ""],
+    ["page-up", "Page up", "Scrolls the window under your fingers up a page"], ["page-down", "Page down", "Scrolls the window under your fingers down a page"],
+    ["#", "Open", ""],
+    ["home", "Home", "Shows or hides Home"], ["quick", "Quick settings", "The quick settings popup"], ["notices", "Notifications", "Your notices"],
+];
+
+/// a two-finger tap can also be a right click
+pub fn tap_actions() -> Vec<[&'static str; 3]> {
+    let mut l = vec![["right-click", "Right click", "Opens the menu an app shows on a mouse right click"]];
+    l.extend(ACTIONS.map(|a| if a[0] == "nothing" { [a[0], a[1], "The tap is ignored"] } else { a }));
+    l
+}
+
+#[derive(Clone, Debug)]
+pub struct Gestures(BTreeMap<&'static str, String>);
+
+impl Default for Gestures {
+    fn default() -> Gestures { Gestures(ALL.map(|(g, a)| (g, a.into())).into()) }
+}
+
+fn parse(text: &str) -> Gestures {
+    let mut g = Gestures::default();
+    for l in text.lines() {
+        let w: Vec<&str> = l.split('#').next().unwrap_or("").split_whitespace().collect();
+        let &[a, b, act] = w.as_slice() else { continue };
+        // names of older files
+        let act = match act { "maximize" => "fullscreen", "launcher" => "home", "ws-next" => "screen-next", "ws-prev" => "screen-prev", a => a };
+        let known = ACTIONS.iter().any(|x| x[0] == act && act != "#") || (act == "right-click" && a == "2");
+        if let Some(k) = ALL.iter().find(|k| known && k.0 == format!("{a} {b}")) {
+            g.0.insert(k.0, act.into());
+        }
+    }
+    g
+}
+
+impl Gestures {
+    pub fn read(&mut self) { *self = parse(&read(path())) }
+    pub fn get(&self, g: &str) -> &str { self.0.get(g).map_or("nothing", String::as_str) }
+    fn text(&self) -> String {
+        let head = "# glassine-settings > Gestures: FINGERS DIRECTION ACTION, edge EDGE ACTION (the sway session reads it at each swipe)\n";
+        head.to_string() + &ALL.map(|(g, _)| format!("{g} {}\n", self.get(g))).concat()
+    }
+}
+
+fn path() -> String { home() + "/.config/glassine/gestures" }
+
+impl Backend {
+    pub fn set_gesture(&mut self, g: &'static str, act: &str) {
+        self.gestures.0.insert(g, act.into());
+        if !self.demo {
+            self.saved(replace(&path(), &self.gestures.text()).map_err(|e| why(&e)));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_file_and_older_names() {
+        let g = parse("3 up maximize # old\n2 tap refresh\nedge top right-click\n4 up dance\n5 up home\n");
+        assert_eq!([g.get("3 up"), g.get("2 tap"), g.get("edge top"), g.get("4 up")], ["fullscreen", "refresh", "show-bar", "home"]);
+        assert_eq!(parse(&g.text()).0, g.0);
+        assert_eq!(g.text().lines().count(), 14);
+    }
+}
