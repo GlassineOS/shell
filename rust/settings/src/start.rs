@@ -128,4 +128,23 @@ mod tests {
         assert_eq!(app_id("app:org.example.App"), Some("org.example.App"));
         assert_eq!([app_id("app:"), app_id("app:.x"), app_id("app:a b"), app_id("power")], [None; 4]);
     }
+
+    /// glassine-shell checks a page's name before it starts Settings: its lists are copies of these
+    #[test]
+    fn the_shell_knows_the_pages() {
+        crate::device::sample();
+        let src = include_str!("../../../src/glassine-shell.c");
+        let list = |name: &str| -> Vec<&str> { src.split_once(name).unwrap().1.split_once("};").unwrap().0.split('"').skip(1).step_by(2).collect() };
+        for p in list("SETTINGS_TABS[]").into_iter().chain(list("SETTINGS_SUBS[]")) {
+            assert_eq!(page(p).as_deref(), Some(p));
+        }
+        assert!(tabs().iter().all(|t| list("SETTINGS_TABS[]").contains(&t.0)));
+        // (the keyboard's two are for a command line only: the shell opens none of them)
+        let more: Vec<&str> = PAGES.into_iter().filter(|p| !list("SETTINGS_SUBS[]").contains(p) && !tabs().iter().any(|t| t.0 == *p)).collect();
+        assert_eq!(more, ["kb-langs", "kb-words"]);
+        for a in list("SETTINGS_ALIAS[][2]").chunks(2) {
+            assert_eq!(page(a[0]).as_deref(), Some(a[1]), "{}", a[0]);
+        }
+        assert_eq!(app_id(&format!("app:{}", "a".repeat(201))), None);
+    }
 }

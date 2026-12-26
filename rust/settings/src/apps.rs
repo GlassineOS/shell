@@ -285,7 +285,7 @@ impl Apps {
         }
         self.all = apps;
         self.updates = updates();
-        self.pending = read("/var/lib/glassine/flatpak-updates-pending").lines().map(str::trim).filter(|l| !l.is_empty()).collect::<HashSet<_>>().len();
+        self.pending = waiting(&read("/var/lib/glassine/flatpak-updates-pending"));
     }
 
     pub fn get(&self, id: &str) -> Option<&App> { self.all.iter().find(|a| a.id == id) }
@@ -298,6 +298,19 @@ impl Apps {
         self.all.iter().filter(|a| a.desk).find(is).map(|a| a.name.clone())
             .unwrap_or_else(|| class.chars().take(1).flat_map(char::to_uppercase).chain(class.chars().skip(1)).collect())
     }
+}
+
+/// how many apps have an update, from the job's list
+fn waiting(list: &str) -> usize { list.lines().map(str::trim).filter(|l| !l.is_empty()).collect::<HashSet<_>>().len() }
+
+/// app-modes with the app's line in or out; None: no app is left in it
+fn with_mode(old: &str, id: &str, immersive: bool) -> Option<String> {
+    let words = |l: &str| l.split('#').next().unwrap_or("").trim().to_string();
+    let mut keep: Vec<String> = old.lines().filter(|l| words(l).split_whitespace().next() != Some(id)).map(String::from).collect();
+    if immersive {
+        keep.push(format!("{id} immersive"));
+    }
+    keep.iter().any(|l| !words(l).is_empty()).then(|| keep.join("\n") + "\n")
 }
 
 impl Backend {
@@ -387,12 +400,7 @@ impl Backend {
         }
         let p = config("app-modes");
         let old = read(&p);
-        let mut keep: Vec<String> = old.lines().filter(|l| l.split('#').next().unwrap_or("").split_whitespace().next() != Some(id)).map(String::from).collect();
-        if immersive {
-            keep.push(format!("{id} immersive"));
-        }
-        let any = keep.iter().any(|l| !l.split('#').next().unwrap_or("").trim().is_empty());
-        let r = if any { replace(&p, &(keep.join("\n") + "\n")) } else { remove(&p) };
+        let r = with_mode(&old, id, immersive).map_or_else(|| remove(&p), |t| replace(&p, &t));
         self.saved(r.map_err(|e| why(&e)));
     }
 
@@ -479,5 +487,20 @@ mod tests {
         let a = b.apps.get("KOReader").unwrap();
         assert_eq!((a.changes(), a.fav), (0, false));
         assert_eq!(b.apps.name("firefox"), "Firefox");
+    }
+
+    #[test]
+    fn an_app_that_covers_the_screen() {
+        let t = with_mode("# kept\norg.other.App immersive\n", "org.koreader.KOReader", true).unwrap();
+        assert_eq!(t, "# kept\norg.other.App immersive\norg.koreader.KOReader immersive\n");
+        assert_eq!(with_mode(&t, "org.koreader.KOReader", true).as_ref(), Some(&t), "written once");
+        let t = with_mode(&t, "org.koreader.KOReader", false).unwrap();
+        assert_eq!(t, "# kept\norg.other.App immersive\n");
+        assert_eq!(with_mode(&t, "org.other.App", false), None, "nothing is left");
+    }
+
+    #[test]
+    fn updates_of_apps() {
+        assert_eq!((waiting(""), waiting("org.a.One\n\norg.b.Two\norg.a.One\n")), (0, 2));
     }
 }

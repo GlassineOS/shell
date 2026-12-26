@@ -456,4 +456,93 @@ mod tests {
         assert_eq!(hibernate_steps(90).iter().map(|s| s.1.as_str()).collect::<Vec<_>>(), ["1 h", "90 min", "6 h", "1 day", "3 days", "1 week", "Never"]);
         assert_eq!(between(20, 50), [(30, "30 %".into()), (40, "40 %".into())]);
     }
+
+    #[test]
+    fn a_hibernation_step_set_by_hand() {
+        let l = hibernate_steps(4320);
+        assert_eq!(l.iter().map(|s| s.1.as_str()).collect::<Vec<_>>(), ["1 h", "6 h", "1 day", "3 days", "1 week", "Never"]);
+        for (cur, label, at) in [(10, "10 min", 0), (90, "90 min", 1), (720, "12 h", 2), (2880, "2 days", 3), (20160, "14 days", 5), (20001, "20001 min", 5)] {
+            let s = hibernate_steps(cur);
+            assert_eq!((s.len(), &s[at], s[6].0), (7, &(cur, label.to_string()), 0));
+        }
+    }
+
+    fn rows(ui: &mut Ui, page: &str) -> Vec<(&'static str, String)> {
+        ui.page = page.into();
+        build(ui, None).blocks.iter().map(|b| b.mark()).map(|(k, l)| (k, l.into_owned())).collect()
+    }
+    fn labels(ui: &mut Ui, page: &str) -> Vec<String> { rows(ui, page).into_iter().map(|r| r.1).collect() }
+    fn demo() -> Ui { Ui::new(crate::backend::Backend::new(true), "white") }
+
+    #[test]
+    fn hibernate_after_only_where_it_is_set_up() {
+        let mut ui = demo();
+        ui.be.power.hibernates = true;
+        let l = labels(&mut ui, "power");
+        let i = l.iter().position(|l| l == "Wi-Fi off after").unwrap();
+        assert_eq!(l[i + 1], "Hibernate after");
+        assert!(l[i + 2].starts_with("When the device has slept on battery this long"));
+        ui.be.power.hibernates = false;
+        assert!(!labels(&mut ui, "power").iter().any(|l| l.contains("Hibernate") || l.starts_with("When the device has slept")));
+    }
+
+    #[test]
+    fn a_pen_has_its_kinds_rows() {
+        use crate::pen::Kind;
+        let mut ui = demo();
+        for (kind, more) in [(Kind::Pen, vec![]), (Kind::Brush, vec![]), (Kind::Charcoal, vec!["Softness", "Density"]), (Kind::Calligraphy, vec!["Nib", "Angle"])] {
+            ui.be.pen.kind = kind;
+            let l: Vec<String> = rows(&mut ui, "pen").into_iter().filter(|r| ["seg", "step"].contains(&r.0)).map(|r| r.1).collect();
+            assert_eq!(l, ["Kind", "Width"].into_iter().chain(more).collect::<Vec<_>>());
+        }
+    }
+
+    #[test]
+    fn the_system_update_section() {
+        use crate::system::Update;
+        let mut ui = demo();
+        let mut show = |change: &dyn Fn(&mut Update), busy: &'static str| {
+            ui.be.system = crate::system::System::sample();
+            change(ui.be.system.update.as_mut().unwrap());
+            ui.be.system.busy = busy;
+            let l = labels(&mut ui, "about");
+            let end = l.iter().position(|l| l == "Device").unwrap();
+            l[..end].to_vec()
+        };
+        let res = |u: &mut Update, r: &str| u.res = r.split(' ').filter_map(|p| p.split_once('=')).map(|(k, v)| (k.into(), v.into())).collect();
+        assert_eq!(show(&|_| {}, ""), ["System update", "System", "Installed", "Your system is up to date", "Updates"]);
+        assert_eq!(show(&|_| {}, "check")[3], "Looking for an update…");
+        assert_eq!(show(&|u| res(u, "result=available"), "")[3..5], ["An update is available", "Download and prepare it"]);
+        assert_eq!(show(&|u| res(u, "result=skipped reason=declined"), "")[4], "Download and prepare it");
+        assert_eq!(show(&|u| res(u, "result=failed reason=no-room"), "")[4], "Make room");
+        let staged = |u: &mut Update| { res(u, "result=staged restore_removed=1"); (u.staged, u.staged_version) = (true, "2026.12.17".into()) };
+        assert_eq!(show(&staged, "")[3..7], ["Update ready (2026.12.17)", "Not now", "The update is ready", "An old restore point was removed to make room. Your files and apps were not touched."]);
+        ui.be.system.update = None;
+        assert_eq!(labels(&mut ui, "about")[0], "Device");
+    }
+
+    #[test]
+    fn screen_size_only_where_it_is_not_known() {
+        let mut ui = demo();
+        let has = |ui: &mut Ui| labels(ui, "appearance").iter().any(|l| l == "Screen size");
+        assert!(!has(&mut ui));
+        let key = ui.be.display.screens[0].key.clone();
+        ui.be.display.unsized_ = vec![crate::display::Unsized { key: key.clone(), name: "A display".into(), scale: 1.0, here: true, density: None }];
+        assert!(has(&mut ui));
+        ui.screen = key;
+        ui.page = "screen-size".into();
+        ui.type_ppm();
+        ui.ppm = Some(String::new());
+        "4,2.5x".chars().for_each(|c| ui.typed(&c.to_string()));
+        assert_eq!(ui.ppm.as_deref(), Some("4,25"));
+        ui.enter();
+        assert_eq!((ui.be.display.unsized_[0].density, ui.typing()), (Some(4.25), false));
+        ui.type_ppm();
+        ui.ppm = Some("150".into());
+        ui.enter();
+        assert!(ui.ppm_err && ui.be.display.unsized_[0].density == Some(4.25));
+        assert!(rows(&mut ui, "screen-size").iter().any(|r| r.0 == "ruler"));
+        ui.be.display.unsized_[0].here = false;
+        assert!(!rows(&mut ui, "screen-size").iter().any(|r| r.0 == "ruler"), "a ruler is on the display it measures");
+    }
 }

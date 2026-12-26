@@ -414,4 +414,34 @@ mod tests {
         assert_eq!(d.unsized_.iter().map(|s| s.key.as_str()).collect::<Vec<_>>(), ["DP-1"]);
         assert_eq!(mode_px(&out("a", "b", 0, "270")), (1872, 1404));
     }
+
+    #[test]
+    fn a_displays_key() {
+        let o = |make: &str, model: &str, serial: &str| serde_json::json!({"name": "HDMI-A-1", "make": make, "model": model, "serial": serial});
+        assert_eq!([key(&o("Optoma", "HD146X", "Unknown")), key(&o("Unknown", "Unknown", "Unknown")), key(&o("Acme", "", "")), key(&serde_json::json!({"name": "VIRTUAL-1"}))],
+            ["Optoma HD146X Unknown", "HDMI-A-1", "Acme Unknown Unknown", "VIRTUAL-1"]);
+    }
+
+    #[test]
+    fn damaged_lines_stay_and_do_not_count() {
+        let t = "# kept by hand\n\n4.25 Optoma HD146X Unknown\nabc Bad Line\n0.5 Too Small\n120 Too Big\nnan Not A Number\n3 HDMI-A-2\n3.5 HDMI-A-2\n7\n";
+        assert_eq!(densities(t), HashMap::from([("Optoma HD146X Unknown".into(), 4.25), ("HDMI-A-2".into(), 3.5)]));
+        let new = with_density(t, "Optoma HD146X Unknown", Some(4.31234));
+        assert_eq!(new, t.replace("4.25 Optoma HD146X Unknown\n", "") + "4.312 Optoma HD146X Unknown\n");
+        assert_eq!(densities(&with_density(&new, "HDMI-A-2", None)).len(), 1);
+    }
+
+    #[test]
+    fn displays_whose_size_is_known_are_not_listed() {
+        let o = |name: &str, model: &str, serial: &str, x: i64, on: bool| serde_json::json!({"name": name, "make": if model == "Unknown" { model } else { "Make" }, "model": model, "serial": serial, "scale": 1.5, "rect": {"x": x, "y": 0}, "active": on});
+        let outs = [o("A-1", "Unknown", "Unknown", 0, true), o("B-1", "Known", "S1", 1000, true), o("C-1", "Kept", "S2", 2000, true), o("D-1", "Unknown", "Unknown", 0, false)];
+        let m = |x: i64, w: f64| Monitor { at: (x, 0), mm: (w, w * 0.7) };
+        let mut d = Display { monitors: Some(vec![m(0, 0.0), m(1000, 300.0), m(2000, 300.0)]), kept: HashMap::from([("Make Kept S2".into(), 6.0)]), here: Some((0, 0)), ..Display::default() };
+        d.list(&outs, &HashMap::new());
+        assert_eq!(d.unsized_.iter().map(|u| (u.key.as_str(), u.name.as_str(), u.here, u.density)).collect::<Vec<_>>(), [("A-1", "A-1", true, None), ("Make Kept S2", "Make Kept", false, Some(6.0))]);
+        (d.monitors, d.kept) = (None, HashMap::new());
+        d.list(&outs, &HashMap::new());
+        assert!(d.unsized_.is_empty(), "no display server: nothing is unknown");
+        assert_eq!(ruler(20.0, 1.0, 100.0), (20.0, 20.0, false));
+    }
 }

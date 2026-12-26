@@ -390,4 +390,26 @@ mod tests {
         t.leave();
         assert!(t.strokes.is_empty());
     }
+
+    #[test]
+    fn damaged_and_too_much() {
+        let of = |t: &str| Pen::of(|k| t.split(' ').filter_map(|l| l.split_once('=')).find(|l| l.0 == k).map(|l| l.1.to_string()));
+        assert_eq!([of(""), of("pen=chisel pen_width=wide pen_angle= pen_nib=nan")], [Pen::default(); 2]);
+        assert_eq!(of("pen_width=99 pen_soft=-5 pen_angle=720 pen_nib=1 pen_density=3"), Pen { width: 3.0, soft: 0.0, angle: 180.0, nib: 10.0, density: 20.0, ..Pen::default() });
+        assert_eq!(of("pen=calligraphy pen_width=1.2 pen_nib=20 pen_angle=130 pen_soft=80"), Pen { kind: Kind::Calligraphy, width: 1.2, soft: 80.0, density: 100.0, nib: 20.0, angle: 130.0 });
+    }
+
+    /// (the panel daemon's numbers, epd-penstyle.c, at 9 px per mm)
+    #[test]
+    fn the_shapes() {
+        let s = |kind: Kind, width: f64, nib: f64| shape(&Pen { kind, width, nib, ..Pen::default() }, 9.0);
+        let r = |v: f64| (v * 100.0).round() / 100.0;
+        let p = s(Kind::Pen, 0.8, 35.0);
+        assert_eq!((r(p.min), r(p.max)), (3.09, 7.2));
+        let b = s(Kind::Brush, 1.5, 35.0);
+        assert_eq!((b.taper, r(b.min)), (2.5, 1.93));
+        assert_eq!(s(Kind::Charcoal, 0.8, 35.0).taper, 0.0);
+        let c = s(Kind::Calligraphy, 0.8, 20.0);
+        assert_eq!((c.thin, r(c.spacing)), (0.2, 0.04));
+    }
 }

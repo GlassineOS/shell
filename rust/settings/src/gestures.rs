@@ -91,4 +91,15 @@ mod tests {
         assert_eq!(parse(&g.text()).0, g.0);
         assert_eq!(g.text().lines().count(), 14);
     }
+
+    #[test]
+    fn older_names_and_edges() {
+        let g = parse("# old\n2 tap launcher\n3 up maximize\n3 left ws-prev\n3 right ws-next\n4 up launcher\n4 down overview\n4 left bogus\n");
+        assert_eq!(["2 tap", "3 up", "3 left", "3 right", "4 up", "4 down", "4 left"].map(|k| g.get(k)), ["home", "fullscreen", "screen-prev", "screen-next", "home", "overview", "move-next"]);
+        assert!(!["maximize", "launcher", "ws-next", "ws-prev"].iter().any(|o| g.text().contains(o)));
+        assert_eq!(["top", "bottom", "left", "right"].map(|e| g.get(&format!("edge {e}")).to_string()), ["show-bar", "nothing", "nothing", "nothing"]);
+        let g = parse(&(g.text() + "edge left screen-prev\nedge top nothing\nedge middle home\nedge top bogus\n"));
+        assert_eq!(g.text().lines().filter(|l| l.starts_with("edge")).collect::<Vec<_>>(), ["edge top nothing", "edge bottom nothing", "edge left screen-prev", "edge right nothing"]);
+        assert!(g.text().lines().nth(1).unwrap().starts_with("2 tap"));
+    }
 }

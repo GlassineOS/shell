@@ -47,12 +47,12 @@ fn minutes(v: &str) -> i32 {
 
 /// Is hibernation set up? As glassine-shell's Power popup decides it: the helper is there, its size
 /// is not 0 and its swap file exists (a folder only root may read counts as there).
-fn hibernates() -> bool {
-    if !std::fs::metadata("/usr/sbin/glassine-hibernate").is_ok_and(|m| m.permissions().mode() & 0o111 != 0) {
+fn hibernates(helper: &str, deploy: &str) -> bool {
+    if !std::fs::metadata(helper).is_ok_and(|m| m.permissions().mode() & 0o111 != 0) {
         return false;
     }
     let (mut mnt, mut pre) = ("/run/glassine/userdata".to_string(), "media/glassine".to_string());
-    for l in read("/etc/glassine/deploy.conf").lines().filter(|l| !l.starts_with('#')) {
+    for l in read(deploy).lines().filter(|l| !l.starts_with('#')) {
         let Some((k, v)) = l.split_once('=') else { continue };
         let v = v.strip_prefix(['\'', '"']).map_or(v, |v| v.strip_suffix(['\'', '"']).unwrap_or(v));
         match k {
@@ -102,7 +102,7 @@ impl Power {
         self.key = CONF.get("power_key").unwrap_or("suspend".into());
         self.cover = CONF.get("cover").as_deref() != Some("ignore");
         (self.sleep, self.wifi_off) = (CONF.int("idle_sleep_min", 10), CONF.int("wifi_off_after_min", 0));
-        (self.hibernates, self.hibernate) = (hibernates(), minutes(&CONF.get("hibernate_after_min").unwrap_or_default()));
+        (self.hibernates, self.hibernate) = (hibernates("/usr/sbin/glassine-hibernate", "/etc/glassine/deploy.conf"), minutes(&CONF.get("hibernate_after_min").unwrap_or_default()));
         let mode = read("/etc/glassine/ddr");
         self.mode = if mode.is_empty() { "performance".into() } else { mode };
         self.has_mode = exists("/sys/module/qcom_cpufreq_hw/parameters/ddr_min_kbps");
@@ -157,5 +157,33 @@ mod tests {
     #[test]
     fn hibernation_reads_as_powerd_does() {
         assert_eq!([minutes(""), minutes("90 # x"), minutes("0"), minutes("-5"), minutes("+7x"), minutes("no")], [4320, 90, 0, 0, 7, 0]);
+    }
+
+    #[test]
+    fn hibernation_is_set_up() {
+        let d = std::env::temp_dir().join(format!("hib-{}", std::process::id()));
+        let at = |p: &str| d.join(p).to_str().unwrap().to_string();
+        let (helper, conf, base) = (at("helper"), at("deploy.conf"), format!("USERDATA_MNT={}\n", at("mnt")));
+        for p in ["media/glassine", "data/os"] {
+            std::fs::create_dir_all(d.join("mnt").join(p).join("swap")).unwrap();
+        }
+        let swap = d.join("mnt/media/glassine/swap/hibernate");
+        std::fs::write(&helper, "").unwrap();
+        std::fs::write(&swap, "").unwrap();
+        let exec = |on: bool| std::fs::set_permissions(&helper, PermissionsExt::from_mode(if on { 0o755 } else { 0o644 })).unwrap();
+        let ok = |t: &str| { std::fs::write(&conf, t).unwrap(); hibernates(&helper, &conf) };
+        assert!(!ok(&base), "the helper can't be run");
+        exec(true);
+        for (more, is) in [("", true), ("HIBERNATE_SIZE_MB=3072\n", true), ("HIBERNATE_SIZE_MB=0\n", false), ("HIBERNATE_SIZE_MB='0'\n", false), ("HIBERNATE_SIZE_MB=\"0\"\n", false), ("#HIBERNATE_SIZE_MB=0\n", true)] {
+            assert_eq!(ok(&(base.clone() + more)), is, "{more}");
+        }
+        assert!(!hibernates(&at("none"), &conf));
+        let other = format!("USERDATA_MNT='{}'\nUSERDATA_PREFIX=\"data/os\"\n", at("mnt"));
+        assert!(!ok(&other), "a swap file under another prefix");
+        std::fs::rename(&swap, d.join("mnt/data/os/swap/hibernate")).unwrap();
+        assert!(ok(&other) && !ok(&base));
+        std::fs::create_dir(&swap).unwrap();
+        assert!(!ok(&base), "a folder is no swap file");
+        std::fs::remove_dir_all(&d).unwrap();
     }
 }

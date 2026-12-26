@@ -194,9 +194,12 @@ impl System {
     }
 
     pub fn read(&mut self) {
-        self.mode = match read("/etc/glassine/system-updates").lines().next().unwrap_or("").trim() { "" | "automatic" => "automatic", "off" => "off", _ => "notify" }.into();
+        self.mode = policy(&read("/etc/glassine/system-updates")).into();
     }
 }
+
+/// as the job reads it: another word is notify, never a download
+fn policy(text: &str) -> &'static str { match text.lines().next().unwrap_or("").trim() { "" | "automatic" => "automatic", "off" => "off", _ => "notify" } }
 
 fn read_update() -> Option<Update> {
     let (rc, out, _) = run(&["doas", ROOT, "update-info"], 30);
@@ -363,5 +366,59 @@ mod tests {
     #[test]
     fn sizes() {
         assert_eq!([size(900.0), size(4.3e6), size(3.8e8), gb(52e9), gb(18.2e9)], ["1 KB", "4.3 MB", "380 MB", "52 GB", "18.2 GB"]);
+    }
+
+    #[test]
+    fn the_policy() {
+        assert_eq!(["", "automatic\n", "off\n", "notify\n", "weekly\n", "Off"].map(policy), ["automatic", "automatic", "off", "notify", "notify", "notify"]);
+    }
+
+    #[test]
+    fn a_restore_point() {
+        let prev = |present: &str, kib: &str, until: &str, pinned: &str| {
+            let r = format!("type=deployment\tid=d0\tstate=previous\tbase_present={present}\tcreated=2025-11-27T22:57:38Z\town_kib={kib}\tcurrent_until={until}\tpinned={pinned}\n");
+            Update::of("", &(INFO.lines().filter(|l| !l.contains("id=d0")).map(|l| format!("{l}\n")).collect::<String>() + &r)).unwrap().restore.unwrap()
+        };
+        let now = pango::glib::DateTime::now_local().unwrap();
+        let day = now.format("%-d %B").unwrap().to_string();
+        assert_eq!(prev("yes", "3125000", &now.to_unix().to_string(), "no"), Restore { day, bytes: 3.2e9, pinned: false, usable: true });
+        assert_eq!(prev("no", "", "", "yes"), Restore { day: "27 November 2025".into(), bytes: 0.0, pinned: true, usable: false });
+        assert_eq!(Update::of("", "type=status\tcurrent=d1\ntype=deployment\tid=d1\tstate=current\tcreated=soon\n").map(|u| (u.restore, u.since, u.staged)), Some((None, "soon".into(), false)));
+    }
+
+    #[test]
+    fn the_last_check_in_words() {
+        let now = pango::glib::DateTime::now_local().unwrap();
+        let last = format!("Last checked today at {}", now.format("%H:%M").unwrap());
+        let say = |res: &str| Update::of(&format!("{res} at={}", now.to_unix()).replace(' ', "\n"), "type=status\n").unwrap().status("");
+        for (res, words, more) in [
+            ("result=up-to-date", "Your system is up to date", "@"),
+            ("result=available path=deltas bytes=4300000", "An update is available", "@ · Download size 4.3 MB"),
+            ("result=available path=local bytes=4300000 short_kib=0", "An update is available", "@"),
+            ("result=available path=deltas bytes=4300000 package_bytes=700000000", "An update is available", "@ · Download size 704 MB"),
+            ("result=available path=local bytes=4300000 package_bytes=700000000", "An update is available", "@ · Download size 700 MB"),
+            ("result=waiting reason=metered path=full bytes=380000000", "The update is waiting", "The connection is metered · Download size 380 MB"),
+            ("result=waiting reason=kernel path=local bytes=0", "The update is waiting", "It waits for a newer kernel"),
+            ("result=unavailable reason=no-channel exit=11", "No updates are published for this device yet", "@"),
+            ("result=skipped reason=declined", "You chose not to install this update", "You can still download it. @"),
+            ("result=skipped reason=failed-before", "The new version did not start", "The device went back to the one before. This update is not tried again. @"),
+            ("result=available path=deltas bytes=1 short_kib=1465000", "This update needs 1.5 GB more space", "Remove files or apps you don’t need, then check again. Nothing was changed. @"),
+            ("result=failed reason=no-room short_kib=1465000", "This update needs 1.5 GB more space", "Remove files or apps you don’t need, then check again. Nothing was changed. @"),
+            ("result=failed reason=no-room short_kib=", "This update needs more space", "Remove files or apps you don’t need, then check again. Nothing was changed. @"),
+            ("result=failed reason=network", "The last check did not work", "The update server could not be reached. @"),
+            ("result=failed reason=sha256", "The update was not installed", "The download was refused and not installed. @"),
+            ("result=failed reason=stage", "The update was not installed", "The update could not be prepared. Nothing was changed, and it is tried again later. @"),
+            ("result=failed reason=packages", "The update was not installed", "Packages you added do not work with the new system yet. Nothing was changed, and it is tried again later. @"),
+            ("result=failed reason=new", "The update was not installed", "Something went wrong. Nothing was changed. @"),
+        ] {
+            let (w, m) = say(res);
+            assert_eq!((w.as_str(), m), (words, more.replace('@', &last)), "{res}");
+            // (words for people)
+            for jargon in ["base", "deployment", "delta", "stream", "channel"] {
+                assert!(!(w.clone() + more).to_lowercase().contains(jargon), "{w}");
+            }
+        }
+        assert_eq!(Update::default().status(""), ("Not checked yet".into(), String::new()));
+        assert_eq!(["check", "install"].map(|b| Update::default().status(b)), [("Looking for an update…".into(), "This can take a few minutes".into()), ("Downloading the update…".into(), "This can take a few minutes".into())]);
     }
 }

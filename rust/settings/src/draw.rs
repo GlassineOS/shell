@@ -270,7 +270,7 @@ pub fn draw(ui: &mut Ui, cr: &Context, w: f64, h: f64, scale: f64, mm: f64) -> V
         *r = (r.0 - (nw - r.2) / 2.0, r.1 - (nh - r.3) / 2.0, nw, nh);
     }
     if let Some(m) = &mut ui.marks {
-        *m = json!({"page": ui.page, "fit": mode, "cap_px": l.avail, "avail": l.avail, "cw": l.cw, "header": if l.compact { "compact" } else { "roomy" }, "widgets": marks,
+        *m = json!({"page": ui.page, "fit": mode, "cap_px": l.avail, "avail": l.avail, "cw": l.cw, "header": if l.compact { "compact" } else { "roomy" }, "widgets": marks, "sheet": ui.sheet.is_some(),
             "card": [cx, cy, cw, ch], "taps": c.hits.iter().map(|h| [h.rect.0, h.rect.1, h.rect.2, h.rect.3]).collect::<Vec<_>>()});
     }
     if let (Some(i), false) = (ui.kfocus, c.hits.is_empty()) {

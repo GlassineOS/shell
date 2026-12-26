@@ -1,6 +1,6 @@
 #!/bin/sh
 # The trial of specs/025-rust-settings: builds the Rust Settings and holds it against the Python one.
-# test.sh [compare|flow|hand|bt|acc|start|setup|helpers|measure ...] (all without an argument; measure runs alone, after the others)
+# test.sh [compare|flow|hand|bt|acc|start|setup|helpers|sizes|measure ...] (all without an argument; measure runs alone, after the others)
 #   compare  every page: four voices, 17 windows in greys, four in colour; and every step of the setup
 #   flow     the same taps and keys in both windows, with sample data and a stand-in nmcli
 #   hand     writing in the pen's area, and copying
@@ -9,6 +9,7 @@
 #   start    the command line: one window at a time; following the theme and the text size
 #   setup    the first-run setup from nothing to the desktop account, in a container of its own
 #   helpers  the network's password agent, the update notice, the password check, applying the setup
+#   sizes    every page at the interface and text sizes: rules on whole device pixels, tap targets
 #   measure  time to the first picture and memory, on a tablet's and a reader's screen
 # Everything is kept in rust/target/trial; the pictures that differ are in its cmp/ and live/.
 set -eu
@@ -16,7 +17,7 @@ D=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$D/../.." && pwd)
 N=$REPO/rust/target/trial
 UI=$(sh "$REPO/test/ui.sh")
-WHAT=${*:-compare flow hand bt acc start setup helpers measure}
+WHAT=${*:-compare flow hand bt acc start setup helpers sizes measure}
 mkdir -p "$N/home/.local/share/fonts" "$N/home/.local/share/icons" "$N/live"
 IMG=$(docker build -q "$D")
 [ -d "$N/ui" ] && [ "$(git -C "$N/ui" rev-parse HEAD)" = "$(git -C "$UI" rev-parse HEAD)" ] || { rm -rf "$N/ui"; cp -r "$UI" "$N/ui"; }
@@ -55,6 +56,12 @@ case " $WHAT " in *" compare "*)
         pids="$pids $!"
     done ;;
 esac
+case " $WHAT " in *" sizes "*)
+    for i in 0 1 2 3 4 5 6 7; do
+        in_ "SHARD=$i/8 python3 /src/test/rust-settings/sizes.py $P" > "$N/sizes-$i.log" 2>&1 &
+        sizes="${sizes:-} $!"
+    done ;;
+esac
 case " $WHAT " in *" flow "*) in_ "python3 /src/test/rust-settings/live.py /s/live $P flow 1404x1768 2" > "$N/flow.log" 2>&1 & flow=$! ;; esac
 case " $WHAT " in *" hand "*) in_ "python3 /src/test/rust-settings/live.py /s/live $P hand 1404x1768 2" > "$N/hand.log" 2>&1 & hand=$! ;; esac
 case " $WHAT " in *" bt "*) in_ "python3 /src/test/rust-settings/live.py /s/live $P bt 1404x1768 2" > "$N/bt.log" 2>&1 & bt=$! ;; esac
@@ -73,6 +80,8 @@ for p in $pids; do wait "$p" || fail=1; done
 [ -z "${acc:-}" ] || { wait "$acc" || fail=1; cat "$N/acc.log"; }
 [ -z "${setup:-}" ] || { wait "$setup" || fail=1; cat "$N/setup.log"; }
 [ -z "${start:-}" ] || { wait "$start" || fail=1; cat "$N/start.log"; }
+for p in ${sizes:-}; do wait "$p" || fail=1; done
+[ -z "${sizes:-}" ] || cat "$N"/sizes-[0-7].log
 [ -z "${helpers:-}" ] || { wait "$helpers" || fail=1; cat "$N/helpers.log"; }
 case " $WHAT " in *" measure "*)
     in_ "python3 /src/test/rust-settings/live.py /s/live $P measure 1404x1768 2; python3 /src/test/rust-settings/live.py /s/live $P measure 1072x1448 2.645" ;;

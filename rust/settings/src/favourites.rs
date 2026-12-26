@@ -136,4 +136,52 @@ mod tests {
         assert_eq!(std::fs::read_dir(&d).unwrap().count(), 2, "the file and its lock");
         std::fs::remove_dir_all(&d).unwrap();
     }
+
+    #[test]
+    fn the_rest_of_the_file_stays() {
+        let add = |t: &str, app: &str| change(Some(t), app, true).unwrap().0;
+        let w = "\n[[widget]]\nuuid = \"0b5c3c2e-6a2b-4f0e-9c1d-1f2e3d4c5b6a\"\nwidget = \"home/all-apps\"\nsize = 3\nfavourites = [\"hand\"]\n";
+        for (was, is) in [
+            // a list over lines, a ] in a name
+            ("version = 1\nfavourites = [\n  \"a\",  # one\n  \"b]c\",\n]\nother = 1\n", "version = 1\nfavourites = [\"a\", \"b]c\", \"d\"]\nother = 1\n"),
+            // other values with lines that begin with [
+            ("version = 1\nmatrix = [\n  [1, 2],\n  [3, 4],\n]\nnote = \"\"\"\n[not a table]\n\"\"\"\nfavourites = [\n  \"a\",\n] # kept\nafter = [\n  [5],\n]\n[[widget]]\nwidget = \"x\"\n",
+             "version = 1\nmatrix = [\n  [1, 2],\n  [3, 4],\n]\nnote = \"\"\"\n[not a table]\n\"\"\"\nfavourites = [\"a\", \"d\"] # kept\nafter = [\n  [5],\n]\n[[widget]]\nwidget = \"x\"\n"),
+            ("version = 1\nfavourites = [\"a\"]# glued\n", "version = 1\nfavourites = [\"a\", \"d\"]# glued\n"),
+        ] {
+            assert_eq!(add(was, "d"), is);
+        }
+        // a widget's own favourites are not Home's
+        let t = format!("version = 1\n{w}");
+        assert!(parse(&t).unwrap().1.is_empty());
+        assert_eq!(add(&t, "foot"), format!("version = 1\nfavourites = [\"foot\"]\n{w}"));
+        for t in ["version = 1\nwidget = []\n", "version = 1"] {
+            let new = add(t, "foot");
+            assert!(new.starts_with("version = 1\n") && new.contains(t.split_once('\n').map_or("", |p| p.1)) && parse(&new).unwrap().1 == ["foot"], "{new}");
+        }
+        let odd = "q\"uote\\ \ttab\u{7}";
+        assert_eq!(parse(&add("version = 1\n", odd)).unwrap().1, [odd]);
+        assert!(change(Some("version = 2\n[[node]]\nkind = \"col\n"), "a", true).is_err());
+    }
+
+    #[test]
+    fn home_is_waited_for() {
+        let d = std::env::temp_dir().join(format!("home-lock-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("home.conf");
+        std::fs::write(&p, HOME).unwrap();
+        let lock = std::fs::File::create(d.join("home.conf.lock")).unwrap();
+        // SAFETY: an open file's descriptor
+        assert_eq!(unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX) }, 0);
+        let q = p.clone();
+        let t = std::thread::spawn(move || set_in(&q, "z", true));
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), HOME);
+        drop(lock);
+        assert_eq!(t.join().unwrap().unwrap(), ["a", "b", "z"]);
+        let was = std::fs::metadata(&p).unwrap().modified().unwrap();
+        set_in(&p, "z", true).unwrap();
+        assert_eq!(std::fs::metadata(&p).unwrap().modified().unwrap(), was, "nothing new: not written");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 }
