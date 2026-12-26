@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The whole window: the card, its header, the index tabs, a page of rows and a sheet.
-use crate::blocks::{Block, Ctx, Pager, Rect};
+use crate::blocks::{act, Act, Block, Blocks, Ctx, Hit, Item, Pager, Rect};
 use crate::css::{self, border_w, font_at, gh, gw, ls_em, px, T};
 use crate::theme::{Theme, EINK, PAPER};
-use crate::ui::{ornament, parent, tabs, top_of, Action, Ui};
+use crate::pages;
+use crate::ui::{ornament, tabs, Ui, View, FOCUS};
 use cairo::Context;
 use glassine_ui::{decoration_size, DecorationUse, Draw, Metrics, Paint, UnderlayPlace, Voice};
 
@@ -39,39 +40,118 @@ impl Layout {
     }
 }
 
-/// The rows of the shown page and its pager. A page too tall for the card is paged, and a head
-/// never ends a page; a head over a single link row is left out. (Folding sections into rows needs
-/// more than two sections, which no Wi-Fi page has.)
-fn fit(ui: &mut Ui, blocks: Vec<Block>, c: &Ctx, l: &Layout) -> (Vec<Block>, Option<Pager>) {
-    let drop: Vec<bool> = (0..blocks.len()).map(|i| {
-        blocks[i].is_head() && blocks.get(i + 1).is_some_and(Block::is_link) && blocks.get(i + 2).map_or(true, Block::is_head)
+/// A row of the shown page: one of its blocks, or a section folded into a row.
+#[derive(Clone, Copy, PartialEq)]
+enum Row { Block(usize), Fold(usize) }
+
+struct Section { head: usize, items: std::ops::Range<usize>, link: bool, row: Item, tall: f64, fold: f64 }
+
+/// a folded section's sub line: what its rows say, at most three, then "+N more"
+fn summary(items: &[Box<dyn Block>]) -> String {
+    let parts: Vec<String> = items.iter().filter_map(|b| b.summ()).filter(|s| !s.is_empty()).collect();
+    let more = parts.len().saturating_sub(3);
+    parts[..parts.len() - more].join(" · ") + &if more > 0 { format!(" · +{more} more") } else { String::new() }
+}
+
+/// what a page came to: its rows, the pager, the title of the section shown
+struct Fit { rows: Blocks, pager: Option<Pager>, title: Option<String> }
+
+/// Makes a page fit the card. One too tall folds its tallest sections first: each becomes a row
+/// that opens it as a page of its own ("power#1"). A section of one link row stays as it is, a list
+/// is never folded, and when one row or none would be left nothing is. What is still too tall is
+/// paged, and a head never ends a page.
+fn fit(ui: &mut Ui, blocks: Blocks, c: &Ctx, l: &Layout) -> Fit {
+    let (topic, at) = match ui.page.split_once('#') { Some((p, i)) => (p.to_string(), i.parse::<usize>().ok()), None => (ui.page.clone(), None) };
+    let hs: Vec<f64> = blocks.iter().map(|b| b.height(c, l.cw) + 1.0).collect();
+    let heads: Vec<usize> = (0..blocks.len()).filter(|&i| blocks[i].as_head().is_some()).collect();
+    let lead = heads.first().copied().unwrap_or(blocks.len());
+    let head = |i: usize| blocks[i].as_head().unwrap();
+    let mut secs: Vec<Section> = heads.iter().enumerate().map(|(k, &h)| {
+        let items = h + 1..heads.get(k + 1).copied().unwrap_or(blocks.len());
+        let (hd, topic) = (head(h), topic.clone());
+        let sub = [&hd.as_row, &hd.summary].into_iter().find(|s| !s.is_empty()).cloned().unwrap_or_else(|| summary(&blocks[items.clone()]));
+        let mut row = Item::new(&hd.label, sub).opens(move |ui| ui.go(&format!("{topic}#{k}")));
+        (row.min_h, row.section) = (if l.compact { 64.0 } else { 80.0 }, true);
+        let tall = hs[items.clone()].iter().sum::<f64>() + if hd.inline { 0.0 } else { hs[h] };
+        Section { head: h, link: items.len() == 1 && blocks[h + 1].chev(), items, fold: row.height(c, l.cw) + 1.0, row, tall }
     }).collect();
-    let v: Vec<Block> = blocks.into_iter().zip(drop).filter(|b| !b.1).map(|b| b.0).collect();
-    let hs: Vec<f64> = v.iter().map(|b| b.height(c, l.cw) + 1.0).collect();
-    if hs.iter().sum::<f64>() <= l.avail {
-        return (v, None);
-    }
-    let budget = l.avail - if l.compact { 0.0 } else { PAGER_PAD + 52.0 };
-    let (mut pgs, mut used) = (vec![Vec::new()], 0.0);
-    for (b, h) in v.into_iter().zip(hs) {
-        if used + h > budget && pgs.last().is_some_and(|p| !p.is_empty()) {
-            pgs.push(Vec::new());
-            used = 0.0;
+    let one = at.filter(|&i| i < secs.len());
+    let title = one.map(|i| head(secs[i].head).label.clone());
+    let list = |folded: &[bool]| -> Vec<Row> {
+        if let Some(i) = one {
+            return secs[i].items.clone().map(Row::Block).collect();
         }
-        used += h;
-        pgs.last_mut().unwrap().push(b);
-    }
-    for i in 0..pgs.len() - 1 {
-        while pgs[i].last().is_some_and(Block::is_head) {
-            let b = pgs[i].pop().unwrap();
-            pgs[i + 1].insert(0, b);
+        let mut r: Vec<Row> = (0..lead).map(Row::Block).collect();
+        for (i, s) in secs.iter().enumerate() {
+            if folded[i] && !s.link {
+                r.push(Row::Fold(i));
+                continue;
+            }
+            if !s.link && !head(s.head).inline {
+                r.push(Row::Block(s.head));
+            }
+            r.extend(s.items.clone().map(Row::Block));
+        }
+        r
+    };
+    let high = |r: &Row| match *r { Row::Block(i) => hs[i], Row::Fold(i) => secs[i].fold };
+    let sum = |r: &[Row]| r.iter().map(high).sum::<f64>();
+    let is_head = |r: &Row| matches!(*r, Row::Block(i) if blocks[i].as_head().is_some());
+    let mut folded: Vec<bool> = secs.iter().map(|s| !head(s.head).as_row.is_empty()).collect();
+    let mut rows = list(&folded);
+    if one.is_none() && !secs.is_empty() {
+        let groups = secs.len() + usize::from(lead > 0);
+        // with three titled sections or more every one may fold, with fewer one stays open
+        let most = groups - usize::from(secs.len() < 3);
+        let mut order: Vec<usize> = (0..secs.len()).filter(|&i| groups > 2 && !secs[i].link && !head(secs[i].head).list).collect();
+        order.sort_by(|&a, &b| (secs[b].tall - secs[b].fold).total_cmp(&(secs[a].tall - secs[a].fold)).then(b.cmp(&a)));
+        for i in order {
+            if sum(&rows) <= l.avail || folded.iter().filter(|f| **f).count() >= most {
+                break;
+            }
+            if !folded[i] {
+                folded[i] = true;
+                rows = list(&folded);
+            }
+        }
+        if rows.iter().filter(|r| !is_head(r)).count() <= 1 {
+            rows = list(&vec![false; secs.len()]);
         }
     }
-    pgs.retain(|p| !p.is_empty());
-    let of = pgs.len();
-    let n = ui.pp.get(&ui.page).copied().unwrap_or(0).min(of - 1);
-    ui.pp.insert(ui.page.clone(), n);
-    (pgs.swap_remove(n), Some(Pager { n, of }))
+    let mut pager = None;
+    if sum(&rows) > l.avail {
+        let budget = l.avail - if l.compact { 0.0 } else { PAGER_PAD + 52.0 };
+        let (mut pgs, mut used) = (vec![Vec::new()], 0.0);
+        for r in rows {
+            if used + high(&r) > budget && pgs.last().is_some_and(|p: &Vec<Row>| !p.is_empty()) {
+                pgs.push(Vec::new());
+                used = 0.0;
+            }
+            used += high(&r);
+            pgs.last_mut().unwrap().push(r);
+        }
+        for i in 0..pgs.len() - 1 {
+            while pgs[i].last().is_some_and(is_head) {
+                let r = pgs[i].pop().unwrap();
+                pgs[i + 1].insert(0, r);
+            }
+        }
+        pgs.retain(|p| !p.is_empty());
+        let mut n = ui.pp.get(&ui.page).copied().unwrap_or(0);
+        if n == FOCUS {
+            n = pgs.iter().position(|p| p.iter().any(|r| matches!(*r, Row::Block(i) if blocks[i].focus()))).unwrap_or(0);
+        }
+        n = n.min(pgs.len() - 1);
+        ui.pp.insert(ui.page.clone(), n);
+        pager = Some(Pager { n, of: pgs.len() });
+        rows = pgs.swap_remove(n);
+    }
+    let mut blocks: Vec<Option<Box<dyn Block>>> = blocks.into_iter().map(Some).collect();
+    let rows = rows.into_iter().filter_map(|r| match r {
+        Row::Block(i) => blocks[i].take(),
+        Row::Fold(i) => Some(Box::new(std::mem::take(&mut secs[i].row)) as Box<dyn Block>),
+    }).collect();
+    Fit { rows, pager, title }
 }
 
 /// a pill: 48 high, an ink outline, [icon] [label]
@@ -84,7 +164,7 @@ impl Pill<'_> {
         self.pad.0 + if self.icon.is_some() { self.isz } else { 0.0 } + if self.icon.is_some() && lw > 0.0 { 6.0 } else { 0.0 } + lw + self.pad.1
     }
 
-    fn draw(&self, c: &mut Ctx, x: f64, y: f64, h: f64, primary: bool, act: Action) {
+    fn draw(&self, c: &mut Ctx, x: f64, y: f64, h: f64, primary: bool, tap: &Act) {
         let t = c.t;
         let o = T { weight: (self.bold || primary).then_some(600), ..T::default() };
         let (lw, lh) = if self.show { c.m(self.label, t.rowFont, o) } else { (0.0, 0.0) };
@@ -100,19 +180,20 @@ impl Pill<'_> {
         if lw > 0.0 {
             c.txt(self.label, t.rowFont, ix, y + (h - lh) / 2.0, fg, o);
         }
-        c.hits.push(((x, y, bw, h), act));
+        c.hit((x, y, bw, h), tap);
     }
 }
 
 /// Draws the window; the tap targets, the last on top. `scale`: the surface's device scale;
 /// `mm`: the millimetres of a design px (0: unknown).
-pub fn draw(ui: &mut Ui, cr: &Context, w: f64, h: f64, scale: f64, mm: f64) -> Vec<(Rect, Action)> {
+pub fn draw(ui: &mut Ui, cr: &Context, w: f64, h: f64, scale: f64, mm: f64) -> Vec<Hit> {
     let set = if glassine_ui::scheme() == "paper" { PAPER } else { EINK };
     let t = set.iter().find(|t| t.name == ui.theme).unwrap_or(&set[0]);
     let v = glassine_ui::voice(t.name);
     glassine_ui::metrics_set(Metrics { mm_per_px: mm, text_factor: ui.text_size as f64 / 100.0, body_px: px(t.bodyPx), row_px: px(t.rowPx) });
     let l = Layout::new(w, h, t);
-    let mut c = Ctx { cr, t, off: set[0].dim, scale, hits: Vec::new() };
+    let mut c = Ctx { cr, t, off: set[0].dim, scale, hits: Vec::new(), narrow: l.cw < 400.0, short: h < 600.0 };
+    ui.view = View { cw: l.cw, avail: l.avail, narrow: c.narrow };
     let c = &mut c;
     css::fill(cr, 0.0, 0.0, w, h, t.screenBg);
     let card = (l.m, l.m, w - l.m - l.card_r, l.card_h);
@@ -122,14 +203,19 @@ pub fn draw(ui: &mut Ui, cr: &Context, w: f64, h: f64, scale: f64, mm: f64) -> V
     if t.emboss != "none" {
         c.boxed((cx + 7.0, cy + 7.0, cw - 14.0, ch - 14.0), "3px", "", "", &format!("1px solid {}", t.frameCol));
     }
-    let (title, blocks) = ui.build();
-    let (blocks, pager) = fit(ui, blocks, c, &l);
-    header(ui, c, &l, v, &title, card, pager.filter(|_| l.compact));
+    let page = pages::build(ui);
+    let Fit { rows, pager, title } = fit(ui, page.blocks, c, &l);
+    let topic = ui.page.split('#').next().unwrap_or("").to_string();
+    let (title, back) = match title {
+        Some(t) => (t, Some((topic.clone(), pages::short(&topic).map_or(page.title, String::from)))),
+        None => (page.title, ui.parent(&topic).map(|p| (p.clone(), pages::short(p.split('#').next().unwrap_or("")).unwrap_or("Back").into()))),
+    };
+    header(ui, c, &l, v, &title, back, card, pager.filter(|_| l.compact));
     let (x, mut y) = (cx + l.pad_x, cy + l.head_h + 2.0);
     let _ = cr.save();
     cr.rectangle(cx, cy + l.head_h, cw, ch - l.head_h);
     cr.clip();
-    for b in &blocks {
+    for b in &rows {
         b.draw(c, x, y, l.cw);
         y += b.height(c, l.cw);
     }
@@ -143,19 +229,21 @@ pub fn draw(ui: &mut Ui, cr: &Context, w: f64, h: f64, scale: f64, mm: f64) -> V
         sheet(ui, c, &l, card);
     }
     let min = glassine_ui::min_tap();
-    for (r, _) in c.hits.iter_mut().filter(|h| h.0 .2 < min || h.0 .3 < min) {
+    for r in c.hits.iter_mut().map(|h| &mut h.rect).filter(|r| r.2 < min || r.3 < min) {
         let (nw, nh) = (r.2.max(min), r.3.max(min));
         *r = (r.0 - (nw - r.2) / 2.0, r.1 - (nh - r.3) / 2.0, nw, nh);
     }
     if let (Some(i), false) = (ui.kfocus, c.hits.is_empty()) {
-        let (x, y, w, h) = c.hits[i % c.hits.len()].0;
+        let (x, y, w, h) = c.hits[i % c.hits.len()].rect;
         let o = px(t.focusOff) + px(t.focusW);
         c.boxed((x - o, y - o, w + 2.0 * o, h + 2.0 * o), t.focusR, "", &format!("inset 0 0 0 {} {}", t.focusW, t.focusCol), "");
     }
     std::mem::take(&mut c.hits)
 }
 
-fn header(ui: &Ui, c: &mut Ctx, l: &Layout, v: Voice, title: &str, (x, y, w, _): Rect, pager: Option<Pager>) {
+/// `back`: the page behind this one and its name
+#[allow(clippy::too_many_arguments)]
+fn header(ui: &Ui, c: &mut Ctx, l: &Layout, v: Voice, title: &str, back: Option<(String, String)>, (x, y, w, _): Rect, pager: Option<Pager>) {
     let t = c.t;
     let hh = l.head_h;
     let (mut hx, mut right) = (x + l.pad_x, x + w - l.pad_x);
@@ -164,18 +252,27 @@ fn header(ui: &Ui, c: &mut Ctx, l: &Layout, v: Voice, title: &str, (x, y, w, _):
     if !l.compact {
         let p = Pill { label: "Refresh", icon: Some("refresh"), isz: 22.0, pad: if l.labels { (14.0, 18.0) } else { (12.0, 12.0) }, show: l.labels, bold: false };
         let rw = p.width(c);
-        p.draw(c, right - rw, by, l.pill, false, Action::Refresh);
+        p.draw(c, right - rw, by, l.pill, false, &act(Ui::refresh));
         right -= rw + gap;
     }
     if let Some(p) = pager {
         right -= p.small(c, right, y + (hh - 48.0) / 2.0, &ui.page) + gap;
     }
-    let back = parent(&ui.page);
-    if let Some(to) = back {
-        // the only parent so far
-        let p = Pill { label: "Wi-Fi", icon: Some("chevron_left"), isz: 24.0, pad: if l.labels { (12.0, 20.0) } else { (12.0, 12.0) }, show: l.labels, bold: false };
-        p.draw(c, hx, by, l.pill, false, Action::Go(to.into()));
-        hx += p.width(c) + gap;
+    if let Some((to, name)) = &back {
+        let pad = if l.labels { (12.0, 20.0) } else { (12.0, 12.0) };
+        let p = Pill { label: name, icon: Some("chevron_left"), isz: 24.0, pad, show: l.labels, bold: false };
+        let (to, bw, most) = (to.clone(), p.width(c), 0.45 * (w - 2.0 * l.pad_x));
+        let go = act(move |ui| ui.go(&to));
+        if bw > most {
+            c.boxed((hx, by, most, l.pill), "999px", t.btnBg, t.btnSh, "");
+            c.icon("chevron_left", 24.0, hx + pad.0 + 12.0, by + l.pill / 2.0, t.ink);
+            let lh = c.m(name, t.rowFont, T::default()).1;
+            c.txt(name, t.rowFont, hx + pad.0 + 30.0, by + (l.pill - lh) / 2.0, t.ink, T { maxw: Some(most - (pad.0 + 24.0 + 6.0 + pad.1)), ..T::default() });
+            c.hit((hx, by, most, l.pill), &go);
+        } else {
+            p.draw(c, hx, by, l.pill, false, &go);
+        }
+        hx += bw.min(most) + gap;
     }
     let caps = Some((t.headVar, "none"));
     let f = if l.compact { font_at(t.headFont, if l.labels { "22px" } else { "19px" }) } else { t.headFont.into() };
@@ -183,7 +280,7 @@ fn header(ui: &Ui, c: &mut Ctx, l: &Layout, v: Voice, title: &str, (x, y, w, _):
     let shown = if title.is_empty() { " " } else { title };
     let th = c.m(shown, &f, T { caps, ..T::default() }).1;
     c.txt(title, &f, hx, y + (hh - th) / 2.0, t.ink, T { caps, ls, maxw: Some(right - hx), ..T::default() });
-    if let (Some((dw, dh)), None, false) = (decoration_size(v, DecorationUse::AccentSmall, ornament(&ui.page)), back, l.compact) {
+    if let (Some((dw, dh)), None, false) = (decoration_size(v, DecorationUse::AccentSmall, ornament(&ui.page)), &back, l.compact) {
         let tw = c.m(shown, &f, T { caps, ls, ..T::default() }).0;
         if hx + tw + 16.0 + dw <= right {
             Paint::new(c.cr, v).decoration(DecorationUse::AccentSmall, ornament(&ui.page), hx + tw + 16.0, y + (hh - dh) / 2.0);
@@ -194,9 +291,9 @@ fn header(ui: &Ui, c: &mut Ctx, l: &Layout, v: Voice, title: &str, (x, y, w, _):
 
 fn draw_tabs(ui: &mut Ui, c: &mut Ctx, l: &Layout, x: f64, y: f64) {
     let t = c.t;
-    let top = top_of(&ui.page).to_string();
+    let top = ui.top_of(&ui.page);
     let all = tabs();
-    let mut tl: Vec<(&str, &str, String, Action)> = all.iter().map(|&(p, i, n)| (p, i, n.to_string(), Action::Go(p.into()))).collect();
+    let mut tl: Vec<(&str, &str, String, Act)> = all.iter().map(|&(p, i, n)| (p, i, n.to_string(), act(move |ui| ui.go(p)))).collect();
     let mut sub = String::new();
     if tl.len() > l.tab_cap {
         let per = l.tab_cap.saturating_sub(1).max(1);
@@ -206,10 +303,10 @@ fn draw_tabs(ui: &mut Ui, c: &mut Ctx, l: &Layout, x: f64, y: f64) {
         ui.tp = Some(tp);
         sub = format!("{}/{}", tp + 1, np);
         tl = tl.into_iter().skip(tp * per).take(per).collect();
-        tl.push(("", "more_vert", format!("More · {sub}"), Action::MoreTabs(np)));
+        tl.push(("", "more_vert", format!("More · {sub}"), act(move |ui| ui.tp = Some((ui.tp.unwrap_or(0) + 1) % np))));
     }
     let th = l.tab_h;
-    for (i, (pid, icon, label, act)) in tl.into_iter().enumerate() {
+    for (i, (pid, icon, label, tap)) in tl.into_iter().enumerate() {
         let on = pid == top;
         let (tw, ml) = if on { (l.tab_w + 12.0, -4.0) } else { (l.tab_w, 0.0) };
         let (tx, ty) = (x + ml, y + i as f64 * (th + 5.0));
@@ -234,7 +331,7 @@ fn draw_tabs(ui: &mut Ui, c: &mut Ctx, l: &Layout, x: f64, y: f64) {
         } else {
             c.icon(icon, 23.0, tx + tw / 2.0, ty + th / 2.0, fg);
         }
-        c.hits.push(((tx, ty, tw, th), act));
+        c.hit((tx, ty, tw, th), &tap);
     }
 }
 
@@ -245,21 +342,27 @@ fn sheet(ui: &Ui, c: &mut Ctx, l: &Layout, card: Rect) {
     let (x, y, w, h) = (card.0, card.1 + l.head_h, card.2, card.3 - l.head_h);
     c.boxed((x + 1.5, y, w - 3.0, h - 1.5), &format!("0 0 {} {}", t.cardR, t.cardR), t.paper, "", "");
     c.rule(x + 1.5, y + border_w(t.sheetTop), w - 3.0, t.sheetTop);
-    c.hits.push((card, Action::Nothing));
+    c.hit(card, &act(|_| {}));
     let (x0, iw) = (x + l.pad_x, w - 2.0 * l.pad_x);
     let mut yy = y + 24.0;
     let wrap = T { maxw: Some(iw), wrap: true, ..T::default() };
     yy += c.txt(&sh.title, t.headFont, x0, yy, t.ink, T { caps: Some((t.headVar, "none")), ls: ls_em(t.headLs), ..wrap }).1 + 14.0;
     if !sh.body.is_empty() {
-        c.txt(&sh.body, t.dateFont, x0, yy, t.sub, wrap);
+        yy += c.txt(&sh.body, t.dateFont, x0, yy, t.sub, wrap).1 + 14.0;
+    }
+    if let Some(code) = &sh.code {
+        let (tw, th) = c.m(code, t.bigFont, T::default());
+        let (bw, bh) = (tw + 60.0, th + 28.0);
+        c.boxed((x0 + (iw - bw) / 2.0, yy, bw, bh), t.trayR, t.paper, &format!("{}{}", t.keyring, t.ink), "");
+        c.txt(code, t.bigFont, x0 + iw / 2.0, yy + 14.0, t.ink, T { align: 1, ls: 0.12, ..T::default() });
     }
     // more than fit in a row: rows, the primary one in the bottom row
     let pill = |label, pad, bold| Pill { label, icon: None, isz: 22.0, pad: (pad, pad), show: true, bold };
     let mut btns = Vec::new();
-    if let Some((label, act)) = &sh.ok {
-        btns.push((pill(label.as_str(), 26.0, true), act.clone(), true));
+    if let Some((label, tap)) = &sh.ok {
+        btns.push((pill(label.as_str(), 26.0, true), tap.clone(), true));
     }
-    btns.push((pill(sh.cancel, 24.0, false), Action::CloseSheet, false));
+    btns.push((pill(sh.cancel, 24.0, false), act(Ui::close_sheet), false));
     let (mut rows, mut used) = (vec![Vec::new()], 0.0);
     for b in btns {
         let bw = b.0.width(c).min(iw);
@@ -274,9 +377,9 @@ fn sheet(ui: &Ui, c: &mut Ctx, l: &Layout, card: Rect) {
     c.rule(x0, by - (rows.len() - 1) as f64 * (l.pill + 12.0) - 14.0, iw, t.sepSoft);
     for (k, row) in rows.into_iter().enumerate() {
         let mut bx = x0 + iw;
-        for ((p, act, primary), bw) in row {
+        for ((p, tap, primary), bw) in row {
             bx -= bw;
-            p.draw(c, bx, by - k as f64 * (l.pill + 12.0), l.pill, primary, act);
+            p.draw(c, bx, by - k as f64 * (l.pill + 12.0), l.pill, primary, &tap);
             bx -= 12.0;
         }
     }

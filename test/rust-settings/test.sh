@@ -1,7 +1,7 @@
 #!/bin/sh
 # The trial of specs/025-rust-settings: builds the Rust Settings and holds it against the Python one.
 # test.sh [compare|flow|measure ...] (all without an argument; measure runs alone, after the others)
-#   compare  every Wi-Fi picture: four voices, both schemes' values, nine states, 17 windows
+#   compare  every page: four voices, 17 windows in greys, four in colour
 #   flow     the same taps and keys in both windows, with sample data and a stand-in nmcli
 #   measure  time to the first picture and memory, on a tablet's and a reader's screen
 # Everything is kept in rust/target/trial; the pictures that differ are in its cmp/ and live/.
@@ -35,14 +35,17 @@ gcc -O2 -I$G -o $G/vptr /src/test/shell/vptr.c $G/p.c $(pkg-config --cflags --li
 fc-cache -f'
 fail=0 pids=
 case " $WHAT " in *" compare "*)
-    for s in eink paper; do
-        in_ "for v in white editorial stationery scrapbook; do GLASSINE_UI_SCHEME=$s python3 /src/test/rust-settings/compare.py /s/cmp/$s $P \$v & done; wait" > "$N/compare-$s.log" 2>&1 &
+    # programs of their own (forked ones lock up): twelve for the greys, four for the colours
+    for i in 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+        s=eink h=$i/12
+        [ $i -lt 12 ] || { s=paper; h=$((i - 12))/4; }
+        in_ "SHARD=$h GLASSINE_UI_SCHEME=$s python3 /src/test/rust-settings/compare.py /s/cmp/$s $P all white editorial stationery scrapbook" > "$N/compare-$i.log" 2>&1 &
         pids="$pids $!"
     done ;;
 esac
 case " $WHAT " in *" flow "*) in_ "python3 /src/test/rust-settings/live.py /s/live $P flow 1404x1768 2" > "$N/flow.log" 2>&1 & flow=$! ;; esac
 for p in $pids; do wait "$p" || fail=1; done
-[ -z "$pids" ] || { grep -h 'the same$' "$N"/compare-*.log; sed -n 's/^DIFF [^:]*: \(.*\), in.*/\1/p' "$N"/compare-*.log | sort | uniq -c; }
+[ -z "$pids" ] || { awk '/the same$/{a+=$2;b+=$4} END{print a" of "b" pictures the same"}' "$N"/compare-*.log; grep -h '^REAL' "$N"/compare-*.log || true; }
 [ -z "${flow:-}" ] || { wait "$flow" || fail=1; cat "$N/flow.log"; }
 case " $WHAT " in *" measure "*)
     in_ "python3 /src/test/rust-settings/live.py /s/live $P measure 1404x1768 2; python3 /src/test/rust-settings/live.py /s/live $P measure 1072x1448 2.645" ;;

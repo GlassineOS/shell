@@ -1,6 +1,6 @@
 [package]
 name = "glassine-settings"
-description = "Settings: the Wi-Fi pages, as the trial of specs/025-rust-settings"
+description = "Settings"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 glassine-window = { path = "../window" }
 glassine-ui = { git = "https://github.com/GlassineOS/ui", rev = "8bdcf40f715f599e80ab9c37e0d559d02cde396a" }
+libc = "0.2"
 cairo-rs = { version = "0.22", features = ["png"] }
 pango = { version = "0.22", features = ["v1_50"] }
 pangocairo = "0.22"

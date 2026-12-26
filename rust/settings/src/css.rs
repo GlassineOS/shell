@@ -161,6 +161,23 @@ pub fn font_at(f: &str, size: &str) -> String {
     format!("{}{}{}", &f[..b], size, &f[e + 2..])
 }
 
+/// a number as the design's strings hold it: six digits
+fn six(v: f64) -> f64 { format!("{v:.5e}").parse().unwrap_or(v) }
+
+pub fn font_px(f: &str) -> f64 { spec(f).px }
+
+/// the size f is drawn at, with the text size
+pub fn drawn_px(f: &str) -> f64 { glassine_ui::grown_px(spec(f).px) }
+
+pub fn font_lh(f: &str) -> Option<f64> { spec(f).lh }
+
+/// the CSS font f at p px, without its line height
+pub fn font_only(f: &str, p: f64) -> String {
+    let Some(e) = f.find("px") else { return f.into() };
+    let to = f[e..].find(' ').map_or(f.len(), |i| e + i);
+    font_at(&format!("{}{}", &f[..e + 2], &f[to..]), &format!("{}px", six(p)))
+}
+
 /// the height of a box h high that holds a line of text in f, at the text size
 pub fn gh(h: f64, f: &str) -> f64 {
     let s = spec(f);
@@ -517,6 +534,34 @@ pub fn measure(cr: &Context, s: &str, f: &str, o: T) -> (f64, f64) {
 pub fn baseline(cr: &Context, s: &str, f: &str, caps: (&str, &str)) -> f64 {
     let l = layout(cr, if s.is_empty() { "x" } else { s }, f, &T { caps: Some(caps), ..T::default() });
     l.lo.baseline() as f64 / pango::SCALE as f64
+}
+
+/// the same with a CSS line height: in its line box
+pub fn baseline_lh(cr: &Context, s: &str, f: &str, lh: f64) -> f64 {
+    let l = layout(cr, if s.is_empty() { "x" } else { s }, f, &T::default());
+    let k = pango::SCALE as f64;
+    l.lo.baseline() as f64 / k + (lh * l.size as f64 / k - l.lo.pixel_size().1 as f64) / 2.0
+}
+
+// ---- pictures ----
+
+/// clips to a rounded rectangle, in the units given
+pub fn clip_round(cr: &Context, (x, y, w, h): (f64, f64, f64, f64), r: f64) {
+    rrect(cr, x, y, w, h, [r; 4]);
+    cr.clip();
+}
+
+/// a small picture, its pixels as squares
+pub fn picture(cr: &Context, s: &ImageSurface, r: (f64, f64, f64, f64), radius: f64) {
+    let _ = cr.save();
+    clip_round(cr, r, radius);
+    cr.translate(r.0, r.1);
+    cr.scale(r.2 / s.width() as f64, r.3 / s.height() as f64);
+    if cr.set_source_surface(s, 0.0, 0.0).is_ok() {
+        cr.source().set_filter(cairo::Filter::Nearest);
+        let _ = cr.paint();
+    }
+    let _ = cr.restore();
 }
 
 // ---- icons ----

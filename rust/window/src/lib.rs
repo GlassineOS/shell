@@ -51,7 +51,7 @@ use wayland_protocols::wp::{
 
 /// A key of a hardware keyboard or of the on-screen one.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Key { Text(String), Enter, Backspace, Escape, Tab { back: bool } }
+pub enum Key { Text(String), Enter, Backspace, Escape, Tab { back: bool }, /** right or up, else left or down */ Arrow { up: bool } }
 
 /// What a picture is drawn for.
 #[derive(Clone, Debug)]
@@ -227,6 +227,8 @@ impl<A: App + 'static> State<A> {
             Keysym::Return | Keysym::KP_Enter => Key::Enter,
             Keysym::BackSpace => Key::Backspace,
             Keysym::Escape => Key::Escape,
+            Keysym::Right | Keysym::Up => Key::Arrow { up: true },
+            Keysym::Left | Keysym::Down => Key::Arrow { up: false },
             Keysym::Tab => Key::Tab { back: false },
             Keysym::ISO_Left_Tab => Key::Tab { back: true },
             _ => match e.utf8.filter(|s| !self.ctrl && !s.is_empty() && !s.chars().any(char::is_control)) {

@@ -1,0 +1,361 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! The pages: each builds its title and rows from the state. A page too long is folded or paged
+//! when it is drawn, not here.
+use crate::blocks::*;
+use crate::clock::{city, Clock};
+use crate::light::Of;
+use crate::ui::{tabs, Fld, Pick, Ui};
+use crate::wifi::{Login, Net};
+
+pub struct Page { pub title: String, pub blocks: Blocks }
+
+pub fn parent(page: &str) -> Option<&'static str> {
+    Some(match page {
+        "wifi-net" | "wifi-new" => "wifi",
+        "light-range" => "light",
+        "time-zone" => "time",
+        "time-city" => "time-zone",
+        _ => return None,
+    })
+}
+
+/// a page's name on the way back to it
+pub fn short(page: &str) -> Option<&'static str> {
+    Some(match page {
+        "keyboard" => "Keyboard", "apps" => "Apps", "gestures" => "Gestures", "wifi" => "Wi-Fi", "bt" => "Bluetooth", "light" => "Light", "eink" => "E-ink",
+        "time" => "Date", "time-zone" => "Regions", "appearance" => "Appearance", "pen" => "Pen", "accounts" => "Accounts", "account" => "Account",
+        _ => return None,
+    })
+}
+
+macro_rules! add { ($b:ident, $($x:expr),+ $(,)?) => {{ $($b.push(Box::new($x));)+ }} }
+
+/// the values of a stepper or segments, with their names
+fn opts<V: Copy>(o: &[(V, &str)]) -> Vec<(V, String)> { o.iter().map(|o| (o.0, o.1.into())).collect() }
+fn words(o: &[(&'static str, &str)]) -> Vec<(&'static str, String)> { opts(o) }
+/// the value a program's file names, as one of the choices
+fn known(o: &[(&'static str, &str)], v: &str) -> &'static str { o.iter().find(|o| o.0 == v).map_or("", |o| o.0) }
+
+/// A row with the current choice, which opens its options as a page.
+fn choice(ui: &Ui, label: &str, sub: &str, opts: &[[&'static str; 3]], cur: &str, key: &'static str, set: impl Fn(&mut Ui, &str) + 'static) -> Item {
+    let v = opts.iter().find(|o| o[0] == cur).map_or(cur, |o| o[1]).to_string();
+    let row = if ui.view.cw < 360.0 {
+        Item::new(label, if sub.is_empty() { v.clone() } else { format!("{sub}: {v}") })
+    } else {
+        Item::new(label, sub).val(v.clone())
+    };
+    let (title, opts, cur, set) = (label.to_string(), opts.to_vec(), cur.to_string(), std::rc::Rc::new(set));
+    Item { sum: Some(v), pick_key: Some(key), ..row.opens(move |ui| {
+        ui.pick = Some(Pick { title: title.clone(), opts: opts.clone(), cur: cur.clone(), set: set.clone(), from: ui.page.clone() });
+        ui.go("pick");
+    }) }
+}
+
+pub fn build(ui: &mut Ui) -> Page {
+    let mut b: Blocks = Vec::new();
+    let page = ui.page.split('#').next().unwrap_or("").to_string();
+    let title = match page.as_str() {
+        "wifi" => wifi(ui, &mut b),
+        "wifi-net" => wifi_net(ui, &mut b),
+        "wifi-new" => wifi_new(ui, &mut b),
+        "admin-auth" => admin(ui, &mut b),
+        "sound" => sound(ui, &mut b),
+        "light" => light(ui, &mut b),
+        "light-range" => light_range(ui, &mut b),
+        "power" => power(ui, &mut b),
+        "pick" => pick(ui, &mut b),
+        "time" => time(ui, &mut b),
+        "time-zone" => regions(ui, &mut b),
+        "time-city" => cities(ui, &mut b),
+        p => {
+            add!(b, Note("This page is not ported yet.".into()));
+            tabs().iter().find(|t| t.0 == p).map_or("Settings", |t| t.2).into()
+        }
+    };
+    Page { title, blocks: b }
+}
+
+// ---- Wi-Fi ----
+
+const SIG: [&str; 5] = ["", "network_wifi_1_bar", "network_wifi_2_bar", "network_wifi_3_bar", "signal_wifi_4_bar"];
+const SIG_TXT: [&str; 5] = ["", "Weak", "Fair", "Good", "Excellent"];
+
+fn wifi(ui: &Ui, b: &mut Blocks) -> String {
+    let w = &ui.be.wifi;
+    let on = w.on;
+    add!(b, Toggle::new("Wi-Fi", if w.busy { "Switching…" } else if on { "Radio on" } else { "Radio off" }, on, move |ui| ui.be.set_wifi(!on)));
+    if !on {
+        add!(b, Note("Turn Wi-Fi on to scan for networks.".into()));
+        return "Wi-Fi".into();
+    }
+    add!(b, Head::new("Networks", if w.scan_at.is_empty() { "Scanning…".into() } else { format!("Scanned at {}, strongest first", w.scan_at) }));
+    let mut nets: Vec<&Net> = w.nets.iter().collect();
+    nets.sort_by_key(|n| (w.conn.as_ref() != Some(&n.ssid), std::cmp::Reverse(n.sig), n.ssid.to_lowercase()));
+    for n in nets {
+        let on = w.conn.as_ref() == Some(&n.ssid);
+        let sub = if on { "Connected" } else if n.known { "Saved" } else if n.lock { "Secured" } else { "Open" };
+        let ssid = n.ssid.clone();
+        add!(b, Item { lock: n.lock, bold: on, ..Item::new(&n.ssid, sub).icon(SIG[n.sig]).opens(move |ui| ui.open_net(&ssid)) });
+    }
+    if w.nets.is_empty() && !w.scan_at.is_empty() {
+        add!(b, Note("No networks found. Tap Refresh to scan again.".into()));
+    }
+    "Wi-Fi".into()
+}
+
+fn wifi_net(ui: &Ui, b: &mut Blocks) -> String {
+    if let Some(n) = ui.net_obj() {
+        let on = ui.be.wifi.conn.as_ref() == Some(&n.ssid);
+        let kv = |label: &str, val: &str| Kv::new(label, if val.is_empty() { "–" } else { val });
+        add!(b, Head::new("Status", ""), kv("Connection", if on { "Connected" } else { "Saved, not connected" }), kv("Security", &n.sec), kv("Signal", SIG_TXT[n.sig]));
+        if on {
+            add!(b, kv("IP address", &ui.info.ip), kv("MAC address", &ui.info.mac));
+        }
+        let auto = ui.info.auto;
+        add!(b, Toggle::new("Connect automatically", "When this network is in range", auto, move |ui| ui.set_net_auto(!auto)));
+        if !on {
+            let ssid = n.ssid.clone();
+            add!(b, Button::new("Connect", "wifi", true, move |ui| ui.connect(&ssid, Login::default())));
+        }
+        add!(b, Button::new("Forget network", "delete", false, Ui::sheet_forget_net));
+    }
+    ui.net.clone()
+}
+
+/// the password field's text, the hint of an empty field with the caret
+fn secret(ui: &Ui) -> String { if ui.show_pw { ui.pw.clone() } else { "•".repeat(ui.pw.chars().count()) } }
+fn hint(text: &str, caret: bool) -> &'static str { if text.is_empty() && caret { "Type here" } else { "" } }
+fn show_password(ui: &Ui) -> Toggle { Toggle::new("Show password", "", ui.show_pw, |ui| ui.show_pw = !ui.show_pw) }
+
+fn wifi_new(ui: &Ui, b: &mut Blocks) -> String {
+    add!(b, Head::new("Secured network", if ui.eap { "WPA Enterprise" } else { ui.net_obj().map_or("", |n| &n.sec) }));
+    if ui.asked {
+        let what = if ui.eap { "login" } else { "password" };
+        add!(b, Note(format!("The network refused the saved {what}, or none is saved. Connect stores the new one.")));
+    }
+    let user = ui.eap && ui.fld == Fld::User;
+    if ui.eap {
+        add!(b, Field { label: "User name".into(), val: ui.user.clone(), hint: hint(&ui.user, user), caret: user, act: Some(act(|ui| ui.fld = Fld::User)) });
+    }
+    add!(b, Field { label: "Password".into(), val: secret(ui), hint: hint(&ui.pw, !user), caret: !user, act: ui.eap.then(|| act(|ui| ui.fld = Fld::Pw)) },
+        show_password(ui), Button::new("Connect", "wifi", true, Ui::login).off_if(!ui.secret_ok()));
+    ui.net.clone()
+}
+
+fn admin(ui: &Ui, b: &mut Blocks) -> String {
+    let (why, err, busy) = ui.auth.as_ref().map_or(("", "", false), |a| (&a.why, a.err, a.busy));
+    // the field first: in a small window the keyboard leaves room for little else
+    add!(b, Field { label: if why.is_empty() { "Administrator password" } else { why }.into(), val: secret(ui), hint: hint(&ui.pw, true), caret: true, act: None },
+        Button::new(if busy { "Checking…" } else { "Continue" }, "key", true, Ui::auth_submit).off_if(busy || ui.pw.is_empty()),
+        Note(if err.is_empty() { "Enter an administrator’s password. It stays valid for 5 minutes." } else { err }.into()), show_password(ui));
+    "Password".into()
+}
+
+// ---- sound ----
+
+fn sound(ui: &Ui, b: &mut Blocks) -> String {
+    let s = &ui.be.sound;
+    if !s.ok {
+        add!(b, Note("No sound output (PipeWire is not running).".into()));
+    }
+    let mute = s.mute;
+    add!(b, Slider::percent("Volume", s.vol, |ui, v| ui.be.set_vol(v)), Toggle::new("Mute", "Silences all output", mute, move |ui| ui.be.set_mute(!mute)),
+        Head::new("Output", ""));
+    for o in s.outs.iter().take(4) {
+        let id = o.id.clone();
+        add!(b, Radio { off: !o.ok, ..Radio::new(&o.name, &o.sub, o.id == s.out, move |ui| ui.be.set_out(&id)) });
+    }
+    if s.outs.is_empty() {
+        add!(b, Note("No outputs found.".into()));
+    }
+    add!(b, Head::new("Input", ""), Slider::percent("Microphone", s.mic, |ui, v| ui.be.set_mic(v)));
+    "Sound".into()
+}
+
+// ---- light ----
+
+/// hours (may be below 0 or over 24) as HH:MM
+fn hm(x: f64) -> String {
+    let m = ((x * 60.0).round_ties_even() as i64).rem_euclid(24 * 60);
+    format!("{:02}:{:02}", m / 60, m % 60)
+}
+
+fn signed(v: i32) -> String { if v == 0 { "±0".into() } else if v > 0 { format!("+{v}") } else { format!("−{}", -v) } }
+
+fn light(ui: &Ui, b: &mut Blocks) -> String {
+    let l = &ui.be.light;
+    let (on, narrow) = (l.managed, ui.view.narrow);
+    add!(b, Toggle::new(if narrow { "Managed light" } else { "Managed brightness & warmth" },
+        if narrow { "" } else if on { "Follows the time of day" } else { "Set by hand" }, on, move |ui| ui.be.set_managed(!on)));
+    if !on {
+        add!(b, Head::new("Front light", ""), Slider::percent("Brightness", l.b.now, |ui, v| ui.be.set_light(Of::Light, v)),
+            Slider::percent("Warmth", l.w.now, |ui, v| ui.be.set_light(Of::Warm, v)));
+        return "Light".into();
+    }
+    let x = l.hour();
+    let phase = match l.day(x) {
+        0.0 if x > 12.0 => format!("Night since {}", hm(l.sun.1 + 0.75)),
+        0.0 => format!("Night until {}", hm(l.sun.0 - 0.75)),
+        1.0 => "Day".into(),
+        _ if x < 12.0 => "Morning, brightening".into(),
+        _ => "Evening, dimming".into(),
+    };
+    let (br, wr) = (format!("{}–{} %", l.b.min, l.b.max), format!("{}–{} %", l.w.min, l.w.max));
+    let plan: Vec<(i32, i32)> = (0..24).map(|i| l.planned(i as f64 + 0.5)).collect();
+    // the curve draws its own title
+    add!(b, Head { inline: true, ..Head::new("Today", &phase) }, Curve {
+        title: "Today".into(), aside: phase, now: x,
+        rows: vec![("Brightness", br.clone(), plan.iter().map(|p| p.0 as f64).collect()), ("Warmth", wr.clone(), plan.iter().map(|p| p.1 as f64).collect())],
+    }, Head::new("Now", "Shifts the schedule up or down"));
+    let (plan, cur) = (l.planned(x), l.current());
+    for (label, of, plan, cur, off) in [("Brightness", Of::Light, plan.0, cur.0, l.b.off), ("Warmth", Of::Warm, plan.1, cur.1, l.w.off)] {
+        let sub = format!("Schedule {plan} %") + &if off != 0 { format!(" · {}", signed(off)) } else { String::new() };
+        add!(b, Offset::new(label, sub, format!("{cur} %"), off, move |ui, v| ui.be.set_shift(of, v)));
+    }
+    let place = if l.located { format!("Follows the sun in {}", city(&ui.be.clock.zone.1)) } else { "No location for this time zone".into() };
+    add!(b, Head::new("Schedule", place), Item::new("Range & schedule", format!("Brightness {br} · warmth {wr}")).goes("light-range"));
+    "Light".into()
+}
+
+/// the tens between two values
+fn between(lo: i32, hi: i32) -> Vec<(i32, String)> { (0..=100).step_by(10).filter(|v| lo < *v && *v < hi).map(|v| (v, format!("{v} %"))).collect() }
+
+fn light_range(ui: &Ui, b: &mut Blocks) -> String {
+    let l = &ui.be.light;
+    add!(b, Head::new("Brightness", ""),
+        Stepper::new("At night", "Lowest, after dark", between(-1, l.b.max), l.b.min, |ui, v| ui.be.set_limit(Of::Light, false, v)),
+        Stepper::new("By day", "Highest, at midday", between(l.b.min, 101), l.b.max, |ui, v| ui.be.set_limit(Of::Light, true, v)),
+        Head::new("Warmth", ""),
+        Stepper::new("By day", "Coolest, at midday", between(-1, l.w.max), l.w.min, |ui, v| ui.be.set_limit(Of::Warm, false, v)),
+        Stepper::new("At night", "Warmest, after dark", between(l.w.min, 101), l.w.max, |ui, v| ui.be.set_limit(Of::Warm, true, v)));
+    let (region, c) = &ui.be.clock.zone;
+    let (zone, rise, set) = (format!("{region} / {}", city(c)), hm(l.sun.0), hm(l.sun.1));
+    add!(b, Note(if l.located {
+        format!("Day runs from sunrise ({rise}) to sunset ({set}) in {zone}, with a 90-minute fade at each end.")
+    } else {
+        format!("The time zone {zone} has no location, so day runs from {rise} to {set}, with a 90-minute fade at each end.")
+    }));
+    "Range & schedule".into()
+}
+
+// ---- power ----
+
+const MODES: &[(&str, &str)] = &[("saver", "Power saver"), ("balanced", "Balanced"), ("performance", "Performance")];
+const KEYS: &[[&str; 3]] = &[["suspend", "Sleep", "The page stays on screen, a press wakes it"], ["ignore", "Nothing", "The key is ignored"]];
+
+/// how long before it hibernates; a value set by hand is one more step at its place
+fn hibernate_steps(cur: i32) -> Vec<(i32, String)> {
+    let name = |n: i32| match n {
+        0 => "Never".into(),
+        1440 => "1 day".into(),
+        10080 => "1 week".into(),
+        n if n % 1440 == 0 => format!("{} days", n / 1440),
+        n if n % 60 == 0 => format!("{} h", n / 60),
+        n => format!("{n} min"),
+    };
+    let mut steps = vec![60, 360, 1440, 4320, 10080];
+    if cur > 0 && !steps.contains(&cur) {
+        steps.push(cur);
+        steps.sort();
+    }
+    steps.push(0);
+    steps.into_iter().map(|n| (n, name(n))).collect()
+}
+
+fn power(ui: &Ui, b: &mut Blocks) -> String {
+    let p = &ui.be.power;
+    match p.battery.as_ref().filter(|b| b.pct >= 0) {
+        Some(bt) => {
+            let health = if bt.health.is_empty() { String::new() } else { format!("Health {}", bt.health) };
+            add!(b, Head::new("Battery", format!("Read at {}", bt.at)), Meter { label: format!("{} %", bt.pct), sub: bt.status.clone(), val: health, pct: bt.pct as f64 });
+        }
+        None => add!(b, Head::new("Battery", ""), Note("No battery found.".into())),
+    }
+    add!(b, Head::new("Power mode", ""));
+    if p.has_mode {
+        let sub = match p.mode.as_str() {
+            "saver" => "Slower memory, no touch boost. Least drain, heavy apps may stutter",
+            "balanced" => "Memory follows the processor: fast when used, slow while reading",
+            "performance" => "Memory always at full speed. Fastest, drains quickest",
+            _ => "",
+        };
+        add!(b, Segments::new("Profile", sub, words(MODES), known(MODES, &p.mode), |ui, v| ui.be.set_power_mode(v)));
+    } else {
+        add!(b, Note("This system image has no memory-speed control, so it always runs at full speed.".into()));
+    }
+    let cover = p.cover;
+    add!(b, Head::new("Buttons & cover", ""), choice(ui, "Power key", "A short press", KEYS, &p.key, "pkey", |ui, v| ui.be.set_power_key(v)),
+        Toggle::new("Sleep when the cover closes", "", cover, move |ui| ui.be.set_cover(!cover)),
+        Head::new("Timers", ""),
+        Stepper::new("Sleep after", "Without a touch or key press",
+            opts(&[(0, "Never"), (1, "1 min"), (2, "2 min"), (5, "5 min"), (10, "10 min"), (15, "15 min"), (30, "30 min"), (60, "1 h")]), p.sleep, |ui, v| ui.be.set_sleep(v)),
+        Stepper::new("Wi-Fi off after", "While asleep",
+            opts(&[(0, "At once"), (5, "5 min"), (15, "15 min"), (30, "30 min"), (60, "1 h"), (-1, "Never")]), p.wifi_off, |ui, v| ui.be.set_wifi_off(v)));
+    if p.hibernates {
+        add!(b, Stepper::new("Hibernate after", "While asleep on battery", hibernate_steps(p.hibernate), p.hibernate, |ui, v| ui.be.set_hibernate(v)),
+            Note("When the device has slept on battery this long, it saves your session and turns off. The power key resumes it.".into()));
+    }
+    "Power & sleep".into()
+}
+
+// ---- a row's choices ----
+
+fn pick(ui: &Ui, b: &mut Blocks) -> String {
+    let Some(p) = &ui.pick else { return String::new() };
+    for &[v, label, sub] in &p.opts {
+        if v == "#" {
+            add!(b, Head::new(label, sub));
+        } else {
+            add!(b, Radio::new(label, sub, v == p.cur, move |ui| ui.picked(v)));
+        }
+    }
+    p.title.clone()
+}
+
+// ---- date & time ----
+
+fn time(ui: &Ui, b: &mut Blocks) -> String {
+    let t = &ui.be.clock;
+    let (h24, ntp, region) = (t.h24, t.ntp, t.zone.0.clone());
+    let synced = if !ntp { "Set by hand".into() } else if t.synced.is_empty() { "When online".into() } else { format!("Last synced {}", t.synced) };
+    add!(b, Head::new("Clock", ""),
+        Item::new("Time zone", format!("{region} / {}", city(&t.zone.1))).opens(move |ui| { ui.region = region.clone(); ui.go("time-zone") }),
+        Toggle::new("24-hour clock", Clock::now(h24), h24, move |ui| ui.be.set_h24(!h24)),
+        Toggle::new("Network time", synced, ntp, move |ui| ui.be.set_ntp(!ntp)));
+    "Date & time".into()
+}
+
+fn regions(ui: &mut Ui, b: &mut Blocks) -> String {
+    add!(b, Head::new("Region", ""));
+    let (now, c) = ui.be.clock.zone.clone();
+    for (r, cities) in ui.be.clock.zones() {
+        let (on, to) = (*r == now, r.clone());
+        let sub = if on { format!("Current: {}", city(&c)) } else { format!("{} cities", cities.len()) };
+        add!(b, Item { bold: on, ..Item::new(r, sub).opens(move |ui| { ui.region = to.clone(); ui.go("time-city") }) });
+    }
+    "Time zone".into()
+}
+
+fn cities(ui: &mut Ui, b: &mut Blocks) -> String {
+    add!(b, Head::new("City", ""));
+    let (region, now) = (ui.region.clone(), ui.be.clock.zone.clone());
+    for c in ui.be.clock.zones().get(&region).into_iter().flatten() {
+        let (r, to) = (region.clone(), c.clone());
+        let sub = c.split_once('/').map_or(String::new(), |c| c.0.replace('_', " "));
+        add!(b, Radio::new(city(c), sub, now.0 == region && now.1 == *c, move |ui| { ui.be.set_zone(&r, &to); ui.go("time") }));
+    }
+    region
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn times_and_steps() {
+        assert_eq!((hm(-0.5), hm(24.25), hm(6.55)), ("23:30".into(), "00:15".into(), "06:33".into()));
+        assert_eq!((signed(-15), signed(0)), ("−15".into(), "±0".into()));
+        assert_eq!(hibernate_steps(90).iter().map(|s| s.1.as_str()).collect::<Vec<_>>(), ["1 h", "90 min", "6 h", "1 day", "3 days", "1 week", "Never"]);
+        assert_eq!(between(20, 50), [(30, "30 %".into()), (40, "40 %".into())]);
+    }
+}

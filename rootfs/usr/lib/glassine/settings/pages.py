@@ -330,6 +330,8 @@ APP_MODE_SUB = {"tiled": "Its windows open in a tile of the screen, under the to
 
 
 def top_of(page):
+    """the tab a page is under (a section's sub-page, "light#1": its topic's)"""
+    page = page.split("#")[0]
     while page in PARENT:
         page = PARENT[page]
     return page

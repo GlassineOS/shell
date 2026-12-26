@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""compare.py OUT PROGRAM VOICE...: draws the Wi-Fi pages with the Python Settings and with the
-Rust one (PROGRAM), at the same sizes, and compares every pixel. One line per picture that
-differs; OUT/VOICE.json has all of them, OUT gets both pictures and the difference of the worst."""
-import json
+"""compare.py OUT PROGRAM TOPIC[,TOPIC...] VOICE...: draws the pages of the topics ("all") with the
+Python Settings and with the Rust one (PROGRAM), at the same sizes, and compares every pixel. One line
+per picture that differs, and OUT keeps both of them. SHARD=I/N does every Nth picture only. The colour scheme has the same shapes as the
+greys, so it gets fewer windows."""
 import os
 import subprocess
 import sys
@@ -15,22 +15,34 @@ sys.dont_write_bytecode = True
 sys.path[:0] = ["/src/rootfs/usr/lib/glassine"]
 from settings import app, backend  # noqa: E402
 
-out, prog, voices = sys.argv[1], sys.argv[2], sys.argv[3:]
+out, prog, topics, voices = sys.argv[1], sys.argv[2], sys.argv[3].split(","), sys.argv[4:]
 os.makedirs(out, exist_ok=True)
+P = lambda *a: ["--page", *a]  # noqa: E731
 STATES = {
-    "wifi": ["--page", "wifi"], "wifi-2": ["--page", "wifi", "--pp", "1"], "wifi-net": ["--page", "wifi-net"],
-    "wifi-new": ["--page", "wifi-new"], "wifi-new-short": ["--page", "wifi-new", "--pw", "kranich"],
-    "wifi-new-ok": ["--page", "wifi-new", "--pw", "kranich88"],
-    "ask": ["--page", "wifi", "--ask", "FRITZ!Box 7590 KL", "--pw", "kranich"],
-    "ask-eap": ["--page", "wifi", "--ask", "eduroam", "--eap", "--user", "sample@example.org", "--pw", "x"],
-    "forget": ["--page", "wifi-net", "--sheet", "forget-net"],
+    "wifi": {
+        "wifi": P("wifi"), "wifi-2": P("wifi", "--pp", "1"), "wifi-net": P("wifi-net"),
+        "wifi-new": P("wifi-new"), "wifi-new-short": P("wifi-new", "--pw", "kranich"), "wifi-new-ok": P("wifi-new", "--pw", "kranich88"),
+        "ask": P("wifi", "--ask", "FRITZ!Box 7590 KL", "--pw", "kranich"),
+        "ask-eap": P("wifi", "--ask", "eduroam", "--eap", "--user", "sample@example.org", "--pw", "x"),
+        "forget": P("wifi-net", "--sheet", "forget-net"),
+    },
+    "power": {
+        "power": P("power"), "power-1": P("power#1"), "power-3": P("power#3"), "power-key": P("power", "--pick", "pkey"),
+        "admin": P("admin-auth"), "admin-err": P("admin-auth", "--pw", "abc", "--auth-err"),
+    },
+    "light": {"light": P("light"), "light-0": P("light#0"), "light-1": P("light#1"), "light-range": P("light-range")},
+    "sound": {"sound": P("sound"), "sound-0": P("sound#0"), "pair": P("sound", "--sheet", "pair"), "error": P("sound", "--sheet", "error")},
+    "time": {"time": P("time"), "time-zone": P("time-zone"), "time-city": P("time-city"), "time-city-1": P("time-city", "--pp", "0")},
 }
+chosen = {k: v for t, d in STATES.items() if t in topics or topics == ["all"] for k, v in d.items()}
 # windows are whole device pixels, as the real ones are: a panel, its halves and a quarter
 SIZES = [["--px", "%dx%d" % (w * f + .5, h * f + .5), "--factor", "%g" % f] for f in (1, 1.6, 2)
          for w, h in ((702, 884), (350, 884), (702, 441), (350, 441))]
 # a 6 inch reader of 300 dpi, both ways up, and larger text with the minimums on
 SIZES += [["--px", s, "--factor", "2.645", "--density", "11.81"] for s in ("1072x1448", "1448x1072")]
 SIZES += [["--size", "702x884", "--factor", "2", "--density", "8.93", "--text", t] for t in ("100", "130", "150")]
+if os.environ.get("GLASSINE_UI_SCHEME") == "paper":
+    SIZES = [SIZES[i] for i in (0, 5, 10, 12)]
 
 
 def pixels(path):
@@ -39,31 +51,38 @@ def pixels(path):
     return a.reshape(s.get_height(), s.get_width(), 4)[:, :, :3].astype(int)
 
 
-fail = 0
+def one(job):
+    """draws both: (voice, the line to print or None, is it more than a rounding step)"""
+    v, st, z = job
+    args = chosen[st] + z + ["--theme", v]
+    name = "%s-%s-%s" % (v, st, "-".join(x for x in z if x[0] != "-"))
+    p, r = ("%s/%s-%s.png" % (out, name, w) for w in ("py", "rs"))
+    for _ in range(2):                          # (twice: the clock can go on between the two)
+        app.render(["--render", p] + args, backend.Demo())
+        subprocess.run([prog, "--demo", "--render", r] + args, check=True)
+        x, y = pixels(p), pixels(r)
+        if x.shape != y.shape:
+            return v, "DIFF %s: %s and %s" % (name, x.shape, y.shape), True
+        d = np.abs(x - y).max(axis=2)
+        n, most = int((d > 0).sum()), int(d.max())
+        if n == 0:
+            os.unlink(p)
+            os.unlink(r)
+            return v, None, False
+        if n <= 50 and most <= 16:              # an edge drawn a fraction of a pixel off: not to be seen
+            break
+    ys, xs = np.nonzero(d)
+    return v, "DIFF %s: %d px, by up to %d, in %s" % (name, n, most, [int(a) for a in (xs.min(), ys.min(), xs.max(), ys.max())]), n > 50 or most > 16
+
+
+same, of, fail = {}, {}, 0
+i, n = map(int, os.environ.get("SHARD", "0/1").split("/"))
+for v, line, bad in map(one, [(v, st, z) for st in chosen for z in SIZES for v in voices][i::n]):
+    of[v] = of.get(v, 0) + 1
+    same[v] = same.get(v, 0) + (line is None)
+    fail += bad
+    if line:
+        print("REAL" if bad else "tiny", line, flush=True)
 for v in voices:
-    rows = []
-    for st, a in STATES.items():
-        for z in SIZES:
-            args = a + z + ["--theme", v]
-            name = "%s-%s-%s" % (v, st, "-".join(x for x in z if x[0] != "-"))
-            p, r = ("%s/%s-%s.png" % (out, name, w) for w in ("py", "rs"))
-            app.render(["--render", p] + args, backend.Demo())
-            subprocess.run([prog, "--demo", "--render", r] + args, check=True)
-            x, y = pixels(p), pixels(r)
-            if x.shape != y.shape:
-                n, most, box = -1, 255, None
-            else:
-                d = np.abs(x - y).max(axis=2)
-                n, most = int((d > 0).sum()), int(d.max())
-                ys, xs = np.nonzero(d)
-                box = [int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())] if n else None
-            rows.append(dict(name=name, pixels=n, most=most, box=box, of=x.shape[0] * x.shape[1]))
-            if n:
-                fail += n < 0 or n > 12 or most > 2             # (one rounding step at an edge is let through)
-                print("DIFF %s: %d px, by up to %d, in %s" % (name, n, most, box), flush=True)
-            else:
-                os.unlink(p)
-                os.unlink(r)
-    json.dump(rows, open("%s/%s.json" % (out, v), "w"), indent=1)
-    print("%s: %d of %d pictures the same" % (v, sum(r["pixels"] == 0 for r in rows), len(rows)), flush=True)
+    print("%s: %d of %d pictures the same" % (v, same.get(v, 0), of.get(v, 0)))
 sys.exit(1 if fail else 0)

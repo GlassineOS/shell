@@ -1,23 +1,32 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Settings in Rust: the trial of specs/025-rust-settings (the Wi-Fi pages).
+//! Settings (specs/025-rust-settings).
 //!
 //!   glassine-settings [PAGE] [--demo]          open the window
 //!   glassine-settings wifi-ask SSID [--eap] [--uuid U]
 //!   glassine-settings --render OUT.png ...     draw one page into a PNG, with the options of the
 //!                                              Python Settings: --page --theme --size WxH | --px WxH
-//!                                              --factor --density --text --pp --pw --user --ask --eap --sheet forget-net
+//!                                              --factor --density --text --pp --pw --user --ask --eap --pick --auth-err
+//!                                              --sheet forget-net|pair|error
 mod backend;
 mod blocks;
+mod clock;
 mod css;
+mod dots;
 mod draw;
+mod light;
+mod pages;
+mod power;
+mod sound;
+mod sys;
 mod theme;
 mod ui;
+mod wifi;
 
 use backend::Backend;
-use blocks::Rect;
+use blocks::{Hit, Rect, Tap};
 use cairo::{Context, Format, ImageSurface};
 use glassine_window::{Frame, Key, Waker};
-use ui::{Action, Fld, Ui};
+use ui::{Fld, Sheet, Ui};
 
 struct Args(Vec<String>);
 
@@ -39,7 +48,7 @@ fn theme_file() -> String {
 }
 
 /// draws the window for a display of `factor` device px per design px; the targets in design px
-fn picture(ui: &mut Ui, to: &ImageSurface, factor: f64, mm: f64) -> Option<Vec<(Rect, Action)>> {
+fn picture(ui: &mut Ui, to: &ImageSurface, factor: f64, mm: f64) -> Option<Vec<Hit>> {
     let n = (factor + 0.5).floor().max(1.0);
     to.set_device_scale(n, n);
     let cr = Context::new(to).ok()?;
@@ -62,10 +71,18 @@ fn render(a: &Args, mut ui: Ui) -> Result<(), String> {
     ui.text_size = a.num("--text").unwrap_or(100.0) as i32;
     let page = a.opt("--page").unwrap_or("wifi");
     ui.net = match page { "wifi-new" => "FRITZ!Box 7590 KL", "wifi-net" => "Pi-Home", _ => "" }.into();
+    ui.region = "Europe".into();
     ui.go(page);
-    ui.be.settle();
+    ui.news(true);
     if let Some(n) = a.num("--pp") {
         ui.pp.insert(page.into(), n as usize);
+    }
+    if let Some(key) = a.opt("--pick") {
+        // (the page lays its choices out for the window's width)
+        let s = ImageSurface::create(Format::Rgb24, w as i32, h as i32).map_err(|e| e.to_string())?;
+        picture(&mut ui, &s, factor, glassine_ui::mm_per_px(factor, density));
+        let open = pages::build(&mut ui).blocks.iter().filter_map(|b| b.pick()).find(|p| p.0 == key).ok_or("no such choice")?.1;
+        open(&mut ui);
     }
     if let Some(ssid) = a.opt("--ask") {
         ui.ask(ssid, a.has("--eap"), a.opt("--uuid").map(String::from));
@@ -79,9 +96,22 @@ fn render(a: &Args, mut ui: Ui) -> Result<(), String> {
     if page == "wifi-net" {
         ui.info = ui.be.net_info(&ui.net);
     }
-    if a.opt("--sheet") == Some("forget-net") {
-        ui.net = "Pi-Home".into();
-        ui.act(Action::AskForget);
+    if page == "admin-auth" {
+        ui.page = "apps".into();
+        ui.ask_admin("To change packages", |_| {});
+        ui.pw = a.opt("--pw").unwrap_or("").into();
+        if let (Some(q), true) = (&mut ui.auth, a.has("--auth-err")) {
+            q.err = "That isn’t an administrator’s password.";
+        }
+    }
+    match a.opt("--sheet") {
+        Some("forget-net") => {
+            ui.net = "Pi-Home".into();
+            ui.sheet_forget_net();
+        }
+        Some("pair") => ui.sheet = Some(Sheet { code: Some("482 916".into()), ..Sheet::new("Pair with MX Keys Mini?", "Type this code on the keyboard, then press Enter.") }),
+        Some("error") => ui.error("Could not connect to Bibliothek".into(), "Secrets were required, but not provided.".into()),
+        _ => {}
     }
     let s = ImageSurface::create(Format::Rgb24, w as i32, h as i32).map_err(|e| e.to_string())?;
     picture(&mut ui, &s, factor, glassine_ui::mm_per_px(factor, density)).ok_or("the picture could not be drawn")?;
@@ -89,11 +119,11 @@ fn render(a: &Args, mut ui: Ui) -> Result<(), String> {
     s.write_to_png(&mut f).map_err(|e| e.to_string())
 }
 
-struct Settings { ui: Ui, hits: Vec<(Rect, Action)>, pressed: Option<Rect>, z: f64 }
+struct Settings { ui: Ui, hits: Vec<Hit>, pressed: Option<Rect>, z: f64 }
 
 impl Settings {
-    fn hit(&self, x: f64, y: f64) -> Option<&(Rect, Action)> {
-        self.hits.iter().rev().find(|((hx, hy, w, h), _)| *hx <= x && x < hx + w && *hy <= y && y < hy + h)
+    fn hit(&self, x: f64, y: f64) -> Option<&Hit> {
+        self.hits.iter().rev().find(|h| { let r = h.rect; r.0 <= x && x < r.0 + r.2 && r.1 <= y && y < r.1 + r.3 })
     }
 }
 
@@ -112,12 +142,16 @@ impl glassine_window::App for Settings {
     }
 
     // the target's place, not its action: a picture can come between press and release
-    fn press(&mut self, x: f64, y: f64) { self.pressed = self.hit(x / self.z, y / self.z).map(|h| h.0) }
+    fn press(&mut self, x: f64, y: f64) { self.pressed = self.hit(x / self.z, y / self.z).map(|h| h.rect) }
 
     fn release(&mut self, x: f64, y: f64) -> bool {
         let Some(down) = self.pressed.take() else { return false };
-        let Some((_, a)) = self.hit(x / self.z, y / self.z).filter(|h| h.0 == down) else { return false };
-        self.ui.act(a.clone());
+        let (x, y) = (x / self.z, y / self.z);
+        let Some(h) = self.hit(x, y).filter(|h| h.rect == down).cloned() else { return false };
+        match h.tap {
+            Tap::Do(f) => f(&mut self.ui),
+            Tap::At(f, _) => f(&mut self.ui, x, y),
+        }
         true
     }
 
@@ -132,9 +166,14 @@ impl glassine_window::App for Settings {
             Key::Backspace if ui.typing() => ui.backspace(),
             Key::Enter if ui.typing() => ui.enter(),
             Key::Text(s) if ui.typing() => ui.typed(&s),
-            Key::Enter | Key::Text(_) => {
-                let Some(i) = ui.kfocus.filter(|_| n > 0 && (k == Key::Enter || k == Key::Text(" ".into()))) else { return false };
-                ui.act(self.hits[i % n].1.clone());
+            Key::Enter | Key::Text(_) | Key::Arrow { .. } => {
+                let Some(h) = ui.kfocus.filter(|_| n > 0 && !ui.typing()).map(|i| self.hits[i % n].tap.clone()) else { return false };
+                match (k, h) {
+                    (Key::Enter, Tap::Do(f)) => f(ui),
+                    (Key::Text(s), Tap::Do(f)) if s == " " => f(ui),
+                    (Key::Arrow { up }, Tap::At(_, Some(f))) => f(ui, if up { 1 } else { -1 }),
+                    _ => return false,
+                }
             }
             Key::Backspace => return false,
         }
@@ -142,12 +181,7 @@ impl glassine_window::App for Settings {
     }
 
     fn wake(&mut self) -> bool {
-        let (any, err) = self.ui.be.poll();
-        let failed = err.is_some();
-        if let Some((t, x)) = err {
-            self.ui.error(t, x);
-        }
-        any || failed
+        self.ui.news(false)
     }
 }
 
@@ -160,7 +194,7 @@ fn main() {
         render(&a, ui)
     } else {
         glassine_window::run("Settings", "org.glassine.Settings", |w: Waker| {
-            ui.be.on_message(move || w.wake());
+            ui.be.on_news(move || w.wake());
             match a.0.first().map(String::as_str) {
                 Some("wifi-ask") if a.0.len() > 1 => ui.ask(&a.0[1], a.has("--eap"), a.opt("--uuid").map(String::from)),
                 Some(p) if ui::tabs().iter().any(|t| t.0 == p) => ui.go(p),

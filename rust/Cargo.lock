@@ -249,6 +249,7 @@ dependencies = [
  "cairo-rs",
  "glassine-ui",
  "glassine-window",
+ "libc",
  "pango",
  "pangocairo",
 ]
