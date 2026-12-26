@@ -26,6 +26,8 @@ pub struct Sheet {
     /// what that button does, when it is more than to close
     pub other: Option<Act>,
     pub on_cancel: Option<Act>,
+    /// a third button, between the two
+    pub extra: Option<(&'static str, Act)>,
     pub icon: Option<&'static str>,
     pub parts: Vec<Box<dyn Part>>,
     /// a line over the buttons
@@ -35,7 +37,7 @@ pub struct Sheet {
 
 impl Sheet {
     pub fn new(title: impl Into<String>, body: impl Into<String>) -> Sheet {
-        Sheet { title: title.into(), body: body.into(), code: None, ok: None, cancel: "Cancel", other: None, on_cancel: None, icon: None, parts: Vec::new(), size: String::new(), stage: Stage::Shown }
+        Sheet { title: title.into(), body: body.into(), code: None, ok: None, cancel: "Cancel", other: None, on_cancel: None, extra: None, icon: None, parts: Vec::new(), size: String::new(), stage: Stage::Shown }
     }
     /// the button that does it; it closes the sheet first
     pub fn ok(self, label: &str, f: impl Fn(&mut Ui) + 'static) -> Sheet {
@@ -60,7 +62,7 @@ pub struct Auth { pub why: String, pub busy: bool, pub err: &'static str, back: 
 
 /// the page's room, in design px
 #[derive(Clone, Copy, Debug, Default)]
-pub struct View { pub cw: f64, pub avail: f64, pub narrow: bool }
+pub struct View { pub cw: f64, pub avail: f64, pub narrow: bool, /** a window too low for much */ pub low: bool }
 
 /// as a page's page number: the one with the chosen row
 pub const FOCUS: usize = usize::MAX;
@@ -85,6 +87,7 @@ pub struct Ui {
     /// the Bluetooth device shown, and the one that is being paired
     pub dev: String,
     pub pairing: Option<String>,
+    pub acc: crate::accounts::Accounts,
     pub region: String,
     pub app: String,
     /// (app, setting) whose own control is shown though it has the default
@@ -137,7 +140,7 @@ pub fn ornament(page: &str) -> u32 {
 impl Ui {
     pub fn new(be: Backend, theme: &str) -> Ui {
         Ui {
-            be, theme: theme.into(), ui_disp: String::new(), size_note: false, screen: String::new(), ppm: None, ppm_err: false, tryout: Default::default(), view: View::default(), page: String::new(), net: String::new(), info: NetInfo::default(), dev: String::new(), pairing: None,
+            acc: crate::accounts::Accounts::new(be.demo), be, theme: theme.into(), ui_disp: String::new(), size_note: false, screen: String::new(), ppm: None, ppm_err: false, tryout: Default::default(), view: View::default(), page: String::new(), net: String::new(), info: NetInfo::default(), dev: String::new(), pairing: None,
             region: String::new(), app: String::new(), own: HashSet::new(), pk: Default::default(), copied: String::new(), copy: None, pw: String::new(), user: String::new(), fld: Fld::Pw, show_pw: false, asked: false, eap: false, uuid: None,
             sheet: None, pick: None, auth: None, pp: HashMap::new(), tp: None, kfocus: None, osk: false,
         }
@@ -167,6 +170,7 @@ impl Ui {
     }
 
     pub fn go(&mut self, page: &str) {
+        self.acc_leaving(page);
         if self.top_of(page) != self.top_of(&self.page) {
             self.tp = None;
         }
@@ -198,6 +202,9 @@ impl Ui {
     /// the header's Refresh: the page's values again, and one full refresh of the panel
     pub fn refresh(&mut self) {
         self.be.refresh(topic(&self.page));
+        if crate::accounts::is(topic(&self.page)) {
+            self.acc_load();
+        }
         self.be.refresh_screen();
     }
 
@@ -228,6 +235,8 @@ impl Ui {
     pub fn escape(&mut self) {
         if self.sheet.is_some() {
             self.close_sheet();
+        } else if crate::accounts::is(topic(&self.page)) && self.page != "accounts" {
+            self.acc_escape();
         } else if self.ppm.take().is_some() {
             self.ppm_err = false;
             self.sync_osk();
@@ -249,7 +258,7 @@ impl Ui {
     // ---- the keys of a text field ----
 
     /// a drawn text field takes the keys
-    pub fn typing(&self) -> bool { self.sheet.is_none() && (matches!(self.page.as_str(), "wifi-new" | "admin-auth") || self.pk.kb || self.ppm.is_some()) }
+    pub fn typing(&self) -> bool { self.sheet.is_none() && (matches!(self.page.as_str(), "wifi-new" | "admin-auth") || self.pk.kb || self.ppm.is_some() || self.acc_typing()) }
 
     pub fn sync_osk(&mut self) {
         let want = self.typing();
@@ -271,6 +280,9 @@ impl Ui {
 
     pub fn typed(&mut self, s: &str) {
         let s: String = s.chars().filter(|c| !c.is_control()).collect();
+        if self.acc_typing() {
+            return self.acc_insert(&s);
+        }
         if let Some(p) = &mut self.ppm {
             // digits and one separator
             for c in s.chars().filter(|c| c.is_ascii_digit() || matches!(c, '.' | ',')) {
@@ -285,12 +297,17 @@ impl Ui {
     }
 
     pub fn backspace(&mut self) {
+        if self.acc_typing() {
+            return self.acc_delete(1);
+        }
         self.ppm_err = false;
         match &mut self.ppm { Some(p) => p.pop(), None => self.field().pop() };
     }
 
     pub fn enter(&mut self) {
-        if self.ppm.is_some() {
+        if self.acc_typing() {
+            self.acc_enter();
+        } else if self.ppm.is_some() {
             self.keep_ppm();
         } else if self.pk.kb {
             self.pkg_search();

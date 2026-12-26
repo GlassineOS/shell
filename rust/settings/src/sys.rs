@@ -95,6 +95,7 @@ pub fn at(secs: Option<i64>, format: &str) -> String {
     t.and_then(|t| t.format(format)).map(String::from).unwrap_or_default()
 }
 
+pub fn now() -> i64 { DateTime::now_utc().map_or(0, |t| t.to_unix()) }
 pub fn hhmm() -> String { at(None, "%H:%M") }
 
 /// one error of the system in its own words, without the program's

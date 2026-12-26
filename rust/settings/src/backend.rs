@@ -20,6 +20,11 @@ impl Post {
         let (t, x) = (title.into(), text.into());
         self.send(move |ui| ui.error(t, x));
     }
+    /// the last news of a job begun with [`Backend::later`]
+    pub fn end(&self, f: impl FnOnce(&mut Ui) + Send + 'static) {
+        self.send(f);
+        self.put(None);
+    }
     fn put(&self, n: Option<News>) {
         let _ = self.tx.send(n);
         (self.wake)();
@@ -80,6 +85,12 @@ impl Backend {
             job(&post);
             post.put(None);
         });
+    }
+
+    /// begins a job whose answer comes by itself, with [`Post::end`]
+    pub fn later(&mut self, begin: impl FnOnce(Post)) {
+        self.running += 1;
+        begin(self.post.clone());
     }
 
     /// the news that have arrived; `wait`: all of them, until every thread is done

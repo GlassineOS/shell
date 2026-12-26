@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Bluetooth: BlueZ over D-Bus. While something pairs, BlueZ asks this program's agent, which lives
-//! in a thread with a main loop of its own; the question becomes a sheet.
+//! in the bus thread; the question becomes a sheet.
 use crate::backend::{Backend, Post};
+use crate::bus::{self, at, Res};
 use crate::sys::hhmm;
 use crate::ui::{Sheet, Ui};
-use gio::glib::{self, prelude::*, variant::ObjectPath, MainContext, MainLoop, Variant};
-use gio::{BusType, Cancellable, DBusCallFlags, DBusConnection, DBusMethodInvocation, DBusNodeInfo};
+use gio::glib::{prelude::*, Variant};
+use gio::{DBusConnection, DBusMethodInvocation, DBusNodeInfo};
 use std::cell::RefCell;
 use std::sync::mpsc::channel;
 use std::sync::Mutex;
@@ -71,44 +72,10 @@ fn kind(icon: &str) -> (&'static str, &'static str) {
     }
 }
 
-// ---- D-Bus ----
-
-type Res<T> = Result<T, String>;
-
-/// the message without the error's name
-fn msg(e: glib::Error) -> String {
-    let m = e.message();
-    if m.starts_with("GDBus.Error") { m.splitn(3, ':').nth(2).unwrap_or(m).trim().into() } else { m.into() }
-}
-
-/// The system bus. It is held on to: it would close with its last user, and the agent with it.
-fn bus() -> Res<DBusConnection> {
-    static BUS: Mutex<Option<DBusConnection>> = Mutex::new(None);
-    let mut at = BUS.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(b) = at.as_ref().filter(|b| !b.is_closed()) {
-        return Ok(b.clone());
-    }
-    let b = gio::bus_get_sync(BusType::System, Cancellable::NONE).map_err(msg)?;
-    b.set_exit_on_close(false);
-    Ok(at.insert(b).clone())
-}
-
-fn call_on(dest: &str, path: &str, iface: &str, method: &str, args: Option<Variant>, secs: i32) -> Res<Variant> {
-    bus()?.call_sync(Some(dest), path, iface, method, args.as_ref(), None, DBusCallFlags::NONE, secs * 1000, Cancellable::NONE).map_err(msg)
-}
-fn call(path: &str, iface: &str, method: &str, args: Option<Variant>, secs: i32) -> Res<Variant> { call_on("org.bluez", path, iface, method, args, secs) }
+fn call(path: &str, iface: &str, method: &str, args: Option<Variant>, secs: i32) -> Res<Variant> { bus::call("org.bluez", path, iface, method, args, secs) }
 
 fn set(path: &str, iface: &str, name: &str, v: bool) -> Res<Variant> {
     call(path, "org.freedesktop.DBus.Properties", "Set", Some((iface, name, v.to_variant()).to_variant()), 25)
-}
-
-fn object(path: &str) -> Res<Variant> { Ok((ObjectPath::try_from(path.to_string()).map_err(|e| e.to_string())?,).to_variant()) }
-
-/// a dictionary's value of that key
-fn at(d: &Variant, key: &str) -> Option<Variant> {
-    let v = d.iter().find(|e| e.child_value(0).str() == Some(key))?.child_value(1);
-    // (each step down is a value itself, or one in a variant)
-    if v.is_type(glib::VariantTy::VARIANT) { v.as_variant() } else { Some(v) }
 }
 
 impl Bt {
@@ -195,7 +162,7 @@ impl Backend {
         }
         self.bg(move |post| {
             // the radio's block first, as the quick settings do it, then BlueZ
-            let _ = call_on("org.blueman.Mechanism", "/org/blueman/mechanism", "org.blueman.Mechanism", "SetRfkillState", Some((on,).to_variant()), 10);
+            let _ = bus::call("org.blueman.Mechanism", "/org/blueman/mechanism", "org.blueman.Mechanism", "SetRfkillState", Some((on,).to_variant()), 10);
             let (mut now, half) = (Bt::default(), Duration::from_millis(500));
             for _ in 0..10 {
                 now.look();
@@ -237,7 +204,7 @@ impl Backend {
             return;
         }
         let (id, a) = (id.to_string(), self.bt.adapter.clone().unwrap_or_default());
-        self.bt_do("Could not forget the device", move || call(&a, ADAPTER, "RemoveDevice", Some(object(&id)?), 25));
+        self.bt_do("Could not forget the device", move || call(&a, ADAPTER, "RemoveDevice", Some((bus::object(&id)?,).to_variant()), 25));
     }
 
     pub fn set_trusted(&mut self, id: &str, on: bool) {
@@ -287,36 +254,32 @@ impl Backend {
 
 // ---- the agent ----
 
-/// its thread, and the connection it is on
-static LOOP: Mutex<Option<(MainContext, DBusConnection)>> = Mutex::new(None);
+/// the connection it is on
+static AGENT_ON: Mutex<Option<DBusConnection>> = Mutex::new(None);
 thread_local! {
-    /// a question that waits for the person (in the agent's thread)
+    /// a question that waits for the person (in the loop's thread)
     static ASKED: RefCell<Option<DBusMethodInvocation>> = const { RefCell::new(None) };
 }
 
 /// starts the agent once, and tells BlueZ of it each time: that may have been restarted
 fn register(post: &Post) -> Res<()> {
-    let mut at = LOOP.lock().unwrap_or_else(|e| e.into_inner());
-    if at.as_ref().is_none_or(|a| a.1.is_closed()) {
-        let ((tx, rx), post) = (channel(), post.clone());
-        std::thread::spawn(move || {
-            let ctx = MainContext::new();
-            let r = ctx.with_thread_default(|| -> Res<DBusConnection> {
-                let (node, on) = (DBusNodeInfo::for_xml(AGENT).map_err(msg)?, bus()?);
+    let mut at = AGENT_ON.lock().unwrap_or_else(|e| e.into_inner());
+    if at.as_ref().is_none_or(|on| on.is_closed()) {
+        let ((tx, rx), post, on) = (channel(), post.clone(), bus::system()?);
+        let conn = on.clone();
+        bus::on_loop(move || {
+            let r = (|| -> Res<()> {
+                let node = DBusNodeInfo::for_xml(AGENT).map_err(bus::msg)?;
                 let face = node.lookup_interface("org.bluez.Agent1").ok_or("no agent")?;
-                on.register_object(AGENT_PATH, &face).method_call(move |_, _, _, _, method, args, call| asked(&post, method, &args, call)).build().map_err(msg)?;
-                Ok(on)
-            }).map_err(|e| e.to_string()).and_then(|r| r);
-            let ok = r.is_ok();
-            let _ = tx.send(r.map(|on| (ctx.clone(), on)));
-            if ok {
-                MainLoop::new(Some(&ctx), false).run();
-            }
+                conn.register_object(AGENT_PATH, &face).method_call(move |_, _, _, _, method, args, call| asked(&post, method, &args, call)).build().map_err(bus::msg)?;
+                Ok(())
+            })();
+            let _ = tx.send(r);
         });
-        *at = Some(rx.recv().map_err(|e| e.to_string())??);
+        rx.recv().map_err(|e| e.to_string())??;
+        *at = Some(on);
     }
-    let path = ObjectPath::try_from(AGENT_PATH.to_string()).map_err(|e| e.to_string())?;
-    match call("/org/bluez", "org.bluez.AgentManager1", "RegisterAgent", Some((path, "KeyboardDisplay").to_variant()), 25) {
+    match call("/org/bluez", "org.bluez.AgentManager1", "RegisterAgent", Some((bus::object(AGENT_PATH)?, "KeyboardDisplay").to_variant()), 25) {
         Err(e) if !e.contains("Already") => Err(e),
         _ => Ok(()),
     }
@@ -345,13 +308,11 @@ fn asked(post: &Post, method: &str, args: &Variant, call: DBusMethodInvocation) 
 
 /// the person's answer to `Ask::Confirm`
 fn answer(yes: bool) {
-    if let Some((ctx, _)) = LOOP.lock().ok().and_then(|l| l.clone()) {
-        ctx.invoke(move || match ASKED.take() {
-            Some(c) if yes => c.return_value(None),
-            Some(c) => c.return_dbus_error("org.bluez.Error.Rejected", "rejected"),
-            None => {}
-        });
-    }
+    bus::on_loop(move || match ASKED.take() {
+        Some(c) if yes => c.return_value(None),
+        Some(c) => c.return_dbus_error("org.bluez.Error.Rejected", "rejected"),
+        None => {}
+    });
 }
 
 impl Ui {

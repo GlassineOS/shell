@@ -916,4 +916,5 @@ pub static ICONS: &[(&str, f64, &[&str])] = &[
     ("build", 0.86, &["applications-utilities-symbolic", "preferences-other-symbolic"]),
     ("terrain", 0.86, &["find-location-symbolic", "mark-location-symbolic"]),
     ("quiz", 0.86, &["dialog-question-symbolic", "help-browser-symbolic"]),
+    ("sync", 0.86, &["emblem-synchronizing-symbolic", "view-refresh-symbolic"]),
 ];

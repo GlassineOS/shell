@@ -405,6 +405,14 @@ pub fn fill(cr: &Context, x: f64, y: f64, w: f64, h: f64, col: &str) {
     let _ = cr.fill();
 }
 
+/// fills the path that is there
+pub fn fill_path(cr: &Context, col: &str) {
+    if let Some(c) = color(col) {
+        src(cr, c);
+        let _ = cr.fill();
+    }
+}
+
 // ---- text ----
 
 /// How a text is set. `caps`: (variant, case) of the design; `align` 0 left of x, 1 centred, 2 right.
@@ -635,7 +643,8 @@ pub fn icon(cr: &Context, name: &str, sz: f64, cx: f64, cy: f64, col: &str, scal
         src(cr, c);
         cr.set_line_width((sz / 12.0).max(1.5));
         cr.new_sub_path();
-        cr.arc(cx, cy, sz * 0.40, 0.0, std::f64::consts::TAU);
+        // (a little more than once around, as the design's: cairo divides it otherwise)
+        cr.arc(cx, cy, sz * 0.40, 0.0, std::f64::consts::TAU + 1.5e-5);
         let _ = cr.stroke();
         match name {
             "radio_button_unchecked" => return,

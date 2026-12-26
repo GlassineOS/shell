@@ -5,6 +5,7 @@
 //! when nothing did (on e-ink every report is a refresh). Touch is enough for everything.
 mod clipboard;
 mod pen;
+mod text;
 
 use smithay_client_toolkit::reexports::calloop::{
     ping,
@@ -83,9 +84,26 @@ pub trait App {
     /// where the pen writes on the picture drawn last (window units): there it gives strokes, not taps
     fn ink_area(&self) -> Option<(f64, f64, f64, f64)> { None }
     fn ink(&mut self, _: Ink) {}
+    /// the field that is typed in, for an input method
+    fn field(&self) -> Option<Field> { None }
+    /// what an input method composed for it
+    fn compose(&mut self, _: Compose) -> bool { false }
     /// draws only the ink again, over the last picture
     fn draw_ink(&mut self, _: &cairo::ImageSurface, _: &Frame) {}
 }
+
+/// A field that is typed in. The caret is at its end.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Field { /** tells one field from another */ pub id: u32, pub purpose: Purpose, pub text: String }
+
+/// What a field is for: a keyboard chooses its keys by it, and keeps nothing of a password.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Purpose { Normal, Url, /** a user name */ User, Password }
+
+/// An input method's step: takes `delete` characters off the end, adds `text`, and `preedit` is what
+/// is still being composed after it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Compose { pub delete: usize, pub text: String, pub preedit: String }
 
 /// The pen in the ink area: x, y (window units) and pressure (0 to 1).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -138,6 +156,7 @@ struct State<A: App> {
     serial: u32,
     compositor: CompositorState,
     clipboard: clipboard::Clipboard,
+    text: text::TextInput,
     tablets: pen::Tablets,
     ink: pen::InkArea,
     /// the stroke is ink
@@ -230,6 +249,7 @@ impl<A: App + 'static> State<A> {
         if let Some(t) = self.app.copied() {
             self.clipboard.copy(t, self.serial, &self.qh);
         }
+        self.tell_field();
         if again {
             self.redraw();
         }
@@ -428,6 +448,9 @@ impl<A: App + 'static> SeatHandler for State<A> {
         if self.clipboard.device.is_none() {
             self.clipboard.device = self.clipboard.manager.as_ref().map(|m| m.get_data_device(qh, &seat));
         }
+        if self.text.input.is_none() {
+            self.text.input = self.text.manager.as_ref().map(|m| m.get_text_input(&seat, qh, ()));
+        }
         match cap {
             Capability::Keyboard if self.keyboard.is_none() => {
                 self.keyboard = self.seat_state.get_keyboard(qh, &seat, None).ok();
@@ -557,9 +580,8 @@ pub fn run<A: App + 'static>(title: &str, app_id: &str, make: impl FnOnce(Waker)
     let handle = event_loop.handle();
     let (ping, source) = ping::make_ping().map_err(|e| e.to_string())?;
     handle.insert_source(source, |_, _, s: &mut State<A>| {
-        if s.app.wake() {
-            s.redraw();
-        }
+        let again = s.app.wake();
+        s.acted(again);
     }).map_err(|e| e.to_string())?;
     let compositor = CompositorState::bind(&globals, &qh).map_err(|e| format!("no wl_compositor: {e}"))?;
     let xdg = XdgShell::bind(&globals, &qh).map_err(|e| format!("no xdg-shell: {e}"))?;
@@ -579,6 +601,7 @@ pub fn run<A: App + 'static>(title: &str, app_id: &str, make: impl FnOnce(Waker)
         dirty_ink: false,
         serial: 0,
         clipboard: clipboard::Clipboard::new(DataDeviceManagerState::bind(&globals, &qh).ok()),
+        text: text::TextInput::new(bind(&globals, &qh)),
         tablets: pen::Tablets::new(bind(&globals, &qh)),
         ink: pen::InkArea::new(bind(&globals, &qh), window.wl_surface(), &qh),
         writing: false,

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""live.py OUT PROGRAM measure|flow|hand|bt WxH SCALE: both Settings in a headless sway.
+"""live.py OUT PROGRAM measure|flow|hand|bt|acc WxH SCALE: both Settings in a headless sway.
 measure: time from start to the first picture, pictures drawn while starting, memory with the page open.
 flow: the same taps and keys in both, a screenshot after each step, compared.
 hand: the Rust one alone: writing in the pen's area, and copying.
-bt: the Rust one on a small reader's light and radio, pairing with bluez.py's devices."""
+bt: the Rust one on a small reader's light and radio, pairing with bluez.py's devices.
+acc: the Rust one adds an account of pim.py's, typed with im.c's input method and with keys."""
 import json
 import os
 import re
@@ -87,7 +88,7 @@ try:
                              pictures=[x[1] for x in t], **{k + "_mb": round(statistics.median(x[k] for x in m), 1) for k in m[0]})
         json.dump(res, open("%s/measure-%s.json" % (out, mode), "w"), indent=1)
         print(mode, scale, json.dumps(res, indent=1))
-    elif what in ("hand", "bt"):
+    elif what in ("hand", "bt", "acc"):
         import cairo
         import numpy as np
         w, h = (str(int(int(v) / float(scale))) for v in mode.split("x"))
@@ -120,20 +121,111 @@ try:
         def write(x):
             do("move %d 350" % x, "down", *["move %d %d" % (x + 4 * i, 350 + i) for i in range(1, 30)], wait=.4)
 
+        def bus(kind):
+            """a bus of our own"""
+            open(run + "/bus.conf", "w").write('<busconfig><type>%s</type><listen>unix:path=%s/bus</listen><policy context="default"><allow send_destination="*"/><allow receive_sender="*"/><allow own="*"/></policy></busconfig>' % (kind, run))
+            if os.path.exists(run + "/bus"):
+                os.unlink(run + "/bus")
+            if not any(l.split(":")[2:3] == [str(os.getuid())] for l in open("/etc/passwd")):
+                open("/etc/passwd", "a").write("tester:x:%d:%d::/:/bin/sh\n" % (os.getuid(), os.getgid()))
+            env["DBUS_%s_BUS_ADDRESS" % kind.upper()] = "unix:path=%s/bus" % run
+            b = subprocess.Popen(["dbus-daemon", "--config-file=" + run + "/bus.conf", "--nofork"])
+            time.sleep(.3)
+            return b
+
+        here = os.path.dirname(os.path.abspath(__file__))
+        if what == "acc":
+            b = bus("session")
+            serve = lambda: subprocess.Popen(["python3", here + "/pim.py", run + "/pim.log"], env=env)  # noqa: E731
+            log = lambda f: open("%s/%s.log" % (run, f)).read().splitlines()  # noqa: E731
+            if not os.path.exists(run + "/im"):
+                os.mkfifo(run + "/im")
+            im = subprocess.Popen([out + "/im", run + "/im", run + "/im.log"], env=env)
+            # a keyboard that stays, else the first key of each call can get lost
+            kbd = subprocess.Popen(["wtype", "-s", "90000", "-k", "Escape"], env=env)
+            time.sleep(.3)
+
+            def say(l, wait=.4):
+                open(run + "/im", "w").write(l + "\n")
+                time.sleep(wait)
+
+            def keys(*a, wait=.5):
+                subprocess.run(["wtype", *a], env=env, check=True)
+                time.sleep(wait)
+
+            p = subprocess.Popen(RS + ["accounts"], env=env)
+            time.sleep(1.2)
+            gone = shot("acc-gone")
+            pim = serve()
+            time.sleep(1.2)
+            check(differ(gone, shot("acc-none")) is not None, "the service comes: its accounts are shown without a tap")
+            do("tap 260 180")
+            do("tap 260 200")
+            shot("acc-address")
+            check(log("im")[-1:] == ["on 5 8"], "the address: a web address, small letters: %s" % log("im"))
+            say("text exaple")
+            say("del 4")
+            none = shot("acc-ex")
+            say("pre am")
+            check(differ(none, shot("acc-pre")) is not None and log("im")[-2:] == ["around exaple", "around ex"], "typed, taken away, composed: %s" % log("im"))
+            say("text ample.org")
+            check(log("im")[-1] == "around example.org", "the keyboard knows the field's text")
+            keys("-k", "Return")
+            check(log("im")[-1] == "on 0 8", "Enter: on to the user name, which isn't learned")
+            keys("sample")
+            keys("-k", "Return")
+            check(log("im")[-1] == "on 8 192", "the password: private")
+            say("text wrang")
+            keys("-k", "BackSpace")
+            say("del 2")
+            keys("ong")
+            check(log("im")[-1] == "on 8 192", "nothing of the password is given to the keyboard")
+            keys("-k", "Return", wait=1.5)
+            check(log("pim") == ["StartFlow other", "SubmitAddress example.org", "SubmitPassword sample wrong"], "Enter signs in: %s" % log("pim"))
+            shot("acc-refused")
+            do("tap 260 372")
+            say("text right")
+            keys("-k", "Return", wait=1.2)
+            check(log("pim")[3:] == ["SubmitPassword sample right"], "the right one signs in, in the same flow: %s" % log("pim")[3:])
+            shot("acc-choose")
+            do("tap 437 259", wait=1)
+            shot("acc-leaves")
+            do("tap 430 364", wait=1.5)
+            check(log("pim")[4:] == ["Choose ['/r/home/'] {'event': '/r/home/'}", "Confirm False"], "chosen and confirmed: %s" % log("pim")[4:])
+            added = shot("acc-added")
+            pim.send_signal(signal.SIGUSR1)
+            time.sleep(.7)
+            first = shot("acc-10")
+            check(differ(added, first) is not None, "a first sync counts up")
+            time.sleep(3)
+            check(differ(first, shot("acc-still")) is None, "but not all the time")
+            time.sleep(2.5)
+            check(differ(first, shot("acc-20")) is not None, "only every five seconds")
+            pim.send_signal(signal.SIGUSR2)
+            time.sleep(.5)
+            before = shot("acc-synced")
+            do("tap 432 404")
+            check(log("pim")[6:] == ["SyncNow a1"] and differ(before, shot("acc-error")) is not None, "a failed call says so: %s" % log("pim")[6:])
+            do("tap 437 710", wait=.8)
+            shot("acc-remove")
+            do("tap 400 815", wait=.8)
+            shot("acc-removed")
+            check(log("pim")[7:] == ["GetRemovalInfo a1", "Remove a1 True"], "removing asks, and keeps a copy: %s" % log("pim")[7:])
+            stop(pim)
+            time.sleep(.5)
+            shot("acc-gone-2")
+            check(p.poll() is None, "the service goes: the program still runs")
+            for x in (p, kbd, im, b):
+                stop(x)
+            sys.exit(bad > 0)
         if what == "bt":
             sys_, conf = run + "/sys/class/", run + "/home"
             for f, v in (("backlight/bl/brightness", 0), ("backlight/bl/max_brightness", 1000), ("backlight/bl/type", "raw"), ("rfkill/rfkill0/name", "hci0")):
                 os.makedirs(os.path.dirname(sys_ + f), exist_ok=True)
                 open(sys_ + f, "w").write("%s\n" % v)
-            open(run + "/bus.conf", "w").write('<busconfig><type>system</type><listen>unix:path=%s/bus</listen><policy context="default"><allow send_destination="*"/><allow receive_sender="*"/><allow own="*"/></policy></busconfig>' % run)
-            if os.path.exists(run + "/bus"):
-                os.unlink(run + "/bus")
-            if not any(l.split(":")[2:3] == [str(os.getuid())] for l in open("/etc/passwd")):
-                open("/etc/passwd", "a").write("tester:x:%d:%d::/:/bin/sh\n" % (os.getuid(), os.getgid()))
-            bus = subprocess.Popen(["dbus-daemon", "--config-file=" + run + "/bus.conf", "--nofork"])
-            env.update(DBUS_SYSTEM_BUS_ADDRESS="unix:path=%s/bus" % run, GLASSINE_SYSFS=run + "/sys")
-            time.sleep(.3)
-            blz = subprocess.Popen(["python3", os.path.dirname(os.path.abspath(__file__)) + "/bluez.py", run + "/bluez.log"], env=env)
+            sbus = bus("system")
+            env["GLASSINE_SYSFS"] = run + "/sys"
+            blz = subprocess.Popen(["python3", here + "/bluez.py", run + "/bluez.log"], env=env)
             log = lambda: open(run + "/bluez.log").read().split("\n")[1:-1]  # noqa: E731
             time.sleep(.7)
             p = subprocess.Popen(RS + ["light"], env=env)
@@ -172,7 +264,7 @@ try:
             check(log()[-3:] == ["confirmed", "Set dev_2 Trusted True", "Connect dev_2"], "Pair confirms it, then the device is trusted and connected: %s" % log()[-4:])
             stop(p)
             stop(blz)
-            stop(bus)
+            stop(sbus)
             sys.exit(bad > 0)
         p = subprocess.Popen(RS + ["pen", "--demo"], env=env)
         time.sleep(1.5)
@@ -225,6 +317,11 @@ try:
                 ("enter", lambda: keys("-k", "Return"))]
         bad = 0
         env["PATH"] = "/src/test/rust-settings/bin:" + env["PATH"]
+        # a device with everything: the Rust one has no tab for what isn't there
+        for f, v in (("backlight/onyx_bl_br/brightness", 0), ("rfkill/rfkill0/name", "hci0")):
+            os.makedirs(os.path.dirname(run + "/sys/class/" + f), exist_ok=True)
+            open(run + "/sys/class/" + f, "w").write("%s\n" % v)
+        env["GLASSINE_SYSFS"] = run + "/sys"
         for back, steps in (("demo", demo), ("nmcli", real)):
             shots = {}
             if back == "nmcli":                                 # the scan's minute is on the page: the same for both

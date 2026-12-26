@@ -7,10 +7,12 @@
 //!                                              Python Settings: --page --theme --size WxH | --px WxH
 //!                                              --factor --density --text --pp --pw --user --ask --eap --pick --auth-err
 //!                                              --sheet forget-net|forget-dev|pair|error
+mod accounts;
 mod apps;
 mod backend;
 mod blocks;
 mod bt;
+mod bus;
 mod clock;
 mod css;
 mod device;
@@ -36,7 +38,7 @@ mod wifi;
 use backend::Backend;
 use blocks::{Hit, Rect, Tap};
 use cairo::{Context, Format, ImageSurface};
-use glassine_window::{Frame, Ink, Key, Output, Waker};
+use glassine_window::{Compose, Field, Frame, Ink, Key, Output, Waker};
 use ui::{Fld, Ui};
 
 struct Args(Vec<String>);
@@ -109,7 +111,7 @@ fn render(a: &Args, mut ui: Ui) -> Result<(), String> {
         // (the page lays its choices out for the window's width)
         let s = ImageSurface::create(Format::Rgb24, w as i32, h as i32).map_err(|e| e.to_string())?;
         picture(&mut ui, &s, factor, glassine_ui::mm_per_px(factor, density));
-        let open = pages::build(&mut ui).blocks.iter().filter_map(|b| b.pick()).find(|p| p.0 == key).ok_or("no such choice")?.1;
+        let open = pages::build(&mut ui, None).blocks.iter().filter_map(|b| b.pick()).find(|p| p.0 == key).ok_or("no such choice")?.1;
         open(&mut ui);
     }
     if let Some(p) = a.opt("--pk") {
@@ -143,6 +145,16 @@ fn render(a: &Args, mut ui: Ui) -> Result<(), String> {
         if a.has("--done") {
             ui.enter();
         }
+    }
+    if let Some(p) = a.opt("--acc") {
+        // (a question is a sheet or a page, by the window's size)
+        let s = ImageSurface::create(Format::Rgb24, w as i32, h as i32).map_err(|e| e.to_string())?;
+        picture(&mut ui, &s, factor, glassine_ui::mm_per_px(factor, density));
+        accounts::preset(&mut ui, p);
+    }
+    if let Some(f) = a.opt("--import") {
+        ui.acc_file(f.into());
+        ui.news(true);
     }
     match a.opt("--sheet") {
         Some("forget-net") => {
@@ -236,6 +248,10 @@ impl glassine_window::App for Settings {
         let m = all.iter().map(|o| display::Monitor { at: at(o), mm: (o.mm.0 as f64, o.mm.1 as f64) }).collect();
         self.ui.be.seen(m, all.iter().find(|o| o.here).map(at));
     }
+
+    fn field(&self) -> Option<Field> { self.ui.im_field() }
+
+    fn compose(&mut self, c: Compose) -> bool { self.ui.compose(c) }
 
     fn copied(&mut self) -> Option<String> { self.ui.copy.take() }
 

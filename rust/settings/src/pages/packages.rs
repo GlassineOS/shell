@@ -108,7 +108,7 @@ impl Block for Pkg {
 }
 
 /// the running change, on top of every page about packages
-struct Status { label: String, val: String }
+pub struct Status { pub label: String, pub val: String, pub icon: &'static str }
 
 impl Status {
     const VAL: &'static str = "400 13.5px/1.2 'IBM Plex Mono',monospace";
@@ -121,7 +121,7 @@ impl Block for Status {
         let t = c.t;
         let h = self.height(c, w) - 14.0 - 8.0;
         c.boxed((x, y + 14.0, w, h), t.trayR, "", "", &format!("{}{}", t.keyline2, t.ink));
-        c.icon("pending", 26.0, x + 16.0 + 13.0, y + 14.0 + h / 2.0, t.ink);
+        c.icon(self.icon, 26.0, x + 16.0 + 13.0, y + 14.0 + h / 2.0, t.ink);
         let tx = x + 16.0 + 26.0 + 14.0;
         let lh = c.m(&self.label, t.rowFont, T::default()).1;
         let ty = y + 14.0 + (h - lh - 5.0 - self.vh(c)) / 2.0;
@@ -131,7 +131,7 @@ impl Block for Status {
     }
 }
 
-struct Para(String);
+pub struct Para(pub String);
 
 impl Block for Para {
     fn height(&self, c: &Ctx, w: f64) -> f64 { 16.0 + c.m(if self.0.is_empty() { " " } else { &self.0 }, c.t.rowFont, wrap(w)).1 + 12.0 }
@@ -139,7 +139,7 @@ impl Block for Para {
 }
 
 /// apk's own words, a few lines of them
-struct Mono(String);
+pub struct Mono(pub String);
 
 impl Block for Mono {
     fn height(&self, c: &Ctx, w: f64) -> f64 { 6.0 + 10.0 + c.m(if self.0.is_empty() { " " } else { &self.0 }, MONO, wrap(w - 28.0)).1 + 10.0 + 6.0 }
@@ -152,7 +152,7 @@ impl Block for Mono {
 // ---- the parts of the sheets ----
 
 /// lines, the quiet ones smaller
-struct Lines(Vec<(String, bool)>);
+pub struct Lines(pub Vec<(String, bool)>);
 
 fn line(s: impl Into<String>) -> Box<dyn Part> { Box::new(Lines(vec![(s.into(), false)])) }
 fn quiet(s: &str) -> Box<dyn Part> { Box::new(Lines(vec![(s.into(), true)])) }
@@ -296,7 +296,7 @@ fn tail(s: &str, n: usize) -> String { s.chars().skip(s.chars().count().saturati
 pub fn status(ui: &Ui, b: &mut Blocks) {
     if let Some(r) = &ui.be.packages.run {
         let what = format!("{} {}", r.verb, r.item);
-        add!(b, Status { label: if r.plan.is_some() { format!("({}/{}) {what}", r.i, r.n) } else { what }, val: r.note.clone() });
+        add!(b, Status { label: if r.plan.is_some() { format!("({}/{}) {what}", r.i, r.n) } else { what }, val: r.note.clone(), icon: "pending" });
     }
 }
 
@@ -556,7 +556,7 @@ pub fn build(ui: &Ui, page: &str) -> Page {
             "apk output".into()
         }
     };
-    Page { title, blocks: std::mem::take(b) }
+    Page { title, blocks: std::mem::take(b), back: super::Back::Up }
 }
 
 // ---- the tests' states (`--pk`) ----

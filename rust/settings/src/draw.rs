@@ -195,7 +195,7 @@ pub fn draw(ui: &mut Ui, cr: &Context, w: f64, h: f64, scale: f64, mm: f64) -> V
     css::set_autograph(ui.be.display.autograph && glassine_ui::font_installed());
     let l = Layout::new(w, h, t);
     let mut c = Ctx { cr, t, off: set[0].dim, scale, hits: Vec::new(), narrow: l.cw < 400.0, short: h < 600.0, tray: None };
-    ui.view = View { cw: l.cw, avail: l.avail, narrow: c.narrow };
+    ui.view = View { cw: l.cw, avail: l.avail, narrow: c.narrow, low: h < 700.0 };
     let c = &mut c;
     css::fill(cr, 0.0, 0.0, w, h, t.screenBg);
     let card = (l.m, l.m, w - l.m - l.card_r, l.card_h);
@@ -205,15 +205,19 @@ pub fn draw(ui: &mut Ui, cr: &Context, w: f64, h: f64, scale: f64, mm: f64) -> V
     if t.emboss != "none" {
         c.boxed((cx + 7.0, cy + 7.0, cw - 14.0, ch - 14.0), "3px", "", "", &format!("1px solid {}", t.frameCol));
     }
-    let page = pages::build(ui);
+    let page = pages::build(ui, Some(c));
     let Fit { rows, pager, title } = fit(ui, page.blocks, c, &l);
     let topic = ui.page.split('#').next().unwrap_or("").to_string();
     let (title, back) = match title {
-        Some(t) => (t, Some((topic.clone(), pages::short(&topic).map_or(page.title, String::from)))),
-        None => (page.title, ui.parent(&topic).map(|p| {
-            let name = pages::packages::back(ui, &topic).or(pages::short(p.split('#').next().unwrap_or(""))).unwrap_or("Back");
-            (p.clone(), name.into())
-        })),
+        Some(t) => (t, Some((pages::short(&topic).map_or(page.title, String::from), act(move |ui| ui.go(&topic))))),
+        None => (page.title, match page.back {
+            pages::Back::None => None,
+            pages::Back::To(name, f) => Some((name.to_string(), f)),
+            pages::Back::Up => ui.parent(&topic).map(|p| {
+                let name = pages::packages::back(ui, &topic).or(pages::short(p.split('#').next().unwrap_or(""))).unwrap_or("Back");
+                (name.into(), act(move |ui| ui.go(&p)))
+            }),
+        }),
     };
     header(ui, c, &l, v, &title, back, card, pager.filter(|_| l.compact));
     let (x, mut y) = (cx + l.pad_x, cy + l.head_h + 2.0);
@@ -258,9 +262,9 @@ pub fn tray(ui: &mut Ui, cr: &Context, scale: f64, again: bool) {
     let _ = ui.tryout.draw(cr, &ui.be.pen, theme(&ui.theme).ink, scale, again);
 }
 
-/// `back`: the page behind this one and its name
+/// `back`: the name of the page behind this one, and the way there
 #[allow(clippy::too_many_arguments)]
-fn header(ui: &Ui, c: &mut Ctx, l: &Layout, v: Voice, title: &str, back: Option<(String, String)>, (x, y, w, _): Rect, pager: Option<Pager>) {
+fn header(ui: &Ui, c: &mut Ctx, l: &Layout, v: Voice, title: &str, back: Option<(String, Act)>, (x, y, w, _): Rect, pager: Option<Pager>) {
     let t = c.t;
     let hh = l.head_h;
     let (mut hx, mut right) = (x + l.pad_x, x + w - l.pad_x);
@@ -275,19 +279,18 @@ fn header(ui: &Ui, c: &mut Ctx, l: &Layout, v: Voice, title: &str, back: Option<
     if let Some(p) = pager {
         right -= p.small(c, right, y + (hh - 48.0) / 2.0, &ui.page) + gap;
     }
-    if let Some((to, name)) = &back {
+    if let Some((name, go)) = &back {
         let pad = if l.labels { (12.0, 20.0) } else { (12.0, 12.0) };
         let p = Pill { label: name, icon: Some("chevron_left"), isz: 24.0, pad, show: l.labels, bold: false };
-        let (to, bw, most) = (to.clone(), p.width(c), 0.45 * (w - 2.0 * l.pad_x));
-        let go = act(move |ui| ui.go(&to));
+        let (bw, most) = (p.width(c), 0.45 * (w - 2.0 * l.pad_x));
         if bw > most {
             c.boxed((hx, by, most, l.pill), "999px", t.btnBg, t.btnSh, "");
             c.icon("chevron_left", 24.0, hx + pad.0 + 12.0, by + l.pill / 2.0, t.ink);
             let lh = c.m(name, t.rowFont, T::default()).1;
             c.txt(name, t.rowFont, hx + pad.0 + 30.0, by + (l.pill - lh) / 2.0, t.ink, T { maxw: Some(most - (pad.0 + 24.0 + 6.0 + pad.1)), ..T::default() });
-            c.hit((hx, by, most, l.pill), &go);
+            c.hit((hx, by, most, l.pill), go);
         } else {
-            p.draw(c, hx, by, l.pill, false, &go);
+            p.draw(c, hx, by, l.pill, false, go);
         }
         hx += bw.min(most) + gap;
     }
@@ -386,6 +389,9 @@ fn sheet(ui: &Ui, c: &mut Ctx, l: &Layout, card: Rect) {
     let mut btns = Vec::new();
     if let Some((label, tap)) = &sh.ok {
         btns.push((pill(label.as_str(), 26.0, true), tap.clone(), true));
+    }
+    if let Some((label, tap)) = &sh.extra {
+        btns.push((pill(label, 24.0, false), tap.clone(), false));
     }
     if !sh.cancel.is_empty() {
         btns.push((pill(sh.cancel, 24.0, false), sh.other.clone().unwrap_or_else(|| act(Ui::close_sheet)), false));

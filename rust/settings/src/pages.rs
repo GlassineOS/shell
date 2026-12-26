@@ -4,10 +4,18 @@
 use crate::blocks::*;
 use crate::clock::{city, Clock};
 use crate::light::Of;
-use crate::ui::{tabs, Fld, Pick, Ui};
+use crate::ui::{Fld, Pick, Ui};
 use crate::wifi::{Login, Net};
 
-pub struct Page { pub title: String, pub blocks: Blocks }
+pub struct Page { pub title: String, pub blocks: Blocks, pub back: Back }
+
+/// the button on the way back
+pub enum Back {
+    /// to the page this one is under
+    Up,
+    None,
+    To(&'static str, Act),
+}
 
 pub fn parent(page: &str) -> Option<&'static str> {
     Some(match page {
@@ -20,6 +28,9 @@ pub fn parent(page: &str) -> Option<&'static str> {
         "screen-size" => "appearance",
         "render-apps" => "eink",
         "kb-langs" | "kb-words" => "keyboard",
+        "acc-ask" | "acc-versions" | "acc-refused" | "acc-waiting" => "account",
+        "accounts" => return None,
+        p if crate::accounts::is(p) => "accounts",
         p if packages::is(p) => "packages",
         _ => return None,
     })
@@ -36,6 +47,7 @@ pub fn short(page: &str) -> Option<&'static str> {
 
 macro_rules! add { ($b:ident, $($x:expr),+ $(,)?) => {{ $($b.push(Box::new($x));)+ }} }
 
+pub mod accounts;
 mod appearance;
 mod apps;
 pub mod packages;
@@ -64,7 +76,8 @@ fn choice(ui: &Ui, title: &str, label: &str, sub: &str, opts: &[[&'static str; 3
     }) }
 }
 
-pub fn build(ui: &mut Ui) -> Page {
+/// `c`: to measure with, once there is a window
+pub fn build(ui: &mut Ui, c: Option<&Ctx>) -> Page {
     let mut b: Blocks = Vec::new();
     let page = ui.page.split('#').next().unwrap_or("").to_string();
     let title = match page.as_str() {
@@ -98,12 +111,9 @@ pub fn build(ui: &mut Ui) -> Page {
         "storage" => system::storage(ui, &mut b),
         "about" => system::about(ui, &mut b),
         p if packages::is(p) => return packages::build(ui, p),
-        p => {
-            add!(b, Note("This page is not ported yet.".into()));
-            tabs().iter().find(|t| t.0 == p).map_or("Settings", |t| t.2).into()
-        }
+        p => return accounts::build(ui, if crate::accounts::is(p) { p } else { "accounts" }, c),
     };
-    Page { title, blocks: b }
+    Page { title, blocks: b, back: Back::Up }
 }
 
 // ---- Wi-Fi ----

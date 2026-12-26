@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""compare.py OUT PROGRAM TOPIC[,TOPIC...] VOICE...: draws the pages of the topics ("all") with the
+"""compare.py OUT PROGRAM TOPIC[,TOPIC...] VOICE...: draws the pages of the topics (or single pictures, or "all") with the
 Python Settings and with the Rust one (PROGRAM), at the same sizes, and compares every pixel. One line
 per picture that differs, and OUT keeps both of them. SHARD=I/N does every Nth picture only. The colour scheme has the same shapes as the
 greys, so it gets fewer windows."""
@@ -66,6 +66,14 @@ STATES = {
         **{"pen-" + n: P("pen", "--pen", v) for n, v in (("brush", "kind=brush,width=1.4"), ("fine", "kind=brush,width=0.4"), ("charcoal", "kind=charcoal,width=2,soft=80,density=60"),
            ("coal", "kind=charcoal,width=1.2"), ("nib", "kind=calligraphy,width=1.6,nib=20,angle=40"), ("round", "kind=calligraphy,nib=60,angle=90"))},
     },
+    "accounts": {
+        "accounts": P("accounts"), "accounts-2": P("accounts", "--pp", "1"),
+        **{"acc-" + n: ["--acc", n] for n in ("none", "every", "removed", "kind", "nc", "nc-typing", "exists", "dav", "dav-typing", "dav-addr-typing", "http",
+           "finding", "notfound", "other-host", "cert", "refused", "browser", "browser-link", "browser-timeout", "browser-none", "choose", "leaves", "leaves-copy",
+           "adding", "failed", "password", "remove", "remove-waiting", "turn-off", "versions", "refused-list", "waiting-list", "import", "import-done", "import-bad",
+           *("account-" + a for a in ("first0", "first", "synced", "syncing", "waiting", "paused", "signin", "unreach", "cert", "notkept", "two", "appdata")))},
+        **{"account-two-%d" % i: ["--acc", "account-two", "--pp", str(i)] for i in (1, 2)}, "versions-2": ["--acc", "versions", "--pp", "1"],
+    },
     "gestures": {"gestures": P("gestures"), "gestures-1": P("gestures#1"), "g2Tap": P("gestures", "--pick", "g2Tap"), "g3Up": P("gestures", "--pick", "g3Up")},
     "system": {
         "storage": P("storage"), "about": P("about"), "about-0": P("about#0"), "about-1": P("about#1"),
@@ -73,7 +81,8 @@ STATES = {
            "packages", "not-started", "notify", "off", "none")},
     },
 }
-chosen = {k: v for t, d in STATES.items() if t in topics or topics == ["all"] for k, v in d.items()}
+# (a topic can also be one picture's name)
+chosen = {k: v for t, d in STATES.items() for k, v in d.items() if t in topics or k in topics or topics == ["all"]}
 # windows are whole device pixels, as the real ones are: a panel, its halves and a quarter
 SIZES = [["--px", "%dx%d" % (w * f + .5, h * f + .5), "--factor", "%g" % f] for f in (1, 1.6, 2)
          for w, h in ((702, 884), (350, 884), (702, 441), (350, 441))]
