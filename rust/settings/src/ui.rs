@@ -68,6 +68,8 @@ pub struct View { pub cw: f64, pub avail: f64, pub narrow: bool, /** a window to
 pub const FOCUS: usize = usize::MAX;
 
 pub struct Ui {
+    /// how the page was laid out, where it is asked for (`--markers`)
+    pub marks: Option<serde_json::Value>,
     pub be: Backend,
     pub theme: String,
     /// the display whose size is shown; "": the one Settings is on
@@ -142,7 +144,7 @@ pub fn ornament(page: &str) -> u32 {
 impl Ui {
     pub fn new(be: Backend, theme: &str) -> Ui {
         Ui {
-            acc: crate::accounts::Accounts::new(be.demo), be, theme: theme.into(), ui_disp: String::new(), size_note: false, screen: String::new(), ppm: None, ppm_err: false, tryout: Default::default(), view: View::default(), page: String::new(), net: String::new(), info: NetInfo::default(), dev: String::new(), pairing: None,
+            marks: None, acc: crate::accounts::Accounts::new(be.demo), be, theme: theme.into(), ui_disp: String::new(), size_note: false, screen: String::new(), ppm: None, ppm_err: false, tryout: Default::default(), view: View::default(), page: String::new(), net: String::new(), info: NetInfo::default(), dev: String::new(), pairing: None,
             region: String::new(), app: String::new(), own: HashSet::new(), pk: Default::default(), copied: String::new(), copy: None, pw: String::new(), user: String::new(), fld: Fld::Pw, show_pw: false, asked: false, eap: false, uuid: None,
             sheet: None, pick: None, auth: None, pp: HashMap::new(), tp: None, kfocus: None, osk: false, raise: None,
         }

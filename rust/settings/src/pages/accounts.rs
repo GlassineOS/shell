@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The pages of Accounts (spec 014), and the rows only they have.
+use std::borrow::Cow;
 use super::packages::{Lines, Mono, Para, Status as Running};
 use super::{Back, Page};
 use crate::accounts::{ago_when, host_of, item_text, join, kinds_words, Account, Asked, At, Info, Status, F};
@@ -60,6 +61,7 @@ impl Buttons {
 }
 
 impl Block for Buttons {
+    fn mark(&self) -> (&'static str, Cow<'_, str>) { ("acts", self.l.iter().map(|b| b.label.as_str()).collect::<Vec<_>>().join(" · ").into()) }
     fn height(&self, c: &Ctx, w: f64) -> f64 {
         let n = self.rows(c, w).len() as f64;
         self.pad.0 + n * pill_h(c) + (n - 1.0) * 12.0 + self.pad.1
@@ -85,6 +87,7 @@ impl Entry {
 }
 
 impl Block for Entry {
+    fn mark(&self) -> (&'static str, Cow<'_, str>) { ("field", self.label.into()) }
     fn summ(&self) -> Option<String> { Some(self.val.clone()) }
     fn height(&self, c: &Ctx, w: f64) -> f64 {
         12.0 + c.m(self.label, c.t.rowFont, T::default()).1 + 8.0 + gh(52.0, c.t.fieldFont) + 12.0 + if self.err.is_empty() { 0.0 } else { 8.0 + self.err_h(c, w) } + 2.0
@@ -128,6 +131,7 @@ impl Block for Entry {
 struct Alert(String);
 
 impl Block for Alert {
+    fn mark(&self) -> (&'static str, Cow<'_, str>) { ("alert", (&self.0).into()) }
     fn height(&self, c: &Ctx, w: f64) -> f64 { 4.0 + c.m(&self.0, c.t.dateFont, wrap(w - 32.0)).1.max(22.0) + 12.0 }
     fn draw(&self, c: &mut Ctx, x: f64, y: f64, w: f64) {
         c.icon("error", 22.0, x + 11.0, y + 4.0 + 11.0, c.t.ink);
@@ -153,6 +157,7 @@ impl Row {
 }
 
 impl Block for Row {
+    fn mark(&self) -> (&'static str, Cow<'_, str>) { ("acct", (&self.name).into()) }
     fn height(&self, c: &Ctx, w: f64) -> f64 {
         let l = self.lay(c, w);
         26.0 + l.h + if l.under { 10.0 + pill_h(c) } else { 0.0 } + border_w(c.t.sep)
@@ -199,6 +204,7 @@ impl StatusBox {
 }
 
 impl Block for StatusBox {
+    fn mark(&self) -> (&'static str, Cow<'_, str>) { ("status-box", (&self.words).into()) }
     fn summ(&self) -> Option<String> { Some(self.words.clone()) }
     fn height(&self, c: &Ctx, w: f64) -> f64 { 14.0 + 14.0 + self.words_h(c, w) + self.acts.as_ref().map_or(0.0, |a| a.height(c, w - 32.0)) + 14.0 + 8.0 }
     fn draw(&self, c: &mut Ctx, x: f64, y: f64, w: f64) {
@@ -238,6 +244,7 @@ impl Code {
 }
 
 impl Block for Code {
+    fn mark(&self) -> (&'static str, Cow<'_, str>) { ("code", self.label().into()) }
     fn height(&self, c: &Ctx, w: f64) -> f64 {
         let (side, under, _, th) = self.lay(c, w);
         14.0 + if under { side + if side > 0.0 { 16.0 } else { 0.0 } + th } else { side.max(th) } + 16.0
@@ -295,6 +302,7 @@ impl Versions {
 }
 
 impl Block for Versions {
+    fn mark(&self) -> (&'static str, Cow<'_, str>) { ("versions", (&self.title).into()) }
     fn height(&self, c: &Ctx, w: f64) -> f64 {
         let mut m = Ctx { cr: c.cr, t: c.t, off: c.off, scale: c.scale, hits: Vec::new(), narrow: c.narrow, short: c.short, tray: None };
         let (two, _, hs) = self.lay(&mut m, w);

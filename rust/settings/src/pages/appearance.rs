@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Appearance, the pen's ink and the measuring of a display.
+use std::borrow::Cow;
 use super::opts;
 use crate::blocks::*;
 use crate::css::{color, border_w, T};
@@ -121,6 +122,7 @@ struct Sample(Pen, f64);
 fn frame(c: &Ctx, x: f64, y: f64, w: f64, h: f64) { c.boxed((x, y, w, h), c.t.trayR, c.t.cardBg, "", &format!("1.5px solid {}", c.t.ink)) }
 
 impl Block for Sample {
+    fn mark(&self) -> (&'static str, Cow<'_, str>) { ("pensample", "".into()) }
     fn height(&self, c: &Ctx, _: f64) -> f64 { 10.0 + 84.0 + 10.0 + border_w(c.t.sep) }
     fn draw(&self, c: &mut Ctx, x: f64, y: f64, w: f64) {
         let ty = y + 10.0;
@@ -140,6 +142,7 @@ impl Block for Sample {
 struct Tray(f64);
 
 impl Block for Tray {
+    fn mark(&self) -> (&'static str, Cow<'_, str>) { ("pentray", "".into()) }
     fn height(&self, c: &Ctx, _: f64) -> f64 { 10.0 + 124.0 + 10.0 + border_w(c.t.sep) }
     fn draw(&self, c: &mut Ctx, x: f64, y: f64, w: f64) {
         let (t, ty) = (c.t, y + 10.0);

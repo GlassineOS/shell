@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
 """compare.py OUT PROGRAM TOPIC[,TOPIC...] VOICE...: draws the pages of the topics (or single pictures, or "all") with the
-Python Settings and with the Rust one (PROGRAM), at the same sizes, and compares every pixel. One line
+Python Settings and with the Rust one (PROGRAM), at the same sizes, and compares every pixel and what
+--markers says of the layout. One line
 per picture that differs, and OUT keeps both of them. SHARD=I/N does every Nth picture only. The colour scheme has the same shapes as the
 greys, so it gets fewer windows."""
+import json
 import os
 import subprocess
 import sys
@@ -123,6 +125,18 @@ def small(n, most):
     return n <= 1 or n <= 50 and most <= 16 or n <= 200 and most <= 5      # (one: a speck of charcoal)
 
 
+def layout(p, r):
+    """the first thing the two reports of a page's layout differ in, or None"""
+    a, b = (json.load(open(f)) for f in (p, r))
+    os.unlink(p)
+    os.unlink(r)
+    near = lambda x, y: abs(x - y) < .02 if isinstance(x, (int, float)) and isinstance(y, (int, float)) else x == y  # noqa: E731
+    rows, mine = a.pop("widgets"), b.pop("widgets")
+    if len(rows) != len(mine):
+        return "%s and %s" % ([w["kind"] for w in rows], [w["kind"] for w in mine])
+    return next(("%s %s: %r and %r" % (w.get("kind", "page"), k, w[k], m.get(k)) for w, m in [(a, b), *zip(rows, mine)] for k in w if not near(w[k], m.get(k))), None)
+
+
 def one(job):
     """draws both: (voice, the line to print or None, is it more than a rounding step)"""
     v, st, z = job
@@ -133,9 +147,16 @@ def one(job):
     os.environ.update(env)
     name = "%s-%s-%s" % (v, st, "-".join(x for x in z if x[0] != "-"))
     p, r = ("%s/%s-%s.png" % (out, name, w) for w in ("py", "rs"))
+    m = [f[:-3] + "json" for f in (p, r)]
+    mark = lambda f: [] if SETUP else ["--markers", f]  # noqa: E731
+    bad = None
     for _ in range(2):                          # (twice: the clock can go on between the two)
-        app.render(["--render", p] + args, backend.Demo())
-        subprocess.run(prog + ["--demo", "--render", r] + args, check=True)
+        app.render(["--render", p] + mark(m[0]) + args, backend.Demo())
+        subprocess.run(prog + ["--demo", "--render", r] + mark(m[1]) + args, check=True)
+        said = None if SETUP else layout(*m)
+        if said:
+            bad = v, "LAYOUT %s: %s" % (name, said), True
+            continue
         x, y = pixels(p), pixels(r)
         if x.shape != y.shape:
             return v, "DIFF %s: %s and %s" % (name, x.shape, y.shape), True
@@ -145,8 +166,11 @@ def one(job):
             os.unlink(p)
             os.unlink(r)
             return v, None, False
+        bad = None
         if small(n, most):                      # an edge drawn a fraction of a pixel off: not to be seen
             break
+    if bad:
+        return bad
     ys, xs = np.nonzero(d)
     return v, "DIFF %s: %d px, by up to %d, in %s" % (name, n, most, [int(a) for a in (xs.min(), ys.min(), xs.max(), ys.max())]), not small(n, most)
 

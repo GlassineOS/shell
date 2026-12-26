@@ -170,7 +170,11 @@ fn render(a: &Args, mut ui: Ui) -> Result<(), String> {
         picture(&mut ui, &s, factor, glassine_ui::mm_per_px(factor, density));
         ui.tryout.scribble();
     }
+    ui.marks = a.has("--markers").then_some(serde_json::Value::Null);
     picture(&mut ui, &s, factor, glassine_ui::mm_per_px(factor, density)).ok_or("the picture could not be drawn")?;
+    if let (Some(m), Some(to)) = (&ui.marks, a.opt("--markers")) {
+        std::fs::write(to, format!("{m:#}\n")).map_err(|e| e.to_string())?;
+    }
     let mut f = std::fs::File::create(a.opt("--render").unwrap_or("out.png")).map_err(|e| e.to_string())?;
     s.write_to_png(&mut f).map_err(|e| e.to_string())
 }

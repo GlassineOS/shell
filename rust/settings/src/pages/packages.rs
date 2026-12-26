@@ -7,6 +7,7 @@ use crate::blocks::*;
 use crate::css::{self, border_w, ls_em, T};
 use crate::packages::{mb, pretty, sample_notes, when, End, Op, Output, Plan, Run, Then, Updates, LIMIT};
 use crate::ui::{Sheet, Stage, Ui};
+use std::borrow::Cow;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -38,6 +39,7 @@ pub fn is(page: &str) -> bool { page == "packages" || page.split('-').next() == 
 struct Search { val: String, focus: bool }
 
 impl Block for Search {
+    fn mark(&self) -> (&'static str, Cow<'_, str>) { ("search", "Search".into()) }
     fn height(&self, _: &Ctx, _: f64) -> f64 { 14.0 + 52.0 + 14.0 }
     fn draw(&self, c: &mut Ctx, x: f64, y: f64, w: f64) {
         let (t, fy) = (c.t, y + 14.0);
@@ -70,6 +72,7 @@ impl Pkg {
 }
 
 impl Block for Pkg {
+    fn mark(&self) -> (&'static str, Cow<'_, str>) { ("pkg", (&self.name).into()) }
     fn height(&self, c: &Ctx, _: f64) -> f64 {
         let sub = c.m(if self.text.is_empty() { " " } else { &self.text }, c.t.dateFont, T::default()).1;
         (12.0 + self.top(c) + 5.0 + sub + 13.0).max(48.0) + border_w(c.t.sep)
@@ -116,6 +119,7 @@ impl Status {
 }
 
 impl Block for Status {
+    fn mark(&self) -> (&'static str, Cow<'_, str>) { ("status", (&self.label).into()) }
     fn height(&self, c: &Ctx, _: f64) -> f64 { 14.0 + 12.0 + (c.m(&self.label, c.t.rowFont, T::default()).1 + 5.0 + self.vh(c)).max(26.0) + 12.0 + 8.0 }
     fn draw(&self, c: &mut Ctx, x: f64, y: f64, w: f64) {
         let t = c.t;
@@ -134,6 +138,7 @@ impl Block for Status {
 pub struct Para(pub String);
 
 impl Block for Para {
+    fn mark(&self) -> (&'static str, Cow<'_, str>) { ("para", (&self.0).into()) }
     fn height(&self, c: &Ctx, w: f64) -> f64 { 16.0 + c.m(if self.0.is_empty() { " " } else { &self.0 }, c.t.rowFont, wrap(w)).1 + 12.0 }
     fn draw(&self, c: &mut Ctx, x: f64, y: f64, w: f64) { c.txt(&self.0, c.t.rowFont, x, y + 16.0, c.t.ink, wrap(w)); }
 }
@@ -142,6 +147,7 @@ impl Block for Para {
 pub struct Mono(pub String);
 
 impl Block for Mono {
+    fn mark(&self) -> (&'static str, Cow<'_, str>) { ("mono", (&self.0).into()) }
     fn height(&self, c: &Ctx, w: f64) -> f64 { 6.0 + 10.0 + c.m(if self.0.is_empty() { " " } else { &self.0 }, MONO, wrap(w - 28.0)).1 + 10.0 + 6.0 }
     fn draw(&self, c: &mut Ctx, x: f64, y: f64, w: f64) {
         c.boxed((x, y + 6.0, w, self.height(c, w) - 12.0), c.t.segR, c.t.sheet, "", "");

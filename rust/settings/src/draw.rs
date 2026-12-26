@@ -7,6 +7,7 @@ use crate::theme::Theme;
 use crate::pages;
 use crate::ui::{ornament, tabs, Ui, View, FOCUS};
 use cairo::Context;
+use serde_json::json;
 use glassine_ui::{decoration_size, DecorationUse, Draw, Metrics, Paint, UnderlayPlace, Voice};
 
 /// The card, the tabs and the page for a window of W x H design px.
@@ -55,7 +56,7 @@ fn summary(items: &[Box<dyn Block>]) -> String {
 }
 
 /// what a page came to: its rows, the pager, the title of the section shown
-struct Fit { rows: Blocks, pager: Option<Pager>, title: Option<String> }
+struct Fit { rows: Blocks, pager: Option<Pager>, title: Option<String>, mode: &'static str, /** of each row: its section's label and index (-1: before the first) */ of: Vec<(String, i32)> }
 
 /// Makes a page fit the card. One too tall folds its tallest sections first: each becomes a row
 /// that opens it as a page of its own ("power#1"). A section of one link row stays as it is, a list
@@ -116,9 +117,12 @@ fn fit(ui: &mut Ui, blocks: Blocks, c: &Ctx, l: &Layout) -> Fit {
             }
         }
         if rows.iter().filter(|r| !is_head(r)).count() <= 1 {
-            rows = list(&vec![false; secs.len()]);
+            folded = vec![false; secs.len()];
+            rows = list(&folded);
         }
     }
+    let some = one.is_none() && secs.iter().zip(&folded).any(|(s, f)| *f && !s.link && head(s.head).as_row.is_empty());
+    let mut mode = if some { "collapsed" } else { "open" };
     let mut pager = None;
     if sum(&rows) > l.avail {
         let budget = l.avail - if l.compact { 0.0 } else { PAGER_PAD + 52.0 };
@@ -144,15 +148,20 @@ fn fit(ui: &mut Ui, blocks: Blocks, c: &Ctx, l: &Layout) -> Fit {
         }
         n = n.min(pgs.len() - 1);
         ui.pp.insert(ui.page.clone(), n);
+        mode = if some { "collapsed+paged" } else { "paged" };
         pager = Some(Pager { n, of: pgs.len() });
         rows = pgs.swap_remove(n);
     }
+    let of = rows.iter().map(|r| {
+        let i = match *r { Row::Block(i) => heads.iter().rposition(|h| *h <= i), Row::Fold(i) => Some(i) };
+        i.map_or((String::new(), -1), |i| (head(heads[i]).label.clone(), i as i32))
+    }).collect();
     let mut blocks: Vec<Option<Box<dyn Block>>> = blocks.into_iter().map(Some).collect();
     let rows = rows.into_iter().filter_map(|r| match r {
         Row::Block(i) => blocks[i].take(),
         Row::Fold(i) => Some(Box::new(std::mem::take(&mut secs[i].row)) as Box<dyn Block>),
     }).collect();
-    Fit { rows, pager, title }
+    Fit { rows, pager, title, mode, of }
 }
 
 /// a pill: 48 high, an ink outline, [icon] [label]
@@ -206,7 +215,8 @@ pub fn draw(ui: &mut Ui, cr: &Context, w: f64, h: f64, scale: f64, mm: f64) -> V
         c.boxed((cx + 7.0, cy + 7.0, cw - 14.0, ch - 14.0), "3px", "", "", &format!("1px solid {}", t.frameCol));
     }
     let page = pages::build(ui, Some(c));
-    let Fit { rows, pager, title } = fit(ui, page.blocks, c, &l);
+    let Fit { rows, pager, title, mode, of } = fit(ui, page.blocks, c, &l);
+    let mut marks = Vec::new();
     let topic = ui.page.split('#').next().unwrap_or("").to_string();
     let (title, back) = match title {
         Some(t) => (t, Some((pages::short(&topic).map_or(page.title, String::from), act(move |ui| ui.go(&topic))))),
@@ -220,16 +230,26 @@ pub fn draw(ui: &mut Ui, cr: &Context, w: f64, h: f64, scale: f64, mm: f64) -> V
         }),
     };
     header(ui, c, &l, v, &title, back, card, pager.filter(|_| l.compact));
+    let two = |v: f64| (v * 100.0).round() / 100.0;
     let (x, mut y) = (cx + l.pad_x, cy + l.head_h + 2.0);
     let _ = cr.save();
     cr.rectangle(cx, cy + l.head_h, cw, ch - l.head_h);
     cr.clip();
-    for b in &rows {
+    for (b, (section, index)) in rows.iter().zip(of) {
+        let h = b.height(c, l.cw);
         b.draw(c, x, y, l.cw);
-        y += b.height(c, l.cw);
+        if ui.marks.is_some() {
+            let (kind, label) = b.mark();
+            marks.push(json!({"kind": kind, "label": label, "section": section, "index": index, "x": x, "y": two(y), "w": l.cw, "h": two(h)}));
+        }
+        y += h;
     }
-    if let Some(p) = pager.filter(|_| !l.compact) {
-        p.draw(c, x, cy + ch - 1.5 - Pager::H, l.cw, &ui.page);
+    if let Some(p) = pager {
+        let (label, py, h) = if l.compact { (format!("{}/{}", p.n + 1, p.of), cy, l.head_h) } else { (format!("Page {} of {}", p.n + 1, p.of), cy + ch - 1.5 - Pager::H, Pager::H) };
+        if !l.compact {
+            p.draw(c, x, py, l.cw, &ui.page);
+        }
+        marks.push(json!({"kind": "pager", "label": label, "section": "", "index": -1, "x": x, "y": two(py), "w": l.cw, "h": h}));
     }
     let _ = cr.restore();
     draw_tabs(ui, c, &l, cx + cw, cy + 15.0);
@@ -248,6 +268,10 @@ pub fn draw(ui: &mut Ui, cr: &Context, w: f64, h: f64, scale: f64, mm: f64) -> V
     for r in c.hits.iter_mut().map(|h| &mut h.rect).filter(|r| r.2 < min || r.3 < min) {
         let (nw, nh) = (r.2.max(min), r.3.max(min));
         *r = (r.0 - (nw - r.2) / 2.0, r.1 - (nh - r.3) / 2.0, nw, nh);
+    }
+    if let Some(m) = &mut ui.marks {
+        *m = json!({"page": ui.page, "fit": mode, "cap_px": l.avail, "avail": l.avail, "cw": l.cw, "header": if l.compact { "compact" } else { "roomy" }, "widgets": marks,
+            "card": [cx, cy, cw, ch], "taps": c.hits.iter().map(|h| [h.rect.0, h.rect.1, h.rect.2, h.rect.3]).collect::<Vec<_>>()});
     }
     if let (Some(i), false) = (ui.kfocus, c.hits.is_empty()) {
         let (x, y, w, h) = c.hits[i % c.hits.len()].rect;
