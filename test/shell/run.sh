@@ -31,6 +31,7 @@ mkfifo /run/glassine-epdd-desktop.ctl
 : > /out/epdd-ctl.log
 (while :; do c=$(cat /run/glassine-epdd-desktop.ctl); printf '%s\n--\n' "$c"; done) >> /out/epdd-ctl.log 2>/dev/null &
 fail=0
+[ -n "${NOCAPS:-}" ] || sh $T/caps.sh || fail=1
 for o in $ORIENTS; do ORIENT=$o sh $T/session.sh || fail=1; done
 n=$(ls /out/shots/*.png 2>/dev/null | wc -l)
 [ $fail = 0 ] && echo "shell test: all checks passed, $n shots in out/shots" || echo "shell test: FAILED (see above), $n shots in out/shots"

@@ -272,6 +272,9 @@ static const char *act_name(int a)
     case A_BAR_CLOSE: return "close";
     case A_BAR_QS: return "qs";
     case A_QS_PWR: return "qs-power";
+    case A_QS_SLIDER: return "qs-slider";
+    case A_QS_TOGGLE: return "qs-toggle";
+    case A_QS_FLUID: return "qs-fluid";
     case A_QS_SETTINGS: return "qs-settings";
     case A_P_ACT: return "pwr-act";
     case A_P_CANCEL: return "pwr-cancel";
@@ -714,8 +717,7 @@ static int conf_get(const char *path, const char *key, int dflt)
 #define POWER_CONF "/etc/glassine/power.conf"
 #define EINK_CONF "/etc/glassine/eink.conf"
 #define EPDD_CTL "/run/glassine-epdd-desktop.ctl"
-#define BL "/sys/class/backlight/onyx_bl_%s/%s"
-#define FL "/sys/class/backlight/frontlight-%s/brightness"
+#define DISPLAY_CONF "/etc/glassine/display.conf"
 /* a managed light never goes below this (%): in the dark the screen must stay
  * readable (glassine-powerd and glassine-settings keep the same floor) */
 #define LIGHT_FLOOR 5
@@ -725,6 +727,7 @@ static struct {
     int view;
     int wifi, bt, bt_ok, mute, vol, vol_ok, wifi_busy, bt_busy;
     int light, warm, br_max, ct_max;    /* light/warm: 0..100 as shown */
+    int lamp, selflit, sound;           /* what the device has: its light (LAMP_*); a screen that needs it; sound */
     int managed, sched[2], off[2];      /* managed light: glassine-powerd's schedule now (%), the user's offsets */
     int rlo, rhi;                       /* e-ink fluidity: glassine-epdd-desktop's mmin/mmax (LV_* indices) */
     int rot_auto, rot_lock, rot_cur;    /* rotation: auto?, the locked turn, the turn now (glassine-rotd) */
@@ -743,7 +746,7 @@ static struct {
     /* bar */
     int batt, charging, wifi_lvl;
     char clock[12];
-    int pwr_menu;                       /* the loader takes a start menu request (Power › Restart into) */
+    int pwr_into;                       /* Power › Restart into: what the loader starts once (INTO_* bits) */
     int rs_kind;                        /* what Restart would be: 1 soft, 0 cold, -1 not known (no restart step) */
     char rs_why[32];                    /* a cold one's reason word (GlassineOS/boot restart --check) */
 } st = { .opening = -1, .ov_page = -1, .focus = -1, .rs_kind = -1 };
@@ -751,22 +754,114 @@ enum { V_IDLE, V_QS, V_WS, V_NOTIF, V_DIV, V_PWR };
 
 #define EPDD_CTL "/run/glassine-epdd-desktop.ctl"
 
+/* the device's light, by what the kernel offers (spec 026): a warm and a cool bank, a
+ * brightness and a colour control, or one ordinary backlight (its folder: lamp_dir) */
+enum { LAMP_NONE, LAMP_BANKS, LAMP_BRCT, LAMP_ONE };
+static char lamp_dir[256];
+
+static const char *sysfs(void)          /* (GLASSINE_SYSFS: the tests' stand-in) */
+{
+    const char *d = getenv("GLASSINE_SYSFS");
+    return d && *d ? d : "/sys";
+}
+static const char *lamp_path(const char *dev, const char *file)
+{
+    static char p[2][512];
+    static int k;
+    k = !k;
+    snprintf(p[k], sizeof p[k], "%s/class/backlight/%s/%s", sysfs(), dev, file);
+    return p[k];
+}
+/* the first line of a small file, "" without it */
+static void read_word(const char *path, char *out, size_t n)
+{
+    FILE *f = fopen(path, "r");
+    *out = 0;
+    if (!f) return;
+    if (fgets(out, n, f)) out[strcspn(out, "\r\n")] = 0;
+    fclose(f);
+}
+
+static void lamp_find(void)
+{
+    lamp_dir[0] = 0;
+    if (!access(lamp_path("frontlight-a", "brightness"), F_OK)) { st.lamp = LAMP_BANKS; return; }
+    if (!access(lamp_path("onyx_bl_br", "brightness"), F_OK)) { st.lamp = LAMP_BRCT; return; }
+    char d[300], t[32];
+    snprintf(d, sizeof d, "%s/class/backlight", sysfs());
+    DIR *dir = opendir(d);
+    int best = 0;
+    for (struct dirent *e; dir && (e = readdir(dir));) {
+        if (e->d_name[0] == '.' || read_int(lamp_path(e->d_name, "max_brightness"), 0) < 1) continue;
+        read_word(lamp_path(e->d_name, "type"), t, sizeof t);
+        int rank = !strcmp(t, "firmware") ? 3 : !strcmp(t, "platform") ? 2 : 1;
+        /* (of two alike the first by name: a folder's order is no order) */
+        if (rank < best || (rank == best && strcmp(e->d_name, lamp_dir) > 0)) continue;
+        best = rank;
+        snprintf(lamp_dir, sizeof lamp_dir, "%s", e->d_name);
+    }
+    if (dir) closedir(dir);
+    st.lamp = best ? LAMP_ONE : LAMP_NONE;
+}
+static int lamp_warm(void) { return st.lamp == LAMP_BANKS || st.lamp == LAMP_BRCT; }
+
+/* one backlight: 0..28 as saved <-> its own steps. Linux calls a scale the eye sees as even
+ * "non-linear"; any other gets the banks' curve */
+static int lamp_even(void)
+{
+    char t[32];
+    read_word(lamp_path(lamp_dir, "scale"), t, sizeof t);
+    return !strcmp(t, "non-linear");
+}
+static int lamp_raw(int br, int max)
+{
+    if (br <= 0) return 0;
+    if (br >= 28) return max;
+    int v = (int)lround(lamp_even() ? max * br / 28.0 : max * (br / 28.0) * (br / 28.0));
+    return v < 1 ? 1 : v;
+}
+static int lamp_br(void)
+{
+    double max = read_int(lamp_path(lamp_dir, "max_brightness"), 1), v = read_int(lamp_path(lamp_dir, "brightness"), 0) / max;
+    return (int)lround(28 * (lamp_even() ? v : sqrt(v)));
+}
+
 static void light_hw(int br, int ct)
 {
-    char p[128];
-    snprintf(p, sizeof p, FL, "a");
-    if (!access(p, F_OK)) {             /* this device's banks, until they come from per-device config */
+    if (st.lamp == LAMP_BANKS) {
         if (ct < 0) ct = 0;
         if (ct > 24) ct = 24;
         int total = br <= 0 ? 0 : br >= 28 ? 255 : 1 + 254 * br * br / (28 * 28);
-        char q[128];
-        snprintf(q, sizeof q, FL, "b");
-        write_int(p, total * ct / 24);         /* a: warm */
-        write_int(q, total * (24 - ct) / 24);  /* b: cool */
-    } else {
-        snprintf(p, sizeof p, BL, "ct", "brightness"); write_int(p, ct);
-        snprintf(p, sizeof p, BL, "br", "brightness"); write_int(p, br);
-    }
+        write_int(lamp_path("frontlight-a", "brightness"), total * ct / 24);         /* a: warm */
+        write_int(lamp_path("frontlight-b", "brightness"), total * (24 - ct) / 24);  /* b: cool */
+    } else if (st.lamp == LAMP_BRCT) {
+        write_int(lamp_path("onyx_bl_ct", "brightness"), ct);
+        write_int(lamp_path("onyx_bl_br", "brightness"), br);
+    } else if (st.lamp == LAMP_ONE)
+        write_int(lamp_path(lamp_dir, "brightness"), lamp_raw(br, read_int(lamp_path(lamp_dir, "max_brightness"), 1)));
+}
+
+/* a screen without paper's own contrast (display.conf kind=drm) can't be read with its light off */
+static int display_selflit(void)
+{
+    const char *c = getenv("GLASSINE_DISPLAY_CONF");
+    char l[128];
+    int v = 0;
+    FILE *f = fopen(c && *c ? c : DISPLAY_CONF, "r");
+    while (f && fgets(l, sizeof l, f)) if (!strncmp(l, "kind=", 5)) v = !strncmp(l + 5, "drm", 3);
+    if (f) fclose(f);
+    return v;
+}
+
+static int has_soundcard(void)
+{
+    char d[300];
+    snprintf(d, sizeof d, "%s/class/sound", sysfs());
+    DIR *dir = opendir(d);
+    int v = 0;
+    for (struct dirent *e; dir && !v && (e = readdir(dir));) v = !strncmp(e->d_name, "card", 4);
+    if (dir) closedir(dir);
+    return v;
 }
 
 static void set_light(int br, int ct)
@@ -774,6 +869,7 @@ static void set_light(int br, int ct)
     light_hw(br, ct);
     char v[16];
     snprintf(v, sizeof v, "%d", br); conf_set(POWER_CONF, "light_br", v);
+    if (!lamp_warm()) return;
     snprintf(v, sizeof v, "%d", ct); conf_set(POWER_CONF, "light_ct", v);
 }
 
@@ -880,17 +976,19 @@ static char bt_path[128];
 static int bt_on(void)
 {
     if (!bt_path[0]) {
-        DIR *d = opendir("/sys/class/rfkill");
+        char rd[300];
+        snprintf(rd, sizeof rd, "%s/class/rfkill", sysfs());
+        DIR *d = opendir(rd);
         struct dirent *e;
         while (d && (e = readdir(d))) {
-            char p[300], nm[64] = "";
-            snprintf(p, sizeof p, "/sys/class/rfkill/%s/name", e->d_name);
+            char p[600], nm[64] = "";
+            snprintf(p, sizeof p, "%s/%s/name", rd, e->d_name);
             FILE *f = fopen(p, "r");
             if (!f) continue;
             if (fgets(nm, sizeof nm, f)) nm[strcspn(nm, "\n")] = 0;
             fclose(f);
             if (!strcmp(nm, "bt_power") || !strncmp(nm, "hci", 3))
-                snprintf(bt_path, sizeof bt_path, "/sys/class/rfkill/%s/soft", e->d_name);
+                snprintf(bt_path, sizeof bt_path, "%s/%s/soft", rd, e->d_name);
         }
         if (d) closedir(d);
     }
@@ -923,16 +1021,25 @@ static void query_wifi(void) { run("nmcli radio wifi", wifi_done); }
 static void query_vol(void) { run("pactl get-sink-volume @DEFAULT_SINK@; pactl get-sink-mute @DEFAULT_SINK@", vol_done); }
 static void bt_done(const char *o) { (void)o; st.bt_busy = 0; st.bt = bt_on(); render_pop(); }
 static void wifi_set_done(const char *o) { (void)o; query_wifi(); }
-/* the start menu target: asked of the board once at start and again as Power opens
+/* the "Restart into" targets, as glassine-power-root carries them out: the start menu; the
+ * second system, by a request of its own or the menu; recovery, by the loader's request or, on a
+ * board with a second system, the boot loader's own. Asked of the board once at start and again as Power opens
  * (a package update may change it); repainted only when the answer changed */
-static void pwr_menu_done(const char *o)
+enum { INTO_ANDROID = 1, INTO_RECOVERY = 2, INTO_MENU = 4 };
+static void pwr_into_done(const char *o)
 {
-    int v = o && !strncmp(o, "yes", 3);
-    if (v == st.pwr_menu) return;
-    st.pwr_menu = v;
+    int v = 0;
+    if (o && strstr(o, "menu")) v |= INTO_MENU | INTO_ANDROID | INTO_RECOVERY;
+    if (o && strstr(o, "android")) v |= INTO_ANDROID | INTO_RECOVERY;
+    if (o && strstr(o, "recovery")) v |= INTO_RECOVERY;
+    if (v == st.pwr_into) return;
+    st.pwr_into = v;
     if (st.view == V_PWR) render_pop();
 }
-static void query_pwr_menu(void) { run("/usr/sbin/glassine-loader-mark can-request menu >/dev/null 2>&1 && echo yes", pwr_menu_done); }
+static void query_pwr_into(void)
+{
+    run("for r in menu other:android recovery; do /usr/sbin/glassine-loader-mark can-request $r >/dev/null 2>&1 && echo $r; done", pwr_into_done);
+}
 /* what Restart would be (GlassineOS/boot spec 013): asked as Power opens, through the
  * root helper (the state is root's); the type=restart record's restart= and
  * restart_reason=; nothing (no restart step, the plain layout) = not known */
@@ -1587,7 +1694,7 @@ static const struct { const char *what, *name, *sub, *ic; } PWR[8] = {
 #define PWR_ROWS 4                      /* the first rows; then "Restart into" */
 #define PWR_FULL 7                      /* "Restart fully": a row after Restart */
 #define PWR_NROW 5                      /* rows drawn at most */
-#define PWR_MENU 6                      /* the target shown only where the loader takes it (st.pwr_menu) */
+#define PWR_MENU 6                      /* the target that opens the loader's start menu (st.pwr_into) */
 #define DEPLOY_CONF "/etc/glassine/deploy.conf"
 /* hibernation is set up here: the tool, and its swap file on userdata
  * (GlassineOS/boot: <USERDATA_MNT>/<USERDATA_PREFIX>/swap/hibernate).
@@ -1734,7 +1841,7 @@ static void view_qs(Gc *g)
      * and sliders left; responsiveness, rotation and the session right */
     const int LAND = LW > LH;
     /* (narrower when a large interface size leaves less: the columns share what there is) */
-    const double W = LAND ? (LW - 24 < 860 ? LW - 24 : 860) : 440, X = LW - 12 - W, Y = BH + 12, PX = 26, COLGAP = 32,
+    const double W = LAND ? (LW - 24 < 860 ? LW - 24 : 860) : LW - 24 < 440 ? LW - 24 : 440, X = LW - 12 - W, Y = BH + 12, PX = 26, COLGAP = 32,
                  CW = LAND ? (W - 2 * PX - COLGAP) / 2 : W - 2 * PX;
     double th, dh, y;
     /* heights first (layout), then the card, then the content */
@@ -1755,9 +1862,12 @@ static void view_qs(Gc *g)
     else snprintf(hint, sizeof hint, "Hold an icon for its settings");
     double hinth;
     ui_text_w(g, &hf, hint, &hinth);
-    double h_tog = 62 + 8 + lh, h_sl = 3 * (rowh + 2 + 46) + 2 * 4, h_mode = rowh + 8 + 64,
+    /* only what the device has (spec 026) */
+    const int show[3] = { st.lamp != LAMP_NONE, lamp_warm(), st.sound }, nsl = show[0] + show[1] + show[2],
+              epdd = !access(EPDD_CTL, F_OK);
+    double h_tog = 62 + 8 + lh, h_sl = nsl ? nsl * (rowh + 2 + 46) + (nsl - 1) * 4 : 0, h_mode = epdd ? rowh + 8 + 64 + 18 : 0,
            h_rot = rowh + 8 + 64;
-    double left = hh + 18 + h_tog + 10 + hinth + 18 + h_sl, right = h_mode + 18 + h_rot;
+    double left = hh + 18 + h_tog + 10 + hinth + (nsl ? 18 : 0) + h_sl, right = h_mode + h_rot;
     double H = 20 + (LAND ? (left > right ? left : right) : left + 18 + right) + 22;
     card_frame(g, X, Y, W, H, ORN_QS);
 
@@ -1783,20 +1893,26 @@ static void view_qs(Gc *g)
     const char *ti[4] = { "network-wireless-signal-excellent-symbolic", "bluetooth-symbolic", "audio-volume-muted-symbolic", "view-refresh-symbolic" };
     const char *tl[4] = { st.wifi_busy ? "Wi-Fi…" : "Wi-Fi", st.bt_busy ? "Bluetooth…" : "Bluetooth", "Mute", "Refresh" };
     int on[4] = { st.wifi, st.bt, st.mute, 0 }, ok[4] = { !st.wifi_busy, st.bt_ok && !st.bt_busy, st.vol_ok, 1 };
-    double sp = (CW - 4 * 76) / 3;
-    for (int i = 0; i < 4; i++)
-        cell(g, x0 + i * (76 + sp), y, 76, 62, 62, 8, on[i] ? &T->togOn : &T->tog, on[i] ? T->togOnFg : ok[i] ? T->ink : T->sub,
+    const int ht[4] = { 1, st.bt_ok, st.sound, 1 }, nt = 2 + ht[1] + ht[2];
+    /* four from edge to edge; fewer each in the middle of its share */
+    double sp = nt == 4 ? (CW - 4 * 76) / 3 : CW / nt - 76, tx = nt == 4 ? x0 : x0 + sp / 2;
+    for (int i = 0; i < 4; i++) {
+        if (!ht[i]) continue;
+        cell(g, tx, y, 76, 62, 62, 8, on[i] ? &T->togOn : &T->tog, on[i] ? T->togOnFg : ok[i] ? T->ink : T->sub,
              ti[i], 26, tl[i], ok[i] ? A_QS_TOGGLE : A_NONE, i, 0);
+        tx += 76 + sp;
+    }
     y += h_tog + 10;
     ui_text(g, &hf, hint, x0 + CW / 2, y, 1, 0, T->sub, NULL);
-    y += hinth + 18;
+    y += hinth + (nsl ? 18 : 0);
 
     /* sliders */
     /* managed light: the schedule's value plus the offset, which the
      * slider sets from its centre (-50..+50) */
-    const char *sl[3] = { "Front light", "Warmth", "Volume" };
+    const char *sl[3] = { st.selflit ? "Brightness" : "Front light", "Warmth", "Volume" };
     int sv[3] = { st.light, st.warm, st.vol }, sok[3] = { 1, 1, st.vol_ok };
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0, left_ = nsl; i < 3; i++) {
+        if (!show[i]) continue;
         char v[24], lb[40];
         int man = i < 2 && st.managed, o = man ? st.off[i] : 0;
         snprintf(v, sizeof v, "%d", sv[i]);
@@ -1821,13 +1937,12 @@ static void view_qs(Gc *g)
             hit(x0 - 10, y, CW + 20, 46, A_QS_SLIDER, i, 0);
             slider_geo[i].x = x0; slider_geo[i].w = CW;
         }
-        y += 46 + (i < 2 ? 4 : 0);
+        y += 46 + (--left_ ? 4 : 0);
     }
     if (LAND) { x0 += CW + COLGAP; y = Y + 20; }
     else y += 18;
 
-    y += qs_fluidity(g, x0, y, CW, rowh);
-    y += 18;
+    if (epdd) y += qs_fluidity(g, x0, y, CW, rowh) + 18;
 
     /* rotation */
     y += qs_rotation(g, x0, y, CW, rowh);
@@ -1883,7 +1998,7 @@ static void pwr_restart_sub(char *out, size_t len, const char *closes)
 /* ---- power ------------------------------------------------- */
 static void view_power(Gc *g)
 {
-    const double W = 440, X = (LW - W) / 2, PX = 26, CW = W - 2 * PX;
+    const double W = LW - 24 < 440 ? LW - 24 : 440, X = (LW - W) / 2, PX = 26, CW = W - 2 * PX;
     double Y = LW > LH ? BH + 24 : 110;
     double th, mh, lh;
     const char *msg = "Open apps will be closed for restart and power off";
@@ -1901,9 +2016,11 @@ static void view_power(Gc *g)
     pwr_restart_sub(rsub, sizeof rsub, closes);
     TFont sf = ui_font_px(&T->dateFont, 12), nf = ui_font_px(&T->nameFont, 15);
     int tg[3], nt = 0;                  /* "Restart into": two columns, a third target on a row of its own */
-    tg[nt++] = PWR_ROWS; tg[nt++] = PWR_ROWS + 1;
-    if (st.pwr_menu) tg[nt++] = PWR_MENU;
+    if (st.pwr_into & INTO_ANDROID) tg[nt++] = PWR_ROWS;
+    if (st.pwr_into & INTO_RECOVERY) tg[nt++] = PWR_ROWS + 1;
+    if (st.pwr_into & INTO_MENU) tg[nt++] = PWR_MENU;
     const int trows = (nt + 1) / 2;
+    const double h_into = nt ? lh + 8 + trows * 64 + (trows - 1) * 10 + 18 : 0;
     double hh = th + 2 + mh + 10 + T->headRuleW;
     double rowH[PWR_NROW], h_rows = 0, H = 0;
     /* rows 68 high, or as low as their text (56 at least) where the card wouldn't fit
@@ -1919,7 +2036,7 @@ static void view_power(Gc *g)
             rowH[r] = c > m ? c : m;
             h_rows += rowH[r];
         }
-        H = 20 + hh + 18 + h_rows + 18 + lh + 8 + trows * 64 + (trows - 1) * 10 + 18 + 48 + 22;
+        H = 20 + hh + 18 + h_rows + 18 + h_into + 48 + 22;
         if (H <= LH - 8 - (BH + 4)) break;
     }
     if (Y + H > LH - 8) Y = LH - H - 8 > BH + 4 ? LH - H - 8 : BH + 4;   /* a landscape screen: up to the bar */
@@ -1948,8 +2065,10 @@ static void view_power(Gc *g)
         y += rh;
     }
     y += 18;
-    lbl(g, "Restart into", x0, y, 0, T->lblC, NULL);
-    y += lh + 8;
+    if (nt) {
+        lbl(g, "Restart into", x0, y, 0, T->lblC, NULL);
+        y += lh + 8;
+    }
     double cw = (CW - 10) / 2;
     for (int k = 0; k < nt; k++) {
         const int i = tg[k];
@@ -1974,7 +2093,7 @@ static void view_power(Gc *g)
         }
         hit(bx, y, cw, 64, A_P_ACT, i, 0);
     }
-    y += 64 + 18;
+    if (nt) y += 64 + 18;
     ui_box(g, x0, y, CW, 48, &T->btn);
     double ch;
     ui_text_w(g, &T->lbl, "Cancel", &ch);
@@ -2729,12 +2848,12 @@ static struct {
  * change it: glassine-settings, glassine-powerd's managed light, a brightness key) */
 static void light_read(void)
 {
-    int br = conf_get(POWER_CONF, "light_br", 0), ct = conf_get(POWER_CONF, "light_ct", 12);
-    char p[160];
-    snprintf(p, sizeof p, BL, "br", "max_brightness");
-    st.br_max = read_int(p, 28);
-    snprintf(p, sizeof p, BL, "ct", "max_brightness");
-    st.ct_max = read_int(p, 24);
+    lamp_find();
+    st.selflit = display_selflit();
+    int br = conf_get(POWER_CONF, "light_br", -1), ct = conf_get(POWER_CONF, "light_ct", 12);
+    if (br < 0) br = st.lamp == LAMP_ONE ? lamp_br() : 0;       /* nothing saved: as it is */
+    st.br_max = st.lamp == LAMP_BRCT ? read_int(lamp_path("onyx_bl_br", "max_brightness"), 28) : 28;
+    st.ct_max = st.lamp == LAMP_BRCT ? read_int(lamp_path("onyx_bl_ct", "max_brightness"), 24) : 24;
     st.light = (int)lround(br * 10.0 / st.br_max) * 10;
     st.warm = (int)lround(ct * 10.0 / st.ct_max) * 10;
     st.sched[0] = conf_get(LIGHT_RUN, "b", -1);
@@ -2754,6 +2873,7 @@ static void light_step(const char *how)
     int d = !strcmp(how, "up") || !strcmp(how, "warmer") ? 10 : !strcmp(how, "down") || !strcmp(how, "cooler") ? -10 : 0;
     if (!d) return;
     light_read();
+    if (!st.lamp || (i && !lamp_warm())) { LOG("light %s: not on this device", how); return; }
     if (st.managed) {
         int o = st.off[i] + d;
         st.off[i] = o < -50 ? -50 : o > 50 ? 50 : o;
@@ -2765,6 +2885,7 @@ static void light_step(const char *how)
     } else {
         int *v = i ? &st.warm : &st.light;
         *v = *v + d < 0 ? 0 : *v + d > 100 ? 100 : *v + d;
+        if (st.selflit && st.light < LIGHT_FLOOR) st.light = LIGHT_FLOOR;
         set_light((int)lround(st.light * st.br_max / 100.0), (int)lround(st.warm * st.ct_max / 100.0));
     }
     LOG("light %s: %d %% warmth %d %%%s", how, st.light, st.warm, st.managed ? " (managed)" : "");
@@ -2787,10 +2908,11 @@ static void set_view(int v)
         eink_range(&st.rlo, &st.rhi);
         rot_read();
         st.bt = bt_on();
+        st.sound = st.bt_ok || has_soundcard();
         query_wifi();
         query_vol();
     }
-    if (v == V_PWR) { query_pwr_menu(); query_restart(); }
+    if (v == V_PWR) { query_pwr_into(); query_restart(); }
     if (v == V_WS || v == V_DIV) be_read_desktop();
     LOG("view %d", v);
     if (v == V_IDLE && bar_up && now_ms() >= bar_up_due) bar_lower();  /* the raised bar's popup closed after its 5 s */
@@ -3310,7 +3432,7 @@ static void act(const Hit *h, double rx)
             light_managed_now();
             light_hw((int)lround(st.light * st.br_max / 100.0), (int)lround(st.warm * st.ct_max / 100.0));
         } else {
-            if (h->arg == 0) st.light = v; else st.warm = v;
+            if (h->arg == 0) st.light = st.selflit && v < LIGHT_FLOOR ? LIGHT_FLOOR : v; else st.warm = v;
             set_light((int)lround(st.light * st.br_max / 100.0), (int)lround(st.warm * st.ct_max / 100.0));
         }
         render_pop();
@@ -3956,7 +4078,7 @@ int main(int argc, char **argv)
     render_bar();
     LOG("bar %.0f ms", now_ms() - t0);
     load_apps();
-    query_pwr_menu();
+    query_pwr_into();
     notify_init(notices_changed);
 
     /* warm the caches (fonts of all popups, icons): the first tap is as fast as any */

@@ -1,0 +1,67 @@
+# Feature Specification: Quick settings and Power show what the device has
+
+**Feature Branch**: `light-capability`
+**Status**: Draft
+**Input**: A small e-ink reader with one light of one colour, no Bluetooth and no sound:
+the quick settings showed four controls it does not have, the light's slider moved
+nothing, and the card was wider than the screen.
+
+## Context
+
+The quick settings and the Power card were made on one device: two light colours,
+Bluetooth, speakers, a panel daemon, a second system. Its light was found by that device's
+own names. On other devices the controls were drawn all the same and did nothing. A control
+that does nothing is worse than none: the person can't tell it from a fault.
+
+## User scenarios
+
+### Scenario 1 – A reader with one light (Priority: P1)
+
+**Given** a device with a single backlight and no way to change its colour, **When** the
+person opens the quick settings, **Then** there is a Front light slider and no Warmth, and
+the light follows the slider.
+
+### Scenario 2 – Nothing that isn't there (Priority: P1)
+
+**Given** a device without Bluetooth, sound, light or panel daemon, **When** the person
+opens the quick settings, **Then** the matching buttons, sliders and rows are missing and
+the card is shorter; what remains is laid out evenly.
+
+### Scenario 3 – A small screen (Priority: P1)
+
+**Given** a screen narrower than the card's usual width, **When** a card opens, **Then**
+it is as wide as the screen less a margin, and all of it is on the screen.
+
+### Scenario 4 – The first device stays as it was (Priority: P1)
+
+**Given** a device with every one of these, **Then** its quick settings are unchanged.
+
+## Requirements
+
+- **FR-001**: The light is found by what the kernel offers, in this order: a warm and a
+  cool bank, a brightness and a colour control, else one ordinary backlight (a firmware's
+  before a platform's before a raw one). With none there is no light control.
+- **FR-002**: Warmth is shown only where the colour can be changed; the keys for warmer and
+  cooler do nothing elsewhere.
+- **FR-003**: A single backlight's steps look even: a light whose own scale is already
+  even to the eye is set in proportion, any other along a curve. Any value above 0 is on.
+- **FR-004**: The saved value has the same meaning on every device (`light_br` 0 to 28).
+  Where nothing was saved yet, the slider shows what the light is at.
+- **FR-005**: On a screen that is only readable by its own light, the slider is called
+  Brightness and does not go below 5 %.
+- **FR-006**: Bluetooth is shown where the kernel has a Bluetooth radio; Mute and Volume
+  where there is a sound card or Bluetooth; Ink fluidity where there is a panel daemon.
+- **FR-007**: "Restart into" lists only what the boot loader can start once. With nothing
+  to list, its heading goes too.
+- **FR-008**: No card is wider than the screen less 12 units on each side.
+
+## Success criteria
+
+- **SC-001**: The shell's test draws both cards on a screen of the small reader's size with
+  one light and nothing else: every control is on the screen, and the light's file holds
+  what the slider says.
+- **SC-002**: The same test with every capability finds the controls it found before.
+
+## Out of scope
+
+The Settings app, which is being rewritten (spec 025) and takes over the same rules.
