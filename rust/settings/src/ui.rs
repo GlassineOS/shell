@@ -82,6 +82,9 @@ pub struct Ui {
     pub page: String,
     pub net: String,
     pub info: NetInfo,
+    /// the Bluetooth device shown, and the one that is being paired
+    pub dev: String,
+    pub pairing: Option<String>,
     pub region: String,
     pub app: String,
     /// (app, setting) whose own control is shown though it has the default
@@ -117,14 +120,10 @@ const TABS: &[(&str, &str, &str)] = &[
     ("gestures", "swipe", "Gestures"), ("time", "schedule", "Date & time"), ("storage", "hard_drive", "Storage"), ("about", "info", "About"),
 ];
 
-/// the tabs of this machine: E-ink only with a panel
+/// the tabs of what this device has
 pub fn tabs() -> &'static [(&'static str, &'static str, &'static str)] {
-    static PANEL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    let panel = PANEL.get_or_init(|| {
-        let p = std::env::var("GLASSINE_DISPLAY_CONF").unwrap_or("/etc/glassine/display.conf".into());
-        !std::fs::read_to_string(p).is_ok_and(|s| s.lines().any(|l| l.trim() == "kind=drm"))
-    });
-    if *panel { TABS } else { &TABS[1..] }
+    static HERE: std::sync::OnceLock<Vec<(&str, &str, &str)>> = std::sync::OnceLock::new();
+    HERE.get_or_init(|| TABS.iter().copied().filter(|t| crate::device::device().has(t.0)).collect())
 }
 
 fn topic(page: &str) -> &str { page.split('#').next().unwrap_or(page) }
@@ -138,7 +137,7 @@ pub fn ornament(page: &str) -> u32 {
 impl Ui {
     pub fn new(be: Backend, theme: &str) -> Ui {
         Ui {
-            be, theme: theme.into(), ui_disp: String::new(), size_note: false, screen: String::new(), ppm: None, ppm_err: false, tryout: Default::default(), view: View::default(), page: String::new(), net: String::new(), info: NetInfo::default(),
+            be, theme: theme.into(), ui_disp: String::new(), size_note: false, screen: String::new(), ppm: None, ppm_err: false, tryout: Default::default(), view: View::default(), page: String::new(), net: String::new(), info: NetInfo::default(), dev: String::new(), pairing: None,
             region: String::new(), app: String::new(), own: HashSet::new(), pk: Default::default(), copied: String::new(), copy: None, pw: String::new(), user: String::new(), fld: Fld::Pw, show_pw: false, asked: false, eap: false, uuid: None,
             sheet: None, pick: None, auth: None, pp: HashMap::new(), tp: None, kfocus: None, osk: false,
         }

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""live.py OUT PROGRAM measure|flow|hand WxH SCALE: both Settings in a headless sway.
+"""live.py OUT PROGRAM measure|flow|hand|bt WxH SCALE: both Settings in a headless sway.
 measure: time from start to the first picture, pictures drawn while starting, memory with the page open.
 flow: the same taps and keys in both, a screenshot after each step, compared.
-hand: the Rust one alone: writing in the pen's area, and copying."""
+hand: the Rust one alone: writing in the pen's area, and copying.
+bt: the Rust one on a small reader's light and radio, pairing with bluez.py's devices."""
 import json
 import os
 import re
@@ -86,7 +87,7 @@ try:
                              pictures=[x[1] for x in t], **{k + "_mb": round(statistics.median(x[k] for x in m), 1) for k in m[0]})
         json.dump(res, open("%s/measure-%s.json" % (out, mode), "w"), indent=1)
         print(mode, scale, json.dumps(res, indent=1))
-    elif what == "hand":
+    elif what in ("hand", "bt"):
         import cairo
         import numpy as np
         w, h = (str(int(int(v) / float(scale))) for v in mode.split("x"))
@@ -119,6 +120,60 @@ try:
         def write(x):
             do("move %d 350" % x, "down", *["move %d %d" % (x + 4 * i, 350 + i) for i in range(1, 30)], wait=.4)
 
+        if what == "bt":
+            sys_, conf = run + "/sys/class/", run + "/home"
+            for f, v in (("backlight/bl/brightness", 0), ("backlight/bl/max_brightness", 1000), ("backlight/bl/type", "raw"), ("rfkill/rfkill0/name", "hci0")):
+                os.makedirs(os.path.dirname(sys_ + f), exist_ok=True)
+                open(sys_ + f, "w").write("%s\n" % v)
+            open(run + "/bus.conf", "w").write('<busconfig><type>system</type><listen>unix:path=%s/bus</listen><policy context="default"><allow send_destination="*"/><allow receive_sender="*"/><allow own="*"/></policy></busconfig>' % run)
+            if os.path.exists(run + "/bus"):
+                os.unlink(run + "/bus")
+            if not any(l.split(":")[2:3] == [str(os.getuid())] for l in open("/etc/passwd")):
+                open("/etc/passwd", "a").write("tester:x:%d:%d::/:/bin/sh\n" % (os.getuid(), os.getgid()))
+            bus = subprocess.Popen(["dbus-daemon", "--config-file=" + run + "/bus.conf", "--nofork"])
+            env.update(DBUS_SYSTEM_BUS_ADDRESS="unix:path=%s/bus" % run, GLASSINE_SYSFS=run + "/sys")
+            time.sleep(.3)
+            blz = subprocess.Popen(["python3", os.path.dirname(os.path.abspath(__file__)) + "/bluez.py", run + "/bluez.log"], env=env)
+            log = lambda: open(run + "/bluez.log").read().split("\n")[1:-1]  # noqa: E731
+            time.sleep(.7)
+            p = subprocess.Popen(RS + ["light"], env=env)
+            time.sleep(1.2)
+            do("tap 268 199")
+            check(open(sys_ + "backlight/bl/brightness").read() == "250\n", "the only light at half: a quarter of its power")
+            stop(p)
+
+            def at(page, wait=1.2):
+                p = subprocess.Popen(RS + [page], env=env)
+                time.sleep(wait)
+                return p
+
+            p = at("bt")
+            shot("bt")
+            do("tap 398 247", wait=1)
+            check(log()[-1:] == ["Connect dev_1"], "a paired device connects: %s" % log())
+            shot("bt-conn")
+            stop(p)
+            p = at("bt-add", 12)
+            check(log()[-2:] == ["StartDiscovery hci0", "StopDiscovery hci0"], "Add device looks around for ten seconds")
+            shot("bt-add")
+            do("tap 451 257", wait=1)
+            shot("bt-failed")
+            check(log()[-1:] == ["Pair dev_3"], "a refused pairing: %s" % log()[-2:])
+            stop(p)
+            p = at("bt-add")
+            do("tap 451 182", wait=1)
+            shot("bt-code")
+            do("tap 340 815", wait=1)
+            shot("bt-cancelled")
+            check("refused True" in log() and "confirmed" not in log(), "Cancel refuses the code: %s" % log()[-4:])
+            do("tap 451 182", wait=1)
+            do("tap 444 815", wait=1.5)
+            shot("bt-paired")
+            check(log()[-3:] == ["confirmed", "Set dev_2 Trusted True", "Connect dev_2"], "Pair confirms it, then the device is trusted and connected: %s" % log()[-4:])
+            stop(p)
+            stop(blz)
+            stop(bus)
+            sys.exit(bad > 0)
         p = subprocess.Popen(RS + ["pen", "--demo"], env=env)
         time.sleep(1.5)
         start = shot("start")

@@ -71,8 +71,13 @@ fn read(s: &mut Sound) {
     }
     s.mic = volume(&out(&["wpctl", "get-volume", SOURCE])).unwrap_or(s.mic);
     (s.outs, s.out) = sinks(&out(&["wpctl", "status"]));
-    for o in &mut s.outs {
-        o.sub = if o.name.to_lowercase().contains("bluez") { "Bluetooth" } else { "Built in" }.into();
+}
+
+impl crate::ui::Ui {
+    /// an output's sub line: one of the paired devices, or the device's own
+    pub fn output_kind<'a>(&self, o: &'a Out) -> &'a str {
+        let n = o.name.to_lowercase();
+        if !o.sub.is_empty() { &o.sub } else if n.contains("bluez") || self.be.bt.devs.iter().any(|d| n.contains(&d.name.to_lowercase())) { "Bluetooth" } else { "Built in" }
     }
 }
 

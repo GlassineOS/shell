@@ -13,6 +13,7 @@ pub fn parent(page: &str) -> Option<&'static str> {
     Some(match page {
         "wifi-net" | "wifi-new" => "wifi",
         "light-range" => "light",
+        "bt-dev" | "bt-add" => "bt",
         "time-zone" => "time",
         "time-city" => "time-zone",
         "app" | "origins" | "packages" => "apps",
@@ -72,6 +73,9 @@ pub fn build(ui: &mut Ui) -> Page {
         "wifi-new" => wifi_new(ui, &mut b),
         "admin-auth" => admin(ui, &mut b),
         "sound" => sound(ui, &mut b),
+        "bt" => bt(ui, &mut b),
+        "bt-dev" => bt_dev(ui, &mut b),
+        "bt-add" => bt_add(ui, &mut b),
         "light" => light(ui, &mut b),
         "light-range" => light_range(ui, &mut b),
         "power" => power(ui, &mut b),
@@ -178,6 +182,59 @@ fn admin(ui: &Ui, b: &mut Blocks) -> String {
     "Password".into()
 }
 
+// ---- Bluetooth ----
+
+fn bt(ui: &Ui, b: &mut Blocks) -> String {
+    let (bt, on) = (&ui.be.bt, ui.be.bt.on);
+    let sub = if on { format!("Visible as “{}”", if ui.be.demo { "glassine".into() } else { crate::sys::read("/proc/sys/kernel/hostname") }) } else { if bt.busy { "Switching…" } else { "Adapter off" }.into() };
+    add!(b, Toggle::new("Bluetooth", &sub, on, move |ui| ui.be.set_bt(!on)));
+    if on {
+        add!(b, Head::new("Paired devices", ""));
+        for d in &bt.devs {
+            let (id, id2, on) = (d.id.clone(), d.id.clone(), d.conn);
+            add!(b, Item { bold: on, primary: !on, chev: true, ..Item::new(&d.name, if on { "Connected" } else { "Not connected" }).icon(d.icon)
+                .button(if on { "Disconnect" } else { "Connect" }, move |ui| ui.be.dev_connect(&id, !on))
+                .opens(move |ui| {
+                    ui.dev = id2.clone();
+                    ui.go("bt-dev");
+                }) });
+        }
+        if bt.devs.is_empty() {
+            add!(b, Note("No paired devices.".into()));
+        }
+        add!(b, Button::new("Add device", "add", false, |ui| ui.go("bt-add")));
+    }
+    "Bluetooth".into()
+}
+
+fn bt_dev(ui: &Ui, b: &mut Blocks) -> String {
+    let Some(d) = ui.be.bt.devs.iter().find(|d| d.id == ui.dev) else { return String::new() };
+    add!(b, Head::new("Device", ""), Kv::new("Type", d.kind), Kv::new("Address", &d.addr), Kv::new("Status", if d.conn { "Connected" } else { "Not connected" }));
+    if let (true, Some(p)) = (d.conn, d.battery) {
+        add!(b, Kv::new("Battery", format!("{p} %")));
+    }
+    let (id, on) = (d.id.clone(), d.trusted);
+    add!(b, Toggle::new("Connect automatically", "When the device is turned on", on, move |ui| ui.be.set_trusted(&id, !on)),
+        Button::new("Forget device", "delete", false, Ui::sheet_forget_dev));
+    d.name.clone()
+}
+
+fn bt_add(ui: &Ui, b: &mut Blocks) -> String {
+    let bt = &ui.be.bt;
+    add!(b, Head::new("Nearby", if bt.busy { "Scanning…".into() } else if bt.scan_at.is_empty() { String::new() } else { format!("Scanned at {}", bt.scan_at) }));
+    for d in &bt.near {
+        let (id, id2) = (d.id.clone(), d.id.clone());
+        let row = Item::new(&d.name, d.kind).icon(d.icon).button("Pair", move |ui| ui.pair(&id));
+        add!(b, Item { tap: Some(act(move |ui| ui.pair(&id2))), ..row });
+    }
+    if !bt.near.is_empty() {
+        add!(b, Note("Put the device in pairing mode, then tap Refresh if it is missing.".into()));
+    } else if !bt.busy {
+        add!(b, Note("No devices found. Put the device in pairing mode, then tap Refresh.".into()));
+    }
+    "Add device".into()
+}
+
 // ---- sound ----
 
 fn sound(ui: &Ui, b: &mut Blocks) -> String {
@@ -190,7 +247,7 @@ fn sound(ui: &Ui, b: &mut Blocks) -> String {
         Head::new("Output", ""));
     for o in s.outs.iter().take(4) {
         let id = o.id.clone();
-        add!(b, Radio { off: !o.ok, ..Radio::new(&o.name, &o.sub, o.id == s.out, move |ui| ui.be.set_out(&id)) });
+        add!(b, Radio { off: !o.ok, ..Radio::new(&o.name, ui.output_kind(o), o.id == s.out, move |ui| ui.be.set_out(&id)) });
     }
     if s.outs.is_empty() {
         add!(b, Note("No outputs found.".into()));
@@ -211,6 +268,10 @@ fn signed(v: i32) -> String { if v == 0 { "±0".into() } else if v > 0 { format!
 
 fn light(ui: &Ui, b: &mut Blocks) -> String {
     let l = &ui.be.light;
+    if !crate::device::device().lamp.warm() {
+        add!(b, Head::new("Front light", ""), Slider::percent("Brightness", l.b.now, |ui, v| ui.be.set_light(Of::Light, v)));
+        return "Light".into();
+    }
     let (on, narrow) = (l.managed, ui.view.narrow);
     add!(b, Toggle::new(if narrow { "Managed light" } else { "Managed brightness & warmth" },
         if narrow { "" } else if on { "Follows the time of day" } else { "Set by hand" }, on, move |ui| ui.be.set_managed(!on)));

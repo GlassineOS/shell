@@ -3,10 +3,10 @@
 //! power.conf; the light itself is set at once, with the numbers powerd computes.
 use crate::backend::Backend;
 use crate::power::CONF;
-use crate::sys::{exists, read};
+use crate::device::{device, Lamp};
+use crate::sys::read;
+use std::path::Path;
 
-const BL: [&str; 2] = ["/sys/class/backlight/onyx_bl_br/", "/sys/class/backlight/onyx_bl_ct/"];
-const FL: [&str; 2] = ["/sys/class/backlight/frontlight-a/brightness", "/sys/class/backlight/frontlight-b/brightness"];
 /// a managed light never goes below this: in the dark the screen must stay readable
 const FLOOR: i32 = 5;
 
@@ -36,22 +36,47 @@ impl Default for Light {
     }
 }
 
-fn steps(of: Of) -> i32 { read(format!("{}max_brightness", BL[of as usize])).parse().unwrap_or(if of == Of::Light { 28 } else { 24 }) }
+/// The saved values: brightness 0 to 28 and warmth 0 to 24 on every device, but for one whose own
+/// two controls say otherwise.
+fn steps(of: Of) -> i32 {
+    let own = match (&device().lamp, of) { (Lamp::BrCt(br, _), Of::Light) => number(br, "max_brightness"), (Lamp::BrCt(_, ct), Of::Warm) => number(ct, "max_brightness"), _ => None };
+    own.unwrap_or(if of == Of::Light { 28 } else { 24 })
+}
+
+fn number(dir: &Path, file: &str) -> Option<i32> { read(dir.join(file)).parse().ok() }
+
+/// Linux calls a scale that the eye sees as even "non-linear"
+fn even(dir: &Path) -> bool { read(dir.join("scale")) == "non-linear" }
+
+/// one backlight's own step for a saved brightness: along a curve, unless its scale is even already
+fn own_step(br: i32, max: i32, even: bool) -> i32 {
+    let v = br as f64 / 28.0;
+    if br <= 0 { 0 } else if br >= 28 { max } else { ((max as f64 * if even { v } else { v * v }).round() as i32).max(1) }
+}
+
+/// what one backlight is at, as a saved brightness
+fn is_at(dir: &Path) -> i32 {
+    let v = number(dir, "brightness").unwrap_or(0) as f64 / number(dir, "max_brightness").unwrap_or(1).max(1) as f64;
+    (28.0 * if even(dir) { v } else { v.sqrt() }).round() as i32
+}
 
 fn ten(v: i32, max: i32) -> i32 { if max == 0 { 0 } else { (v as f64 * 100.0 / max as f64 / 10.0).round_ties_even() as i32 * 10 } }
 
 fn half_up(v: f64) -> i32 { (v + 0.5).floor() as i32 }
 
 fn write(br: i32, ct: i32) {
-    let w = if exists(FL[0]) {
-        let ct = ct.clamp(0, 24);
-        let total = if br <= 0 { 0 } else if br >= 28 { 255 } else { 1 + 254 * br * br / (28 * 28) };
-        [(FL[0].to_string(), total * ct / 24), (FL[1].to_string(), total * (24 - ct) / 24)]
-    } else {
-        [(format!("{}brightness", BL[1]), ct), (format!("{}brightness", BL[0]), br)]
+    let w = match &device().lamp {
+        Lamp::Banks(warm, cool) => {
+            let ct = ct.clamp(0, 24);
+            let total = if br <= 0 { 0 } else if br >= 28 { 255 } else { 1 + 254 * br * br / (28 * 28) };
+            vec![(warm, total * ct / 24), (cool, total * (24 - ct) / 24)]
+        }
+        Lamp::BrCt(dir_br, dir_ct) => vec![(dir_ct, ct), (dir_br, br)],
+        Lamp::One(dir) => vec![(dir, own_step(br, number(dir, "max_brightness").unwrap_or(1), even(dir)))],
+        Lamp::None => vec![],
     };
-    for (path, v) in w {
-        if let Ok(mut f) = std::fs::OpenOptions::new().write(true).open(path) {
+    for (dir, v) in w {
+        if let Ok(mut f) = std::fs::OpenOptions::new().write(true).open(dir.join("brightness")) {
             let _ = std::io::Write::write_all(&mut f, format!("{v}\n").as_bytes());
         }
     }
@@ -65,8 +90,12 @@ impl Light {
     }
 
     pub fn read(&mut self) {
-        (self.b.now, self.w.now) = (ten(CONF.int("light_br", 0), steps(Of::Light)), ten(CONF.int("light_ct", 12), steps(Of::Warm)));
-        self.managed = !matches!(CONF.get("light_managed").as_deref(), None | Some("" | "0"));
+        let lamp = &device().lamp;
+        // nothing saved yet: what it is at
+        let br = match lamp { Lamp::One(dir) if CONF.get("light_br").is_none() => is_at(dir), _ => CONF.int("light_br", 0) };
+        (self.b.now, self.w.now) = (ten(br, steps(Of::Light)), ten(CONF.int("light_ct", 12), steps(Of::Warm)));
+        // (glassine-powerd follows the sun with two colours only)
+        self.managed = lamp.warm() && !matches!(CONF.get("light_managed").as_deref(), None | Some("" | "0"));
         for (k, l) in [("b", &mut self.b), ("w", &mut self.w)] {
             l.min = CONF.int(&format!("light_{k}_min"), l.min).clamp(0, 100);
             l.max = CONF.int(&format!("light_{k}_max"), l.max).clamp(0, 100);
@@ -121,12 +150,15 @@ impl Backend {
     }
 
     pub fn set_light(&mut self, of: Of, v: i32) {
+        // a screen that shines by itself can't be read with its light off
+        let v = if of == Of::Light && device().selflit { v.max(FLOOR) } else { v };
         self.light.level(of).now = v;
         let to = |v: i32, of| (v as f64 * steps(of) as f64 / 100.0).round_ties_even() as i32;
         if !self.demo {
             let (br, ct) = (to(self.light.b.now, Of::Light), to(self.light.w.now, Of::Warm));
             write(br, ct);
-            self.keep(&CONF, &[("light_br", br.to_string()), ("light_ct", ct.to_string())]);
+            let kv = [("light_br", br.to_string()), ("light_ct", ct.to_string())];
+            self.keep(&CONF, if device().lamp.warm() { &kv } else { &kv[..1] });
         }
     }
 
@@ -162,6 +194,13 @@ impl Backend {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_backlight_looks_even() {
+        assert_eq!([0, 1, 14, 28].map(|v| own_step(v, 1000, false)), [0, 1, 250, 1000]);
+        assert_eq!([0, 1, 14, 28].map(|v| own_step(v, 1000, true)), [0, 36, 500, 1000]);
+        assert_eq!(own_step(1, 7, false), 1, "above 0 is on");
+    }
 
     #[test]
     fn the_schedule_follows_the_sun() {

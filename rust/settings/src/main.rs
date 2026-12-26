@@ -6,12 +6,14 @@
 //!   glassine-settings --render OUT.png ...     draw one page into a PNG, with the options of the
 //!                                              Python Settings: --page --theme --size WxH | --px WxH
 //!                                              --factor --density --text --pp --pw --user --ask --eap --pick --auth-err
-//!                                              --sheet forget-net|pair|error
+//!                                              --sheet forget-net|forget-dev|pair|error
 mod apps;
 mod backend;
 mod blocks;
+mod bt;
 mod clock;
 mod css;
+mod device;
 mod display;
 mod dots;
 mod draw;
@@ -35,7 +37,7 @@ use backend::Backend;
 use blocks::{Hit, Rect, Tap};
 use cairo::{Context, Format, ImageSurface};
 use glassine_window::{Frame, Ink, Key, Output, Waker};
-use ui::{Fld, Sheet, Ui};
+use ui::{Fld, Ui};
 
 struct Args(Vec<String>);
 
@@ -95,6 +97,7 @@ fn render(a: &Args, mut ui: Ui) -> Result<(), String> {
     }
     let page = a.opt("--page").unwrap_or("wifi");
     ui.net = match page { "wifi-new" => "FRITZ!Box 7590 KL", "wifi-net" => "Pi-Home", _ => "" }.into();
+    ui.dev = "kb".into();
     ui.region = "Europe".into();
     ui.app = a.opt("--app").unwrap_or("Firefox ESR").into();
     ui.go(page);
@@ -146,7 +149,8 @@ fn render(a: &Args, mut ui: Ui) -> Result<(), String> {
             ui.net = "Pi-Home".into();
             ui.sheet_forget_net();
         }
-        Some("pair") => ui.sheet = Some(Sheet { code: Some("482 916".into()), ..Sheet::new("Pair with MX Keys Mini?", "Type this code on the keyboard, then press Enter.") }),
+        Some("forget-dev") => ui.sheet_forget_dev(),
+        Some("pair") => ui.sheet_pair("MX Keys Mini", "482 916".into(), true),
         Some("error") => ui.error("Could not connect to Bibliothek".into(), "Secrets were required, but not provided.".into()),
         _ => {}
     }

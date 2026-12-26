@@ -247,6 +247,7 @@ name = "glassine-settings"
 version = "0.1.0"
 dependencies = [
  "cairo-rs",
+ "gio",
  "glassine-ui",
  "glassine-window",
  "libc",

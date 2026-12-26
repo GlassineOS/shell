@@ -30,6 +30,7 @@ pub struct Backend {
     pub demo: bool,
     pub wifi: crate::wifi::Wifi,
     pub sound: crate::sound::Sound,
+    pub bt: crate::bt::Bt,
     pub light: crate::light::Light,
     pub power: crate::power::Power,
     pub clock: crate::clock::Clock,
@@ -50,16 +51,18 @@ impl Backend {
     pub fn new(demo: bool) -> Backend {
         let (tx, rx) = channel();
         let mut b = Backend {
-            demo, wifi: Default::default(), sound: Default::default(), light: Default::default(), power: Default::default(),
+            demo, wifi: Default::default(), sound: Default::default(), bt: Default::default(), light: Default::default(), power: Default::default(),
             clock: Default::default(), display: Default::default(), pen: Default::default(), eink: Default::default(), apps: Default::default(), packages: crate::packages::Packages::new(),
             typing: Default::default(), gestures: Default::default(), system: Default::default(), post: Post { tx, wake: Arc::new(|| {}) }, rx, running: 0,
         };
         if demo {
+            crate::device::sample();
             (b.wifi, b.sound, b.light) = (crate::wifi::Wifi::sample(), crate::sound::Sound::sample(), crate::light::Light::sample());
             (b.power, b.clock) = (crate::power::Power::sample(), crate::clock::Clock::sample());
             (b.eink, b.apps, b.packages) = (crate::eink::Eink::sample(), crate::apps::Apps::sample(), crate::packages::Packages::sample());
             (b.typing, b.system) = (crate::typing::Typing::sample(), crate::system::System::sample());
             b.display = crate::display::Display::sample();
+            b.bt = crate::bt::Bt::sample();
         } else {
             b.read_local();
         }
@@ -111,7 +114,16 @@ impl Backend {
         self.read_local();
         match page.split('-').next() {
             Some("wifi") => self.scan_wifi(page == "wifi"),
-            Some("sound") => self.read_sound(),
+            Some("bt") => {
+                self.read_bt();
+                if page == "bt-add" {
+                    self.discover();
+                }
+            }
+            Some("sound") => {
+                self.read_bt();
+                self.read_sound();
+            }
             Some("apps" | "app" | "render" | "eink" | "origins") => self.apps.read(),
             Some("packages" | "pkg") => self.ensure_packages(),
             Some("appearance" | "pen" | "screen") => self.read_screens(),
