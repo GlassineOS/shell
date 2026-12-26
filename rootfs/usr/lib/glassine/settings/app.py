@@ -1313,7 +1313,6 @@ class Window(Gtk.ApplicationWindow):
     def on_realize(self, *a):
         self.im = Gtk.IMMulticontext()
         self.im.set_client_widget(self.area)
-        self.keys.set_im_context(self.im)       # the keys go through the input method first
         self.im.connect("commit", lambda im, s: self.ui.acc.insert(s))
         self.im.connect("preedit-changed", lambda im: self.ui.acc.set_preedit(im.get_preedit_string()[0]))
         self.im.connect("delete-surrounding", self.im_delete)
@@ -1332,6 +1331,9 @@ class Window(Gtk.ApplicationWindow):
             self.im.focus_out()
             self.im.reset()
         self.im_purpose = purpose
+        # the keys go through the input method first, but only for a field of Accounts: it keeps every
+        # letter it gets for "commit", and the other pages' fields take theirs from on_key
+        self.keys.set_im_context(self.im if purpose else None)
         if purpose:
             kind, hints = self.PURPOSES.get(purpose, self.PURPOSES["normal"])
             self.im.set_property("input-purpose", kind)
