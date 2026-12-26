@@ -132,12 +132,13 @@ n=$(cd $P/rootfs/usr/lib/glassine && python3 -c 'from settings.backend import sw
 want=$(grep -c '^## ' $P/rootfs/usr/share/glassine/sway/keys.conf)
 [ "$n" = "$want" ] && [ "$n" -ge 15 ] && echo "ok   keyboard shortcuts: $n from keys.conf" || { echo "FAIL keyboard shortcuts: $n parsed, $want labels"; fail=1; }
 python3 /t/tab.py $P || fail=1
+timeout -s KILL 60 python3 /t/letters.py $P 2>/out/err.txt || { fail=1; tail -20 /out/err.txt; }
 python3 /t/files.py $P || fail=1
 python3 /t/pen.py $P || fail=1
 python3 /t/homeconf.py $P || fail=1
 python3 /t/outputs.py $P || fail=1
 TMPDIR=/tmp python3 /t/power.py $P || fail=1
-TMPDIR=/tmp python3 /t/kb_typing.py $P || fail=1
+TMPDIR=/tmp python3 /t/kb_letters.py $P || fail=1
 # a font by the name of Autograph, for what the person's font does (spec 022)
 python3 /t/standin_font.py "$(fc-match -f '%{file}' 'DejaVu Serif')" /tmp/standin.ttf || fail=1
 sh /t/theme_apply.sh $P /tmp/standin.ttf || fail=1
