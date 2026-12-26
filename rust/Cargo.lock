@@ -243,6 +243,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "glassine-agents"
+version = "0.1.0"
+dependencies = [
+ "gio",
+]
+
+[[package]]
+name = "glassine-root"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "glassine-settings"
 version = "0.1.0"
 dependencies = [

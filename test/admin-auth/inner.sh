@@ -9,6 +9,7 @@ passwd -l ben >/dev/null 2>&1
 mkdir -p /usr/lib/glassine /usr/share/zoneinfo/Europe /tmp/stub; : > /usr/share/zoneinfo/Europe/Berlin
 cp $O/usr/lib/glassine/admin-auth.sh /usr/lib/glassine/
 cp $O/usr/sbin/glassine-checkpass $O/usr/sbin/glassine-settings-root $O/usr/sbin/glassine-power-root /usr/sbin/
+[ ! -e /b/glassine-checkpass ] || cp /b/glassine-checkpass /usr/sbin/
 chmod +x /usr/sbin/glassine-checkpass /usr/sbin/glassine-settings-root /usr/sbin/glassine-power-root
 printf '#!/bin/sh\necho "$*" >> /tmp/ran\n' > /usr/sbin/glassine; chmod +x /usr/sbin/glassine
 for b in glassine-slot glassine-reboot-clean flatpak; do cp /usr/sbin/glassine /usr/sbin/$b; done
@@ -122,7 +123,8 @@ ok "an admin by primary group wheel" "rm -f /run/glassine/admin-auth/pat; auth p
 auth anna annapass; mv /etc/shadow /etc/shadow.away; t0=$(date +%s); auth anna annapass; rc=$?; t1=$(date +%s); mv /etc/shadow.away /etc/shadow
 ok "unreadable shadow: exit 2, no wait" "[ $rc = 2 ] && [ $((t1-t0)) -lt 2 ]"
 ok "unreadable shadow: the kept password stays" "as anna $R auth-check password"
-ok "checkpass: no crypt in libc is exit 2" "printf x | python3 -I -c \"import ctypes; ctypes.CDLL.__getattr__ = lambda s, n: (_ for _ in ()).throw(AttributeError(n)); import runpy, sys; sys.argv = ['c']; runpy.run_path('/usr/sbin/glassine-checkpass', run_name='__main__')\" 2>/dev/null; [ \$? = 2 ]"
+# (the built program is linked with crypt: without it, it would not start)
+[ -e /b/glassine-checkpass ] || ok "checkpass: no crypt in libc is exit 2" "printf x | python3 -I -c \"import ctypes; ctypes.CDLL.__getattr__ = lambda s, n: (_ for _ in ()).throw(AttributeError(n)); import runpy, sys; sys.argv = ['c']; runpy.run_path('/usr/sbin/glassine-checkpass', run_name='__main__')\" 2>/dev/null; [ \$? = 2 ]"
 ok "checkpass ignores SHADOW and GROUP" "printf annapass | SHADOW=/dev/null GROUP=/dev/null /usr/sbin/glassine-checkpass"
 # ---- Restart and Restart fully (GlassineOS/boot spec 013: glassine-deploy restart) ----
 cp /usr/sbin/glassine /usr/sbin/reboot; cp /usr/sbin/glassine /usr/sbin/glassine-switch-hook; : > /tmp/ran
