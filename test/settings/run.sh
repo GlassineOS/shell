@@ -138,7 +138,7 @@ python3 /t/pen.py $P || fail=1
 python3 /t/homeconf.py $P || fail=1
 python3 /t/outputs.py $P || fail=1
 TMPDIR=/tmp python3 /t/power.py $P || fail=1
-TMPDIR=/tmp python3 /t/kb_letters.py $P || fail=1
+TMPDIR=/tmp python3 /t/kb_typing.py $P || fail=1
 # a font by the name of Autograph, for what the person's font does (spec 022)
 python3 /t/standin_font.py "$(fc-match -f '%{file}' 'DejaVu Serif')" /tmp/standin.ttf || fail=1
 sh /t/theme_apply.sh $P /tmp/standin.ttf || fail=1
