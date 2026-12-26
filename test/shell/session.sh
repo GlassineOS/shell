@@ -137,6 +137,16 @@ expect "Power without hibernation: 4 rows + 2 restart targets, no Hibernate" "$(
 expect "Power: Restart and Restart fully (target 7) side by side" "$(nh pop pwr-act 2) $(nh pop pwr-act 7)" "1 1"
 key Escape; key Escape
 hib_on
+# a bar button held down looks as its tap leaves it, so the panel changes once a tap (never inverted); let go elsewhere it is as before
+P0=$(python3 $T/hit.py $HITS/bar qs - - 0); set -- $P0
+cell() { grim -t ppm -g "$((${1%.*} - 18)),4 36x34" /tmp/cell-$O-$2.ppm; }
+cell $1 idle
+ptr move $P0; ptr down; sleep 0.6; cell $1 held
+ptr move $((LW / 2)) $((LH - 40)); ptr up; sleep 0.9; cell $1 left
+tap bar qs; cell $1 open; key Escape
+cmp -s /tmp/cell-$O-held.ppm /tmp/cell-$O-open.ppm && ok "a held bar button looks as its tap leaves it" || bad "a held bar button looks as its tap leaves it"
+cmp -s /tmp/cell-$O-idle.ppm /tmp/cell-$O-held.ppm && bad "a held bar button shows the press" || ok "a held bar button shows the press"
+cmp -s /tmp/cell-$O-idle.ppm /tmp/cell-$O-left.ppm && ok "let go elsewhere, the bar button is as before" || bad "let go elsewhere, the bar button is as before"
 tap bar qs; tap pop qs-power; shot white-$O-power-hibernate
 expect "Power with hibernation set up: Hibernate (row 1) shown" "$(nh pop pwr-act) $(nh pop pwr-act 1)" "7 1"
 key Escape; key Escape

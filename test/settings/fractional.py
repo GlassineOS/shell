@@ -60,8 +60,10 @@ if REPORT:
     sys.exit(fail)
 w, h = win.area.get_width(), win.area.get_height()
 check(abs(w * SCALE - W) < 1e-6 and abs(h * SCALE - H) < 1e-6, "the area is the output's logical size: %dx%d" % (w, h))
+ref_be = backend.Demo()
+ref_be.upd = be.upd             # ("Last checked today at HH:MM": the minute may have turned since the window's was made)
 ref = A.render(["--demo", "--render", "-", "--page", "about", "--px", MODE, "--ui-size", "80",
-                "--density", repr(PANEL), "--text", "100"], backend.Demo())
+                "--density", repr(PANEL), "--text", "100"], ref_be)
 ref.surf.flush()
 import cairo  # noqa: E402
 ref.surf.write_to_png(SHOT.replace(".png", "-ref.png"))

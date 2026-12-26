@@ -131,6 +131,17 @@ n0=$(grep -c "^apps " /tmp/hints.log)
 python3 -c 'import socket,os; s=socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM); s.sendto(b"apps?", os.environ["XDG_RUNTIME_DIR"]+"/glassine-swayd")'
 sleep 0.8
 expect "apps?: the list sent again (glassine-epdd-desktop restarted)" "$(grep -c '^apps ' /tmp/hints.log)" "$((n0 + 1))"
+# the moments for the panel's full refresh: an app starts, goes, another screen; nothing else
+mo() { grep "^moment " /tmp/hints.log | tail -n +$((MO + 1)) | cut -d' ' -f2 | tr '\n' ' ' | sed 's/ $//'; }
+mo0() { MO=$(grep -c "^moment " /tmp/hints.log); }
+mo0; swaymsg -q "workspace number 2"; sleep 1; expect "moment: another screen" "$(mo)" "switch"
+mo0; swaymsg -q "workspace number 1"; sleep 1; expect "moment: and back" "$(mo)" "switch"
+mo0; swaymsg -q "[app_id=B] focus"; sleep 0.5; cmd "swapdir down"; cmd "swapdir up"; expect "moment: none for focus or tiles trading places" "$(mo)" ""
+mo0; cmd "home show"; cmd "home hide"; expect "moment: none for Home" "$(mo)" ""
+swaymsg -q "workspace number 2"; sleep 1
+mo0; term M; expect "moment: an app starts" "$(mo)" "start"
+mo0; kill_ M; expect "moment: an app closes" "$(mo)" "close"
+swaymsg -q "workspace 1"; sleep 1
 # launch placeholders (glassine-shell at a tap; here foot with its app id and title)
 ph() { swaymsg -q "exec foot -a glassine-placeholder -T 'glassine-ph 0 $1' sleep 600"; sleep 1.2; }
 geo_of() { geo | tr '|' '\n' | sed 's/^ *//; s/ *$//' | grep "^$1 " | cut -d' ' -f2-; }
@@ -142,6 +153,7 @@ swaymsg -q "exec WAYLAND_DEBUG=client foot -a realapp sleep 600 2>/tmp/realapp.w
 expect "the app is only ever told its tile's size" "$(grep -a 'xdg_toplevel#[0-9]*\.configure(' /tmp/realapp.wl | grep -av 'configure(0, 0' | sed 's/.*configure(\([0-9]*, [0-9]*\).*/\1/' | sort -u | tr '\n' ';')" "702, 458;"
 expect "the app takes the placeholder's tile" "$(geo_of realapp)" "$P"
 expect "... the placeholder closed" "$(geo_of glassine-placeholder)" ""
+expect "moment: one start for a launch, at the app and not its placeholder" "$(mo | tr " " "\n" | grep -c start)" "1"
 expect "... F where it was, nothing moved away" "$(geo_of F)" "2 0 478 702 458"
 swaymsg -q "workspace 1"; sleep 0.5
 term G

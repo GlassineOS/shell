@@ -42,7 +42,7 @@ n=0 same=0
 for f in "$OUT"/before/shots/*.png; do
     b=$(basename "$f")
     n=$((n + 1))
-    if cmp -s "$f" "$OUT/after/shots/$b"; then same=$((same + 1)); else echo "FAIL Default at factor 2: $b differs from the base"; fail=1; fi
+    if cmp -s "$f" "$OUT/after/shots/$b"; then same=$((same + 1)); else echo "FAIL Default at factor 2: $b differs from the base"; python3 "$D/diff.py" "$f" "$OUT/after/shots/$b" || :; fail=1; fi
 done
 [ "$(ls "$OUT/after/shots" | wc -l)" = "$n" ] || { echo "FAIL Default: $(ls "$OUT/after/shots" | wc -l) renders after, $n before"; fail=1; }
 [ $n -gt 0 ] && [ $same = $n ] && echo "ok   Default at factor 2: all $n renders byte-identical to the base"

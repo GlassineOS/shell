@@ -85,13 +85,22 @@ N
             --method org.freedesktop.Notifications.Notify "$a" 0 "" "$t" "$b" '[]' '{}' 0 >/dev/null || echo "note: notification not sent"
     done
     sleep 1
-    shot() { sleep 1.2; grim -o HEADLESS-1 $O/shots/$th-$o-$f-$1.png; for s in bar pop; do [ -e $H/$s ] && cp $H/$s $H/$th-$1.$s && { [ ! -e $H/$s.tap ] || cp $H/$s.tap $H/$th-$1.$s.tap; }; done; }
+    # a picture once it is there: the popup asked for has been drawn (its hit dump is new), then two
+    # looks 0.3 s apart show the same (a slow machine needs longer than any fixed wait)
+    pop() { rm -f $H/pop; $B/glassine-shell toggle $1; for i in $(seq 1 100); do [ -s $H/pop ] && break; sleep 0.1; done; }
+    shot() {
+        sleep 1.2
+        g=$O/shots/$th-$o-$f-$1.png
+        grim -o HEADLESS-1 $g
+        for i in $(seq 1 30); do sleep 0.3; grim -o HEADLESS-1 /tmp/again.png; cmp -s /tmp/again.png $g && break; mv /tmp/again.png $g; done
+        for s in bar pop; do [ -e $H/$s ] && cp $H/$s $H/$th-$1.$s && { [ ! -e $H/$s.tap ] || cp $H/$s.tap $H/$th-$1.$s.tap; }; done
+    }
     for th in $THEMES; do
         $B/glassine-shell theme $th; sleep 1.5
         shot bar
-        $B/glassine-shell toggle quick; shot quick; $B/glassine-shell close; sleep 0.5
-        $B/glassine-shell toggle power; shot power; $B/glassine-shell close; sleep 0.5
-        $B/glassine-shell toggle notices; shot notices; $B/glassine-shell close; sleep 0.5
+        pop quick; shot quick; $B/glassine-shell close; sleep 0.5
+        pop power; shot power; $B/glassine-shell close; sleep 0.5
+        pop notices; shot notices; $B/glassine-shell close; sleep 0.5
         p=$(python3 /t/shell/hit.py $H/bar screen) && { echo "tap $p" > $XDG_RUNTIME_DIR/vptr; shot overview; $B/glassine-shell close; sleep 0.5; }
     done
     $B/glassine-shell theme white; sleep 1
