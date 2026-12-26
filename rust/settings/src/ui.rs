@@ -114,6 +114,8 @@ pub struct Ui {
     /// the control the Tab key is on
     pub kfocus: Option<usize>,
     osk: bool,
+    /// come forward, with this token of the one who asks
+    pub raise: Option<String>,
 }
 
 const TABS: &[(&str, &str, &str)] = &[
@@ -142,7 +144,7 @@ impl Ui {
         Ui {
             acc: crate::accounts::Accounts::new(be.demo), be, theme: theme.into(), ui_disp: String::new(), size_note: false, screen: String::new(), ppm: None, ppm_err: false, tryout: Default::default(), view: View::default(), page: String::new(), net: String::new(), info: NetInfo::default(), dev: String::new(), pairing: None,
             region: String::new(), app: String::new(), own: HashSet::new(), pk: Default::default(), copied: String::new(), copy: None, pw: String::new(), user: String::new(), fld: Fld::Pw, show_pw: false, asked: false, eap: false, uuid: None,
-            sheet: None, pick: None, auth: None, pp: HashMap::new(), tp: None, kfocus: None, osk: false,
+            sheet: None, pick: None, auth: None, pp: HashMap::new(), tp: None, kfocus: None, osk: false, raise: None,
         }
     }
 

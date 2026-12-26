@@ -1,11 +1,12 @@
 #!/bin/sh
 # The trial of specs/025-rust-settings: builds the Rust Settings and holds it against the Python one.
-# test.sh [compare|flow|hand|bt|acc|measure ...] (all without an argument; measure runs alone, after the others)
+# test.sh [compare|flow|hand|bt|acc|start|measure ...] (all without an argument; measure runs alone, after the others)
 #   compare  every page: four voices, 17 windows in greys, four in colour
 #   flow     the same taps and keys in both windows, with sample data and a stand-in nmcli
 #   hand     writing in the pen's area, and copying
 #   bt       one light and a radio: pairing with a stand-in for BlueZ
 #   acc      adding an account of a stand-in service, typed with a stand-in input method
+#   start    the command line: one window at a time; following the theme and the text size
 #   measure  time to the first picture and memory, on a tablet's and a reader's screen
 # Everything is kept in rust/target/trial; the pictures that differ are in its cmp/ and live/.
 set -eu
@@ -13,7 +14,7 @@ D=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$D/../.." && pwd)
 N=$REPO/rust/target/trial
 UI=$(sh "$REPO/test/ui.sh")
-WHAT=${*:-compare flow hand bt acc measure}
+WHAT=${*:-compare flow hand bt acc start measure}
 mkdir -p "$N/home/.local/share/fonts" "$N/home/.local/share/icons" "$N/live"
 IMG=$(docker build -q "$D")
 [ -d "$N/ui" ] && [ "$(git -C "$N/ui" rev-parse HEAD)" = "$(git -C "$UI" rev-parse HEAD)" ] || { rm -rf "$N/ui"; cp -r "$UI" "$N/ui"; }
@@ -55,12 +56,14 @@ case " $WHAT " in *" flow "*) in_ "python3 /src/test/rust-settings/live.py /s/li
 case " $WHAT " in *" hand "*) in_ "python3 /src/test/rust-settings/live.py /s/live $P hand 1404x1768 2" > "$N/hand.log" 2>&1 & hand=$! ;; esac
 case " $WHAT " in *" bt "*) in_ "python3 /src/test/rust-settings/live.py /s/live $P bt 1404x1768 2" > "$N/bt.log" 2>&1 & bt=$! ;; esac
 case " $WHAT " in *" acc "*) in_ "python3 -W ignore /src/test/rust-settings/live.py /s/live $P acc 1404x1768 2" > "$N/acc.log" 2>&1 & acc=$! ;; esac
+case " $WHAT " in *" start "*) in_ "python3 -W ignore /src/test/rust-settings/live.py /s/live $P start 1404x1768 2" > "$N/start.log" 2>&1 & start=$! ;; esac
 for p in $pids; do wait "$p" || fail=1; done
 [ -z "$pids" ] || { awk '/the same$/{a+=$2;b+=$4} END{print a" of "b" pictures the same"}' "$N"/compare-*.log; grep -h '^REAL' "$N"/compare-*.log || true; }
 [ -z "${flow:-}" ] || { wait "$flow" || fail=1; cat "$N/flow.log"; }
 [ -z "${hand:-}" ] || { wait "$hand" || fail=1; cat "$N/hand.log"; }
 [ -z "${bt:-}" ] || { wait "$bt" || fail=1; cat "$N/bt.log"; }
 [ -z "${acc:-}" ] || { wait "$acc" || fail=1; cat "$N/acc.log"; }
+[ -z "${start:-}" ] || { wait "$start" || fail=1; cat "$N/start.log"; }
 case " $WHAT " in *" measure "*)
     in_ "python3 /src/test/rust-settings/live.py /s/live $P measure 1404x1768 2; python3 /src/test/rust-settings/live.py /s/live $P measure 1072x1448 2.645" ;;
 esac

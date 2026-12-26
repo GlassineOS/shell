@@ -75,6 +75,8 @@ impl Backend {
     }
 
     /// called from a thread when news wait
+    /// to send to the window from elsewhere
+    pub fn post(&self) -> Post { self.post.clone() }
     pub fn on_news(&mut self, f: impl Fn() + Send + Sync + 'static) { self.post.wake = Arc::new(f) }
 
     /// runs the job in a thread

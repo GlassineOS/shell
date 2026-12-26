@@ -4,7 +4,7 @@
 use crate::{App, State};
 use smithay_client_toolkit::shell::WaylandSurface;
 use wayland_client::protocol::{wl_seat::WlSeat, wl_surface::WlSurface};
-use wayland_client::{delegate_noop, event_created_child, Connection, Dispatch, QueueHandle};
+use wayland_client::{delegate_noop, event_created_child, Connection, Dispatch, Proxy, QueueHandle};
 use wayland_protocols::wp::tablet::zv2::client::{
     zwp_tablet_manager_v2::ZwpTabletManagerV2,
     zwp_tablet_pad_dial_v2::ZwpTabletPadDialV2,
@@ -59,6 +59,15 @@ pub(crate) struct InkArea { surface: Option<GlassineInkSurfaceV1>, last: Option<
 impl InkArea {
     pub fn new<A: App + 'static>(m: Option<GlassineInkManagerV1>, s: &WlSurface, qh: &QueueHandle<State<A>>) -> InkArea {
         InkArea { surface: m.map(|m| m.get_ink_surface(s, qh, ())), last: None }
+    }
+}
+
+impl InkArea {
+    /// says that the next commit is a new page
+    pub fn page(&self) {
+        if let Some(s) = self.surface.as_ref().filter(|s| s.version() >= 4) {
+            s.set_content(ink::glassine_ink_surface_v1::Content::Page);
+        }
     }
 }
 

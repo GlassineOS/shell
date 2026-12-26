@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Settings (specs/025-rust-settings).
 //!
-//!   glassine-settings [PAGE] [--demo]          open the window
+//!   glassine-settings [PAGE] [--demo]          open the window, or turn the open one to PAGE (start.rs)
+//!   glassine-settings app ID | app:ID          an app's page
 //!   glassine-settings wifi-ask SSID [--eap] [--uuid U]
 //!   glassine-settings --render OUT.png ...     draw one page into a PNG, with the options of the
 //!                                              Python Settings: --page --theme --size WxH | --px WxH
@@ -28,6 +29,7 @@ mod pages;
 mod pen;
 mod power;
 mod sound;
+mod start;
 mod sys;
 mod system;
 mod theme;
@@ -53,11 +55,6 @@ impl Args {
         let (w, h) = self.opt(name)?.split_once('x')?;
         Some((w.parse().ok()?, h.parse().ok()?))
     }
-}
-
-fn theme_file() -> String {
-    let run = std::env::var("XDG_RUNTIME_DIR").unwrap_or("/tmp".into());
-    std::fs::read_to_string(run + "/glassine-shell.theme").map_or("white".into(), |t| t.trim().to_string())
 }
 
 /// design px on a surface, and its device scale
@@ -186,10 +183,6 @@ impl Settings {
 
 impl glassine_window::App for Settings {
     fn draw(&mut self, to: &ImageSurface, f: &Frame) {
-        self.ui.theme = theme_file();
-        if !self.ui.be.demo {
-            self.ui.be.display.text = glassine_ui::text_size_read(None);
-        }
         // the session's factor for this display, when the surface's scale belongs to it
         let o = f.output.as_ref().and_then(|k| glassine_ui::output_scale_find(None, k));
         let whole = |v: f64| (v + 0.5).floor().max(1.0);
@@ -249,6 +242,8 @@ impl glassine_window::App for Settings {
         self.ui.be.seen(m, all.iter().find(|o| o.here).map(at));
     }
 
+    fn raise(&mut self) -> Option<String> { self.ui.raise.take() }
+
     fn field(&self) -> Option<Field> { self.ui.im_field() }
 
     fn compose(&mut self, c: Compose) -> bool { self.ui.compose(c) }
@@ -278,18 +273,21 @@ impl glassine_window::App for Settings {
 fn main() {
     let a = Args(std::env::args().skip(1).collect());
     glassine_ui::init();
-    let theme = a.opt("--theme").map_or_else(theme_file, String::from);
+    let theme = a.opt("--theme").map(String::from).or_else(start::theme).unwrap_or("white".into());
     let mut ui = Ui::new(Backend::new(a.has("--demo")), &theme);
     let r = if a.has("--render") {
         render(&a, ui)
     } else {
-        glassine_window::run("Settings", "org.glassine.Settings", |w: Waker| {
+        glassine_window::run("Settings", "glassine-settings", |w: Waker| {
             ui.be.on_news(move || w.wake());
-            match a.0.first().map(String::as_str) {
-                Some("wifi-ask") if a.0.len() > 1 => ui.ask(&a.0[1], a.has("--eap"), a.opt("--uuid").map(String::from)),
-                Some(p) if ui::tabs().iter().any(|t| t.0 == p) || pages::parent(p).is_some() => ui.go(p),
-                _ => ui.go("wifi"),
+            // (the sample is its own program)
+            if !ui.be.demo && start::elsewhere(&a.0, ui.be.post()) {
+                std::process::exit(0);
             }
+            start::follow(ui.be.post());
+            ui.raise = start::token();
+            std::env::remove_var("XDG_ACTIVATION_TOKEN");
+            ui.open(&a.0, true);
             Settings { ui, hits: Vec::new(), pressed: None, z: 1.0 }
         }).map(|mut s| s.ui.close())
     };

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""live.py OUT PROGRAM measure|flow|hand|bt|acc WxH SCALE: both Settings in a headless sway.
+"""live.py OUT PROGRAM measure|flow|hand|bt|acc|start WxH SCALE: both Settings in a headless sway.
 measure: time from start to the first picture, pictures drawn while starting, memory with the page open.
 flow: the same taps and keys in both, a screenshot after each step, compared.
 hand: the Rust one alone: writing in the pen's area, and copying.
 bt: the Rust one on a small reader's light and radio, pairing with bluez.py's devices.
-acc: the Rust one adds an account of pim.py's, typed with im.c's input method and with keys."""
+acc: the Rust one adds an account of pim.py's, typed with im.c's input method and with keys.
+start: the Rust one's command line: page names, one window at a time, coming forward; and following the theme."""
 import json
 import os
 import re
@@ -88,7 +89,7 @@ try:
                              pictures=[x[1] for x in t], **{k + "_mb": round(statistics.median(x[k] for x in m), 1) for k in m[0]})
         json.dump(res, open("%s/measure-%s.json" % (out, mode), "w"), indent=1)
         print(mode, scale, json.dumps(res, indent=1))
-    elif what in ("hand", "bt", "acc"):
+    elif what in ("hand", "bt", "acc", "start"):
         import cairo
         import numpy as np
         w, h = (str(int(int(v) / float(scale))) for v in mode.split("x"))
@@ -134,6 +135,65 @@ try:
             return b
 
         here = os.path.dirname(os.path.abspath(__file__))
+        if what == "start":
+            b = bus("session")
+            tree = lambda: [(n["pid"], n["app_id"], n["focused"]) for n in walk(json.loads(msg("-t", "get_tree"))) if n.get("app_id")]  # noqa: E731
+
+            def walk(n):
+                yield n
+                for c in n["nodes"] + n["floating_nodes"]:
+                    yield from walk(c)
+
+            def again(*a):
+                t = time.monotonic()
+                r = subprocess.run(RS + list(a), env=env, timeout=5).returncode
+                t = time.monotonic() - t
+                time.sleep(.6)
+                return r, t
+
+            open(run + "/glassine-shell.theme", "w").write("white\n")
+            env["XDG_CONFIG_HOME"] = run + "/config-home"
+            home = env["XDG_CONFIG_HOME"] + "/glassine"
+            os.makedirs(home, exist_ok=True)
+            msg("focus_on_window_activation", "focus")       # (as the session has it)
+            p = subprocess.Popen(RS + ["clock"], env=dict(env, WAYLAND_DEBUG="client"), stderr=open(run + "/start.log", "w"))
+            time.sleep(1.2)
+            clock = shot("start-clock")
+            check([x[1] for x in tree()] == ["glassine-settings"], "the window's name is the one the shell knows: %s" % tree())
+            r = again("gestures")
+            first = shot("start-second")
+            check(r[0] == 0 and len(tree()) == 1 and differ(clock, first) is not None, "a second start turns the page of the first, in %d ms" % (r[1] * 1000))
+            again("nonsense")
+            check(differ(first, shot("start-same")) is None, "what isn't a page leaves it as it is")
+            again("app:org.example.Missing")
+            check(differ(first, shot("start-app")) is not None, "an app that isn't there: the list of apps")
+            again("wifi-ask", "Sample", "--uuid", "x")
+            shot("start-ask")
+            other = subprocess.Popen(RS + ["about", "--demo"], env=env)
+            time.sleep(1.2)
+            check(len(tree()) == 2 and [x[0] for x in tree() if x[2]] == [other.pid], "the sample is a program of its own")
+            msg("exec", " ".join(RS + ["time"]))            # (sway gives what it starts a token)
+            time.sleep(1)
+            check([x[0] for x in tree() if x[2]] == [p.pid], "a second start brings the window forward")
+            stop(other)
+            time.sleep(.5)
+            again("gestures")
+            before = shot("start-white")
+            open(run + "/glassine-shell.theme", "w").write("editorial\n")
+            time.sleep(1)
+            check(differ(before, shot("start-theme")) is not None, "another theme is shown at once")
+            before = shot("start-theme")
+            open(home + "/text-size", "w").write("150\n")
+            time.sleep(1)
+            check(differ(before, shot("start-text")) is not None, "so is another text size")
+            os.unlink(home + "/text-size")
+            stop(p)
+            p = subprocess.Popen(RS, env=env)
+            time.sleep(1.2)
+            check(p.poll() is None and len(tree()) == 1, "after it has ended it starts anew")
+            stop(p)
+            stop(b)
+            sys.exit(bad > 0)
         if what == "acc":
             b = bus("session")
             serve = lambda: subprocess.Popen(["python3", here + "/pim.py", run + "/pim.log"], env=env)  # noqa: E731

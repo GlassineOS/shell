@@ -233,6 +233,12 @@ const SHARED: &str = "/.config/glassine/app-shared-workspace";
 const ROTATION: Conf = Conf::new("/etc/glassine/rotation", "");
 
 impl Backend {
+    /// what the quick settings and other programs can change too
+    pub fn read_sizes(&mut self) {
+        self.display.text = glassine_ui::text_size_read(None);
+        self.display.autograph = glassine_ui::font_read(None) == FontChoice::Autograph;
+    }
+
     pub fn read_display(&mut self) {
         let turn = |s: Option<&str>| s.and_then(|v| v.parse::<i32>().ok()).unwrap_or(0).rem_euclid(360) / 90 * 90;
         let d = &mut self.display;
@@ -242,8 +248,8 @@ impl Backend {
         d.lock = turn(rot.next());
         d.now = turn(Some(&read("/run/glassine-rotation")));
         d.own_ws = !exists(home() + SHARED);
-        d.text = glassine_ui::text_size_read(None);
-        d.autograph = glassine_ui::font_read(None) == FontChoice::Autograph;
+        self.read_sizes();
+        let d = &mut self.display;
         d.has_autograph = glassine_ui::font_installed();
         d.kept = densities(&read(config("output-density")));
     }

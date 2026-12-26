@@ -4,6 +4,7 @@
 //! pixel; only what changed between two pictures is reported to the compositor, and nothing is
 //! when nothing did (on e-ink every report is a refresh). Touch is enough for everything.
 mod clipboard;
+mod front;
 mod pen;
 mod text;
 
@@ -39,7 +40,7 @@ use smithay_client_toolkit::{
         Shm, ShmHandler,
     },
 };
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use wayland_client::{
     delegate_noop,
     globals::{registry_queue_init, GlobalList},
@@ -84,6 +85,8 @@ pub trait App {
     /// where the pen writes on the picture drawn last (window units): there it gives strokes, not taps
     fn ink_area(&self) -> Option<(f64, f64, f64, f64)> { None }
     fn ink(&mut self, _: Ink) {}
+    /// comes forward, with the activation token of the one who asks
+    fn raise(&mut self) -> Option<String> { None }
     /// the field that is typed in, for an input method
     fn field(&self) -> Option<Field> { None }
     /// what an input method composed for it
@@ -157,6 +160,9 @@ struct State<A: App> {
     compositor: CompositorState,
     clipboard: clipboard::Clipboard,
     text: text::TextInput,
+    front: front::Front,
+    /// when a tap was handled whose answer is still to be drawn
+    tapped: Option<Instant>,
     tablets: pen::Tablets,
     ink: pen::InkArea,
     /// the stroke is ink
@@ -250,6 +256,7 @@ impl<A: App + 'static> State<A> {
             self.clipboard.copy(t, self.serial, &self.qh);
         }
         self.tell_field();
+        self.come_forward();
         if again {
             self.redraw();
         }
@@ -299,7 +306,12 @@ impl<A: App + 'static> State<A> {
             Some(o) => changed(o, &px[..len], stride),
         };
         self.sync_ink_area();
+        let tapped = self.tapped.take();
         let Some((dx, dy, dw, dh)) = part else { return };
+        // the answer to a tap is a whole new picture: the panel shows it at once, in one refresh
+        if !only_ink && tapped.is_some_and(|t| t.elapsed() < Duration::from_millis(150)) {
+            self.ink.page();
+        }
         let surface = self.window.wl_surface().clone();
         if let Some(v) = &self.viewport {
             v.set_destination(lw as i32, lh as i32);
@@ -313,6 +325,7 @@ impl<A: App + 'static> State<A> {
         surface.frame(&self.qh, surface.clone());
         (self.frame_pending, self.shown) = (true, Some(i));
         self.window.commit();
+        self.come_forward();
     }
 
     fn key(&mut self, e: KeyEvent) {
@@ -385,6 +398,7 @@ impl<A: App + 'static> State<A> {
                 self.redraw_ink();
             } else {
                 let again = self.app.release(p.0, p.1);
+                self.tapped = Some(Instant::now());
                 self.acted(again);
             }
         }
@@ -602,8 +616,10 @@ pub fn run<A: App + 'static>(title: &str, app_id: &str, make: impl FnOnce(Waker)
         serial: 0,
         clipboard: clipboard::Clipboard::new(DataDeviceManagerState::bind(&globals, &qh).ok()),
         text: text::TextInput::new(bind(&globals, &qh)),
+        front: front::Front::new(bind(&globals, &qh)),
+        tapped: None,
         tablets: pen::Tablets::new(bind(&globals, &qh)),
-        ink: pen::InkArea::new(bind(&globals, &qh), window.wl_surface(), &qh),
+        ink: pen::InkArea::new(globals.bind(&qh, 1..=4, ()).ok(), window.wl_surface(), &qh),
         writing: false,
         outputs: Vec::new(),
         compositor,

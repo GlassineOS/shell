@@ -9,7 +9,7 @@ use std::sync::{Mutex, OnceLock};
 pub type Res<T> = Result<T, String>;
 
 /// A connection is held on to: it would close with its last user, and the names and objects on it with it.
-fn connect(kind: BusType) -> Result<DBusConnection, glib::Error> {
+pub fn connect(kind: BusType) -> Result<DBusConnection, glib::Error> {
     static BUSES: [Mutex<Option<DBusConnection>>; 2] = [const { Mutex::new(None) }; 2];
     let mut at = BUSES[usize::from(kind == BusType::Session)].lock().unwrap_or_else(|e| e.into_inner());
     if let Some(b) = at.as_ref().filter(|b| !b.is_closed()) {
