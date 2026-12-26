@@ -837,8 +837,12 @@ static void light_hw(int br, int ct)
     } else if (st.lamp == LAMP_BRCT) {
         write_int(lamp_path("onyx_bl_ct", "brightness"), ct);
         write_int(lamp_path("onyx_bl_br", "brightness"), br);
-    } else if (st.lamp == LAMP_ONE)
-        write_int(lamp_path(lamp_dir, "brightness"), lamp_raw(br, read_int(lamp_path(lamp_dir, "max_brightness"), 1)));
+    } else if (st.lamp == LAMP_ONE) {
+        /* the value first: working it out needs lamp_path's buffers too, and C doesn't say
+         * which argument of a call comes first (on ARM it wrote to "scale") */
+        int v = lamp_raw(br, read_int(lamp_path(lamp_dir, "max_brightness"), 1));
+        write_int(lamp_path(lamp_dir, "brightness"), v);
+    }
 }
 
 /* a screen without paper's own contrast (display.conf kind=drm) can't be read with its light off */
