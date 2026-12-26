@@ -2,13 +2,17 @@
 //! What Settings shows: the page and what is typed and chosen on it. The pages change it through
 //! the functions here and the topics' in [`Backend`].
 use crate::backend::Backend;
-use crate::blocks::{act, Act};
+use crate::blocks::{act, Act, Part};
 use crate::wifi::{Login, Net, NetInfo};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fld { User, Pw }
+
+/// is a sheet waited on?
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Stage { #[default] Shown, /** a change is being worked out */ Wait }
 
 /// a question or a message over the page
 pub struct Sheet {
@@ -17,13 +21,21 @@ pub struct Sheet {
     /// shown large
     pub code: Option<String>,
     pub ok: Option<(String, Act)>,
+    /// "": without it
     pub cancel: &'static str,
+    /// what that button does, when it is more than to close
+    pub other: Option<Act>,
     pub on_cancel: Option<Act>,
+    pub icon: Option<&'static str>,
+    pub parts: Vec<Box<dyn Part>>,
+    /// a line over the buttons
+    pub size: String,
+    pub stage: Stage,
 }
 
 impl Sheet {
     pub fn new(title: impl Into<String>, body: impl Into<String>) -> Sheet {
-        Sheet { title: title.into(), body: body.into(), code: None, ok: None, cancel: "Cancel", on_cancel: None }
+        Sheet { title: title.into(), body: body.into(), code: None, ok: None, cancel: "Cancel", other: None, on_cancel: None, icon: None, parts: Vec::new(), size: String::new(), stage: Stage::Shown }
     }
     /// the button that does it; it closes the sheet first
     pub fn ok(self, label: &str, f: impl Fn(&mut Ui) + 'static) -> Sheet {
@@ -61,6 +73,12 @@ pub struct Ui {
     pub net: String,
     pub info: NetInfo,
     pub region: String,
+    pub app: String,
+    /// (app, setting) whose own control is shown though it has the default
+    pub own: HashSet<(String, &'static str)>,
+    pub pk: crate::pages::packages::State,
+    /// what was copied last
+    pub copied: String,
     pub pw: String,
     pub user: String,
     pub fld: Fld,
@@ -109,7 +127,7 @@ impl Ui {
     pub fn new(be: Backend, theme: &str) -> Ui {
         Ui {
             be, theme: theme.into(), text_size: 100, view: View::default(), page: String::new(), net: String::new(), info: NetInfo::default(),
-            region: String::new(), pw: String::new(), user: String::new(), fld: Fld::Pw, show_pw: false, asked: false, eap: false, uuid: None,
+            region: String::new(), app: String::new(), own: HashSet::new(), pk: Default::default(), copied: String::new(), pw: String::new(), user: String::new(), fld: Fld::Pw, show_pw: false, asked: false, eap: false, uuid: None,
             sheet: None, pick: None, auth: None, pp: HashMap::new(), tp: None, kfocus: None, osk: false,
         }
     }
@@ -124,7 +142,7 @@ impl Ui {
         match page {
             "pick" => self.pick.as_ref().map(|p| p.from.clone()),
             "admin-auth" => self.auth.as_ref().map(|a| topic(&a.back).into()),
-            _ => crate::pages::parent(page).map(String::from),
+            _ => crate::pages::packages::parent(self, page).or(crate::pages::parent(page)).map(String::from),
         }
     }
 
@@ -143,6 +161,7 @@ impl Ui {
         }
         self.page = page.into();
         (self.sheet, self.kfocus) = (None, None);
+        self.pk.kb &= page == "packages";
         match page {
             "wifi-new" => {
                 self.pw.clear();
@@ -207,9 +226,9 @@ impl Ui {
     // ---- the keys of a text field ----
 
     /// a drawn text field takes the keys
-    pub fn typing(&self) -> bool { self.sheet.is_none() && matches!(self.page.as_str(), "wifi-new" | "admin-auth") }
+    pub fn typing(&self) -> bool { self.sheet.is_none() && (matches!(self.page.as_str(), "wifi-new" | "admin-auth") || self.pk.kb) }
 
-    fn sync_osk(&mut self) {
+    pub fn sync_osk(&mut self) {
         let want = self.typing();
         if want != self.osk {
             self.osk = want;
@@ -224,7 +243,7 @@ impl Ui {
     }
 
     fn field(&mut self) -> &mut String {
-        if self.eap && self.fld == Fld::User { &mut self.user } else { &mut self.pw }
+        if self.pk.kb { &mut self.pk.q } else if self.eap && self.fld == Fld::User { &mut self.user } else { &mut self.pw }
     }
 
     pub fn typed(&mut self, s: &str) {
@@ -235,7 +254,9 @@ impl Ui {
     pub fn backspace(&mut self) { self.field().pop(); }
 
     pub fn enter(&mut self) {
-        if self.page == "admin-auth" {
+        if self.pk.kb {
+            self.pkg_search();
+        } else if self.page == "admin-auth" {
             self.auth_submit();
         } else if self.eap && self.fld == Fld::User {
             self.fld = Fld::Pw;

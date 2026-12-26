@@ -7,18 +7,25 @@
 //!                                              Python Settings: --page --theme --size WxH | --px WxH
 //!                                              --factor --density --text --pp --pw --user --ask --eap --pick --auth-err
 //!                                              --sheet forget-net|pair|error
+mod apps;
 mod backend;
 mod blocks;
 mod clock;
 mod css;
 mod dots;
 mod draw;
+mod eink;
+mod favourites;
+mod gestures;
 mod light;
+mod packages;
 mod pages;
 mod power;
 mod sound;
 mod sys;
+mod system;
 mod theme;
+mod typing;
 mod ui;
 mod wifi;
 
@@ -72,6 +79,7 @@ fn render(a: &Args, mut ui: Ui) -> Result<(), String> {
     let page = a.opt("--page").unwrap_or("wifi");
     ui.net = match page { "wifi-new" => "FRITZ!Box 7590 KL", "wifi-net" => "Pi-Home", _ => "" }.into();
     ui.region = "Europe".into();
+    ui.app = a.opt("--app").unwrap_or("Firefox ESR").into();
     ui.go(page);
     ui.news(true);
     if let Some(n) = a.num("--pp") {
@@ -83,6 +91,10 @@ fn render(a: &Args, mut ui: Ui) -> Result<(), String> {
         picture(&mut ui, &s, factor, glassine_ui::mm_per_px(factor, density));
         let open = pages::build(&mut ui).blocks.iter().filter_map(|b| b.pick()).find(|p| p.0 == key).ok_or("no such choice")?.1;
         open(&mut ui);
+    }
+    if let Some(p) = a.opt("--pk") {
+        pages::packages::preset(&mut ui, p);
+        ui.news(true);
     }
     if let Some(ssid) = a.opt("--ask") {
         ui.ask(ssid, a.has("--eap"), a.opt("--uuid").map(String::from));

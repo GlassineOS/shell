@@ -15,6 +15,10 @@ pub fn parent(page: &str) -> Option<&'static str> {
         "light-range" => "light",
         "time-zone" => "time",
         "time-city" => "time-zone",
+        "app" | "origins" | "packages" => "apps",
+        "render-apps" => "eink",
+        "kb-langs" | "kb-words" => "keyboard",
+        p if packages::is(p) => "packages",
         _ => return None,
     })
 }
@@ -30,6 +34,11 @@ pub fn short(page: &str) -> Option<&'static str> {
 
 macro_rules! add { ($b:ident, $($x:expr),+ $(,)?) => {{ $($b.push(Box::new($x));)+ }} }
 
+mod apps;
+pub mod packages;
+mod system;
+mod typing;
+
 /// the values of a stepper or segments, with their names
 fn opts<V: Copy>(o: &[(V, &str)]) -> Vec<(V, String)> { o.iter().map(|o| (o.0, o.1.into())).collect() }
 fn words(o: &[(&'static str, &str)]) -> Vec<(&'static str, String)> { opts(o) }
@@ -37,14 +46,14 @@ fn words(o: &[(&'static str, &str)]) -> Vec<(&'static str, String)> { opts(o) }
 fn known(o: &[(&'static str, &str)], v: &str) -> &'static str { o.iter().find(|o| o.0 == v).map_or("", |o| o.0) }
 
 /// A row with the current choice, which opens its options as a page.
-fn choice(ui: &Ui, label: &str, sub: &str, opts: &[[&'static str; 3]], cur: &str, key: &'static str, set: impl Fn(&mut Ui, &str) + 'static) -> Item {
+fn choice(ui: &Ui, title: &str, label: &str, sub: &str, opts: &[[&'static str; 3]], cur: &str, key: &'static str, set: impl Fn(&mut Ui, &str) + 'static) -> Item {
     let v = opts.iter().find(|o| o[0] == cur).map_or(cur, |o| o[1]).to_string();
     let row = if ui.view.cw < 360.0 {
         Item::new(label, if sub.is_empty() { v.clone() } else { format!("{sub}: {v}") })
     } else {
         Item::new(label, sub).val(v.clone())
     };
-    let (title, opts, cur, set) = (label.to_string(), opts.to_vec(), cur.to_string(), std::rc::Rc::new(set));
+    let (title, opts, cur, set) = (title.to_string(), opts.to_vec(), cur.to_string(), std::rc::Rc::new(set));
     Item { sum: Some(v), pick_key: Some(key), ..row.opens(move |ui| {
         ui.pick = Some(Pick { title: title.clone(), opts: opts.clone(), cur: cur.clone(), set: set.clone(), from: ui.page.clone() });
         ui.go("pick");
@@ -67,6 +76,18 @@ pub fn build(ui: &mut Ui) -> Page {
         "time" => time(ui, &mut b),
         "time-zone" => regions(ui, &mut b),
         "time-city" => cities(ui, &mut b),
+        "eink" => apps::eink(ui, &mut b),
+        "render-apps" => apps::drawing(ui, &mut b),
+        "origins" => apps::origins(&mut b),
+        "apps" => apps::apps(ui, &mut b),
+        "app" => apps::app(ui, &mut b),
+        "keyboard" => typing::keyboard(ui, &mut b),
+        "kb-langs" => typing::languages(ui, &mut b),
+        "kb-words" => typing::learned(ui, &mut b),
+        "gestures" => system::gestures(ui, &mut b),
+        "storage" => system::storage(ui, &mut b),
+        "about" => system::about(ui, &mut b),
+        p if packages::is(p) => return packages::build(ui, p),
         p => {
             add!(b, Note("This page is not ported yet.".into()));
             tabs().iter().find(|t| t.0 == p).map_or("Settings", |t| t.2).into()
@@ -284,7 +305,7 @@ fn power(ui: &Ui, b: &mut Blocks) -> String {
         add!(b, Note("This system image has no memory-speed control, so it always runs at full speed.".into()));
     }
     let cover = p.cover;
-    add!(b, Head::new("Buttons & cover", ""), choice(ui, "Power key", "A short press", KEYS, &p.key, "pkey", |ui, v| ui.be.set_power_key(v)),
+    add!(b, Head::new("Buttons & cover", ""), choice(ui, "Power key", "Power key", "A short press", KEYS, &p.key, "pkey", |ui, v| ui.be.set_power_key(v)),
         Toggle::new("Sleep when the cover closes", "", cover, move |ui| ui.be.set_cover(!cover)),
         Head::new("Timers", ""),
         Stepper::new("Sleep after", "Without a touch or key press",

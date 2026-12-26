@@ -33,6 +33,12 @@ pub struct Backend {
     pub light: crate::light::Light,
     pub power: crate::power::Power,
     pub clock: crate::clock::Clock,
+    pub eink: crate::eink::Eink,
+    pub apps: crate::apps::Apps,
+    pub packages: crate::packages::Packages,
+    pub typing: crate::typing::Typing,
+    pub gestures: crate::gestures::Gestures,
+    pub system: crate::system::System,
     post: Post,
     rx: Receiver<Option<News>>,
     running: usize,
@@ -43,11 +49,14 @@ impl Backend {
         let (tx, rx) = channel();
         let mut b = Backend {
             demo, wifi: Default::default(), sound: Default::default(), light: Default::default(), power: Default::default(),
-            clock: Default::default(), post: Post { tx, wake: Arc::new(|| {}) }, rx, running: 0,
+            clock: Default::default(), eink: Default::default(), apps: Default::default(), packages: crate::packages::Packages::new(),
+            typing: Default::default(), gestures: Default::default(), system: Default::default(), post: Post { tx, wake: Arc::new(|| {}) }, rx, running: 0,
         };
         if demo {
             (b.wifi, b.sound, b.light) = (crate::wifi::Wifi::sample(), crate::sound::Sound::sample(), crate::light::Light::sample());
             (b.power, b.clock) = (crate::power::Power::sample(), crate::clock::Clock::sample());
+            (b.eink, b.apps, b.packages) = (crate::eink::Eink::sample(), crate::apps::Apps::sample(), crate::packages::Packages::sample());
+            (b.typing, b.system) = (crate::typing::Typing::sample(), crate::system::System::sample());
         } else {
             b.read_local();
         }
@@ -83,6 +92,10 @@ impl Backend {
         self.light.read();
         self.power.read();
         self.clock.read();
+        self.eink.read();
+        self.typing.read();
+        self.gestures.read();
+        self.system.read();
     }
 
     /// a page opens or its Refresh is tapped: read again what it shows
@@ -94,6 +107,20 @@ impl Backend {
         match page.split('-').next() {
             Some("wifi") => self.scan_wifi(page == "wifi"),
             Some("sound") => self.read_sound(),
+            Some("apps" | "app" | "render" | "eink" | "origins") => self.apps.read(),
+            Some("packages" | "pkg") => self.ensure_packages(),
+            Some("keyboard" | "kb") => {
+                self.ensure_packages();
+                self.read_words();
+            }
+            Some("storage") => {
+                self.read_updates();
+                self.measure();
+            }
+            Some("about") => {
+                self.read_updates();
+                self.read_about();
+            }
             _ => {}
         }
     }

@@ -573,8 +573,8 @@ thread_local! {
 }
 
 /// an icon's picture n device px high, from the first of its names the icon themes have
-fn icon_surface(names: &[&str], n: i32) -> Option<Rc<ImageSurface>> {
-    let key = (names[0].to_string(), n);
+fn icon_surface(name: &str, names: &[&str], n: i32) -> Option<Rc<ImageSurface>> {
+    let key = (name.to_string(), n);
     if let Some(s) = KEPT.with(|k| k.borrow().get(&key).cloned()) {
         return s;
     }
@@ -592,12 +592,34 @@ fn icon_surface(names: &[&str], n: i32) -> Option<Rc<ImageSurface>> {
 /// a one-colour icon named as the design names it, centred on cx, cy. `scale`: the surface's device scale
 pub fn icon(cr: &Context, name: &str, sz: f64, cx: f64, cy: f64, col: &str, scale: f64) {
     let Some(c) = color(col) else { return };
-    let Some((_, fills, names)) = ICONS.iter().find(|i| i.0 == name) else { return };
+    let (mut sz, mut name) = (sz, name);
+    if ["check_circle", "pending", "error", "radio_button_unchecked"].contains(&name) {
+        // a ring around the glyph
+        src(cr, c);
+        cr.set_line_width((sz / 12.0).max(1.5));
+        cr.new_sub_path();
+        cr.arc(cx, cy, sz * 0.40, 0.0, 6.2832);
+        let _ = cr.stroke();
+        match name {
+            "radio_button_unchecked" => return,
+            "error" => {
+                let w = (sz / 11.0).max(1.5);
+                cr.rectangle(cx - w / 2.0, cy - sz * 0.22, w, sz * 0.27);
+                cr.rectangle(cx - w / 2.0, cy + sz * 0.12, w, w);
+                let _ = cr.fill();
+                return;
+            }
+            _ => (sz, name) = (sz * 0.6, if name == "check_circle" { "check" } else { name }),
+        }
+    }
+    // (an app's own icon is not in the list)
+    let own = [name];
+    let (fills, names) = ICONS.iter().find(|i| i.0 == name).map_or((0.86, &own[..]), |i| (i.1, i.2));
     let sz = (sz * fills).round_ties_even();
     if let Some(sn) = snap(cr) {
         let ds = device_scale(cr).0;
         let n = (sz * sn.s + 0.5).floor().max(1.0);
-        let Some(s) = icon_surface(names, n as i32) else { return };
+        let Some(s) = icon_surface(name, names, n as i32) else { return };
         let _ = cr.save();
         let (dx, dy) = cr.user_to_device(cx - sz / 2.0, cy - sz / 2.0);
         cr.identity_matrix();
@@ -607,7 +629,7 @@ pub fn icon(cr: &Context, name: &str, sz: f64, cx: f64, cy: f64, col: &str, scal
         let _ = cr.restore();
         return;
     }
-    let Some(s) = icon_surface(names, (sz * scale).round_ties_even() as i32) else { return };
+    let Some(s) = icon_surface(name, names, (sz * scale).round_ties_even() as i32) else { return };
     s.set_device_scale(scale, scale);
     src(cr, c);
     let _ = cr.mask_surface(&*s, cx - sz / 2.0, cy - sz / 2.0);

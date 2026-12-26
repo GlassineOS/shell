@@ -208,7 +208,10 @@ pub fn draw(ui: &mut Ui, cr: &Context, w: f64, h: f64, scale: f64, mm: f64) -> V
     let topic = ui.page.split('#').next().unwrap_or("").to_string();
     let (title, back) = match title {
         Some(t) => (t, Some((topic.clone(), pages::short(&topic).map_or(page.title, String::from)))),
-        None => (page.title, ui.parent(&topic).map(|p| (p.clone(), pages::short(p.split('#').next().unwrap_or("")).unwrap_or("Back").into()))),
+        None => (page.title, ui.parent(&topic).map(|p| {
+            let name = pages::packages::back(ui, &topic).or(pages::short(p.split('#').next().unwrap_or(""))).unwrap_or("Back");
+            (p.clone(), name.into())
+        })),
     };
     header(ui, c, &l, v, &title, back, card, pager.filter(|_| l.compact));
     let (x, mut y) = (cx + l.pad_x, cy + l.head_h + 2.0);
@@ -346,9 +349,17 @@ fn sheet(ui: &Ui, c: &mut Ctx, l: &Layout, card: Rect) {
     let (x0, iw) = (x + l.pad_x, w - 2.0 * l.pad_x);
     let mut yy = y + 24.0;
     let wrap = T { maxw: Some(iw), wrap: true, ..T::default() };
-    yy += c.txt(&sh.title, t.headFont, x0, yy, t.ink, T { caps: Some((t.headVar, "none")), ls: ls_em(t.headLs), ..wrap }).1 + 14.0;
+    let ix = if sh.icon.is_some() { 30.0 + 14.0 } else { 0.0 };
+    if let Some(i) = sh.icon {
+        c.icon(i, 30.0, x0 + 15.0, yy + 15.0, t.ink);
+    }
+    let th = c.txt(&sh.title, t.headFont, x0 + ix, yy, t.ink, T { caps: Some((t.headVar, "none")), ls: ls_em(t.headLs), maxw: Some(iw - ix), ..wrap }).1;
+    yy += th.max(if ix > 0.0 { 30.0 } else { 0.0 }) + 14.0;
     if !sh.body.is_empty() {
         yy += c.txt(&sh.body, t.dateFont, x0, yy, t.sub, wrap).1 + 14.0;
+    }
+    for p in &sh.parts {
+        yy += p.draw(c, x0, yy, iw) + 14.0;
     }
     if let Some(code) = &sh.code {
         let (tw, th) = c.m(code, t.bigFont, T::default());
@@ -362,7 +373,9 @@ fn sheet(ui: &Ui, c: &mut Ctx, l: &Layout, card: Rect) {
     if let Some((label, tap)) = &sh.ok {
         btns.push((pill(label.as_str(), 26.0, true), tap.clone(), true));
     }
-    btns.push((pill(sh.cancel, 24.0, false), act(Ui::close_sheet), false));
+    if !sh.cancel.is_empty() {
+        btns.push((pill(sh.cancel, 24.0, false), sh.other.clone().unwrap_or_else(|| act(Ui::close_sheet)), false));
+    }
     let (mut rows, mut used) = (vec![Vec::new()], 0.0);
     for b in btns {
         let bw = b.0.width(c).min(iw);
@@ -374,7 +387,12 @@ fn sheet(ui: &Ui, c: &mut Ctx, l: &Layout, card: Rect) {
         rows.last_mut().unwrap().push((b, bw));
     }
     let by = y + h - 1.5 - 20.0 - l.pill;
-    c.rule(x0, by - (rows.len() - 1) as f64 * (l.pill + 12.0) - 14.0, iw, t.sepSoft);
+    let top = by - (rows.len() - 1) as f64 * (l.pill + 12.0);
+    if !sh.size.is_empty() {
+        let f = "400 15px/1.3 'IBM Plex Mono',monospace";
+        c.txt(&sh.size, f, x0, top - 14.0 - 14.0 - c.m(&sh.size, f, T::default()).1, t.ink, T::default());
+    }
+    c.rule(x0, top - 14.0, iw, t.sepSoft);
     for (k, row) in rows.into_iter().enumerate() {
         let mut bx = x0 + iw;
         for ((p, tap, primary), bw) in row {

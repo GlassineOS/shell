@@ -1313,8 +1313,10 @@ def preset(ui, name):
             st._ask("install", "retroarch")
         elif name in ("install", "install-p2"):
             d.ack()
-            st.plan_pg = 1 if name == "install-p2" else 0
             st._ask("install", "retroarch")
+            if name == "install-p2":                        # (asking starts at the first page)
+                st.plan_pg = 1
+                st.show_plan(ui.sheet.plan)
         elif name in ("ok", "error"):
             d.plan("install", "retroarch", lambda p: setattr(d, "result", {"kind": name, "plan": p, "msg": ERR_DEMO}))
             if name == "ok":

@@ -5,6 +5,7 @@ use crate::css::{self, border_w, font_at, font_only, gh, ls_em, px, T};
 use crate::theme::Theme;
 use crate::ui::Ui;
 use cairo::Context;
+use std::borrow::Cow;
 use std::rc::Rc;
 
 pub type Rect = (f64, f64, f64, f64);
@@ -63,7 +64,7 @@ impl Ctx<'_> {
     fn sep(&self) -> f64 { border_w(self.t.sep) }
 }
 
-fn wrap<'a>(w: f64) -> T<'a> { T { maxw: Some(w), wrap: true, ..T::default() } }
+pub fn wrap<'a>(w: f64) -> T<'a> { T { maxw: Some(w), wrap: true, ..T::default() } }
 fn weight<'a>(w: Option<i32>) -> T<'a> { T { weight: w, ..T::default() } }
 fn right<'a>() -> T<'a> { T { align: 2, ..T::default() } }
 fn centred<'a>() -> T<'a> { T { align: 1, ..T::default() } }
@@ -136,6 +137,11 @@ pub trait Block {
 }
 
 pub type Blocks = Vec<Box<dyn Block>>;
+
+/// a part of a sheet; the height it took
+pub trait Part {
+    fn draw(&self, c: &mut Ctx, x: f64, y: f64, w: f64) -> f64;
+}
 
 // ---- a section's head ----
 
@@ -435,7 +441,7 @@ impl Dither {
     fn tile(&self, c: &Ctx, w: f64) -> (f64, f64, f64, usize) {
         let n = if w < 400.0 { 2 } else { self.opts.len() };
         let tw = (w - 8.0 - 8.0 * (n as f64 - 1.0)) / n as f64;
-        let ih = ((tw - 12.0) * 0.56).min(64.0).max(40.0);
+        let ih = ((tw - 12.0) * 0.56).clamp(40.0, 64.0);
         (tw, ih, 6.0 + ih + 6.0 + gh(22.0, c.t.rowFont) + 6.0, n)
     }
     fn tray(&self, c: &Ctx, w: f64) -> f64 {
@@ -520,7 +526,7 @@ impl Block for Radio {
 pub struct Item {
     pub label: String,
     pub sub: String,
-    pub icon: Option<&'static str>,
+    pub icon: Option<Cow<'static, str>>,
     pub tap: Option<Act>,
     pub val: Option<String>,
     /// the button's word; without `on_act` it is dimmed
@@ -549,7 +555,7 @@ struct ItemLay { x: f64, w: f64, val: f64, btn: f64, under: bool }
 
 impl Item {
     pub fn new(label: impl Into<String>, sub: impl Into<String>) -> Item { Item { label: label.into(), sub: sub.into(), min_h: 58.0, ..Item::default() } }
-    pub fn icon(self, i: &'static str) -> Item { Item { icon: Some(i), ..self } }
+    pub fn icon(self, i: impl Into<Cow<'static, str>>) -> Item { Item { icon: Some(i.into()), ..self } }
     pub fn val(self, v: impl Into<String>) -> Item { Item { val: Some(v.into()), ..self } }
     /// opens something: a chevron
     pub fn opens(self, f: impl Fn(&mut Ui) + 'static) -> Item { Item { chev: true, tap: Some(act(f)), ..self } }
@@ -574,7 +580,7 @@ impl Item {
         if self.val.is_some() {
             right -= val + 14.0;
         }
-        let x = match (self.icon, self.frame) { (None, _) => 0.0, (_, true) => 44.0 + 14.0, _ => 24.0 + 14.0 };
+        let x = match (&self.icon, self.frame) { (None, _) => 0.0, (_, true) => 44.0 + 14.0, _ => 24.0 + 14.0 };
         let Some(a) = &self.act else { return ItemLay { x, w: right - x, val, btn: 0.0, under: false } };
         let btn = c.m(a, c.t.btnFont, T::default()).0 + 52.0;
         if right - x - btn - 16.0 < 64.0 {
@@ -644,7 +650,7 @@ impl Block for Item {
         if let Some(v) = &self.val {
             c.txt(v, t.valFont, right, mid - self.vh(c, l.val) / 2.0, t.ink, T { align: 2, lh: Some(VAL), ..wrap(l.val) });
         }
-        if let Some(i) = self.icon {
+        if let Some(i) = &self.icon {
             if self.frame {
                 c.boxed((x, mid - 22.0, 44.0, 44.0), "10px", "", "", &format!("{}{}", t.keyline, t.ink));
                 c.icon(i, 24.0, x + 22.0, mid, t.ink);

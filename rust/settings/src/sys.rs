@@ -72,6 +72,13 @@ pub fn write(path: &str, text: &str) -> std::io::Result<()> {
     std::fs::write(path, text)
 }
 
+/// the same for a file others read at any time: it is replaced whole
+pub fn replace(path: &str, text: &str) -> std::io::Result<()> {
+    let tmp = format!("{path}.tmp");
+    write(&tmp, text)?;
+    std::fs::rename(tmp, path)
+}
+
 /// removes a file; one that is not there is fine
 pub fn remove(path: &str) -> std::io::Result<()> {
     match std::fs::remove_file(path) {
@@ -131,11 +138,51 @@ impl Conf {
                 let at = ls.iter().position(|l| !self.prefix.is_empty() && !l.is_empty() && !l.starts_with(['#', '@'])).unwrap_or(ls.len());
                 ls.insert(at, line);
             }
-        }, |_, _, _| Ok(()))
+        })
     }
 
-    /// `f` changes the lines, `check` may refuse (the lines before and after, was the file there)
-    pub fn edit(&self, f: impl FnOnce(&mut Vec<String>), check: impl FnOnce(&[String], &[String], bool) -> Result<(), String>) -> Result<(), String> {
+    pub fn unset(&self, keys: &[&str]) -> Result<(), String> { self.edit(|ls| ls.retain(|l| !keys.iter().any(|k| self.is(l, k)))) }
+
+    /// An app's line, `NAME key=value ...`: a value on it, or off it (None). A line without values goes.
+    pub fn set_word(&self, name: &str, key: &str, val: Option<&str>) -> Result<(), String> {
+        self.edit(|ls| {
+            let word = val.map(|v| format!("{key}={v}"));
+            let Some(i) = ls.iter().position(|l| l.split_whitespace().next() == Some(name)) else {
+                ls.extend(word.map(|w| format!("{name} {w}")));
+                return;
+            };
+            let mut t: Vec<&str> = ls[i].split_whitespace().filter(|t| t.split_once('=').is_none_or(|t| t.0 != key)).collect();
+            t.extend(word.as_deref());
+            if t.len() == 1 { drop(ls.remove(i)) } else { ls[i] = t.join(" ") }
+        })
+    }
+
+    /// the lines of the apps: name, values
+    pub fn words(&self) -> Vec<(String, Vec<(String, String)>)> {
+        self.text().lines().filter_map(|l| {
+            let mut t = l.split_whitespace();
+            let name = t.next().filter(|n| !n.starts_with(['#', '@']) && *n != "*")?;
+            Some((name.to_string(), t.map(|t| t.split_once('=').unwrap_or((t, ""))).map(|(k, v)| (k.into(), v.into())).collect()))
+        }).collect()
+    }
+
+    /// The globals and the `*` line of a file with app lines are never lost on the way: one that
+    /// reads empty is damaged, and is not built up again from an app's line alone.
+    fn guard(&self, old: &[String], new: &[String], was: bool) -> Result<(), String> {
+        let globals = |ls: &[String]| ls.iter().any(|l| l.starts_with(['#', '@']) || l.split_whitespace().next() == Some("*"));
+        if self.prefix.is_empty() {
+            Ok(())
+        } else if was && old.is_empty() {
+            Err(format!("{} is empty: not editing it (restore it first)", self.path))
+        } else if globals(old) && !globals(new) {
+            Err(format!("{}: the edit would drop every global and the '*' line: refused", self.path))
+        } else {
+            Ok(())
+        }
+    }
+
+    /// `f` changes the lines, under the lock
+    pub fn edit(&self, f: impl FnOnce(&mut Vec<String>)) -> Result<(), String> {
         let bad = |e: std::io::Error| format!("{}: {}", self.path, why(&e));
         let was = exists(self.path);
         let mut file = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(self.path).map_err(bad)?;
@@ -151,7 +198,7 @@ impl Conf {
         if new == old {
             return Ok(());
         }
-        check(&old, &new, was)?;
+        self.guard(&old, &new, was)?;
         let text = if new.is_empty() { String::new() } else { new.join("\n") + "\n" };
         if text.len() > data.len() {
             // SAFETY: as above. No room left: nothing has changed yet
@@ -178,6 +225,15 @@ mod tests {
         assert_eq!((c.get("b").as_deref(), c.int("a", 0), c.int("c", 7)), (Some("3"), 2, 7));
         c.set(&[("b", String::new())]).unwrap();
         assert_eq!(std::fs::read_to_string(p).unwrap(), "# note\n@a=2\n\n@b=\nfoot paint=a2\n");
+        c.set_word("foot", "motion", Some("always")).unwrap();
+        c.set_word("foot", "paint", None).unwrap();
+        c.set_word("luajit", "pages", Some("on")).unwrap();
+        assert_eq!(c.words(), [("foot".into(), vec![("motion".into(), "always".into())]), ("luajit".into(), vec![("pages".into(), "on".into())])]);
+        c.set_word("foot", "motion", None).unwrap();
+        c.unset(&["a", "b"]).unwrap();
+        assert_eq!(std::fs::read_to_string(p).unwrap(), "# note\n\nluajit pages=on\n");
+        std::fs::write(p, "").unwrap();
+        assert!(c.set_word("foot", "motion", Some("always")).is_err(), "a damaged file");
         std::fs::remove_file(p).unwrap();
     }
 

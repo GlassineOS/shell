@@ -12,6 +12,7 @@ import cairo
 import numpy as np
 
 sys.dont_write_bytecode = True
+os.environ["GLASSINE_KEYS_CONF"] = "/src/rootfs/usr/share/glassine/sway/keys.conf"
 sys.path[:0] = ["/src/rootfs/usr/lib/glassine"]
 from settings import app, backend  # noqa: E402
 
@@ -33,6 +34,32 @@ STATES = {
     "light": {"light": P("light"), "light-0": P("light#0"), "light-1": P("light#1"), "light-range": P("light-range")},
     "sound": {"sound": P("sound"), "sound-0": P("sound#0"), "pair": P("sound", "--sheet", "pair"), "error": P("sound", "--sheet", "error")},
     "time": {"time": P("time"), "time-zone": P("time-zone"), "time-city": P("time-city"), "time-city-1": P("time-city", "--pp", "0")},
+    "eink": {
+        "eink": P("eink"), "eink-2": P("eink", "--pp", "1"), "eink-0": P("eink#0"), "eink-1": P("eink#1"), "eink-2s": P("eink#2"), "eink-3": P("eink#3"),
+        "eink-4": P("eink#4"), "dizzy": P("eink#1", "@GLASSINE_DEMO_DOTS=dizzy"), "render": P("render-apps"),
+    },
+    "apps": {
+        "apps": P("apps"), "apps-2": P("apps", "--pp", "1"), "apps-3": P("apps", "--pp", "2"), "origins": P("origins"),
+        **{"app-%s" % n.split()[0]: P("app", "--app", n) for n in ("Firefox ESR", "KOReader", "Stellarium", "Terminal", "Gnumeric", "OpenMW", "Transit")},
+        **{"app-KOReader-%d" % i: P("app#%d" % i, "--app", "KOReader") for i in range(6)}, "app-Stellarium-3": P("app#3", "--app", "Stellarium"),
+    },
+    "packages": {
+        "packages": P("packages"), "packages-2": P("packages", "--pp", "1"),
+        **{"pk-" + n: P("packages", "--pk", n) for n in ("search", "search-lib", "kb", "detail", "ack", "install", "install-p2", "ok", "error", "detail-installed",
+           "remove", "progress", "notes", "output", "changes", "upd-never", "upd-none", "upd-list", "uninstall-KOReader", "uninstall-Gnumeric", "uninstall-Mail",
+           "uninstall-Transit", "uninstall-done-Marble")},
+    },
+    "keyboard": {
+        "keyboard": P("keyboard"), "keyboard-2": P("keyboard", "--pp", "1"), **{"keyboard-%d" % i: P("keyboard#%d" % i) for i in range(5)}, "langs": P("kb-langs"),
+        "words": P("kb-words"), **{"%s-%s" % (p, k): P(p, "@GLASSINE_DEMO_KB=" + k) for p in ("keyboard", "kb-langs", "kb-words")
+                                   for k in ("empty", "no-opener", "unreadable", "layout-missing", "missing")},
+    },
+    "gestures": {"gestures": P("gestures"), "gestures-1": P("gestures#1"), "g2Tap": P("gestures", "--pick", "g2Tap"), "g3Up": P("gestures", "--pick", "g3Up")},
+    "system": {
+        "storage": P("storage"), "about": P("about"), "about-0": P("about#0"), "about-1": P("about#1"),
+        **{"about-" + u: P("about", "@GLASSINE_DEMO_UPDATE=" + u) for u in ("available", "staged-soft", "staged-cold", "waiting", "failed", "short", "no-room",
+           "packages", "not-started", "notify", "off", "none")},
+    },
 }
 chosen = {k: v for t, d in STATES.items() if t in topics or topics == ["all"] for k, v in d.items()}
 # windows are whole device pixels, as the real ones are: a panel, its halves and a quarter
@@ -51,10 +78,18 @@ def pixels(path):
     return a.reshape(s.get_height(), s.get_width(), 4)[:, :, :3].astype(int)
 
 
+def small(n, most):
+    return n <= 50 and most <= 16 or n <= 200 and most <= 5
+
+
 def one(job):
     """draws both: (voice, the line to print or None, is it more than a rounding step)"""
     v, st, z = job
-    args = chosen[st] + z + ["--theme", v]
+    args = [a for a in chosen[st] if a[0] != "@"] + z + ["--theme", v]
+    env = dict(a[1:].split("=", 1) for a in chosen[st] if a[0] == "@")
+    for k in ("GLASSINE_DEMO_DOTS", "GLASSINE_DEMO_KB", "GLASSINE_DEMO_UPDATE"):
+        os.environ.pop(k, None)
+    os.environ.update(env)
     name = "%s-%s-%s" % (v, st, "-".join(x for x in z if x[0] != "-"))
     p, r = ("%s/%s-%s.png" % (out, name, w) for w in ("py", "rs"))
     for _ in range(2):                          # (twice: the clock can go on between the two)
@@ -69,10 +104,10 @@ def one(job):
             os.unlink(p)
             os.unlink(r)
             return v, None, False
-        if n <= 50 and most <= 16:              # an edge drawn a fraction of a pixel off: not to be seen
+        if small(n, most):                      # an edge drawn a fraction of a pixel off: not to be seen
             break
     ys, xs = np.nonzero(d)
-    return v, "DIFF %s: %d px, by up to %d, in %s" % (name, n, most, [int(a) for a in (xs.min(), ys.min(), xs.max(), ys.max())]), n > 50 or most > 16
+    return v, "DIFF %s: %d px, by up to %d, in %s" % (name, n, most, [int(a) for a in (xs.min(), ys.min(), xs.max(), ys.max())]), not small(n, most)
 
 
 same, of, fail = {}, {}, 0

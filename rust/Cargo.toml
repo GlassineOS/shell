@@ -7,7 +7,7 @@ version = "0.1.0"
 edition = "2021"
 license = "GPL-2.0-or-later"
 repository = "https://github.com/GlassineOS/shell"
-rust-version = "1.80"
+rust-version = "1.87"
 publish = false
 
 [profile.release]
