@@ -3032,7 +3032,7 @@ static char **launch_argv(const App *a, const char *arg)
  * list opens the Apps list) */
 #define SETTINGS_ID "org.glassine.Settings"   /* its desktop entry's name = its app id; the window says glassine-settings */
 static const char *const SETTINGS_TABS[] = { /* TOPICS */
-    "eink", "apps", "power", "appearance", "wifi", "sound", "light", "bt", "accounts", "keyboard", "gestures", "time",
+    "eink", "apps", "power", "appearance", "pen", "wifi", "sound", "light", "bt", "accounts", "keyboard", "gestures", "time",
     "storage", "about", NULL };
 static const char *const SETTINGS_SUBS[] = { /* START without TOPICS */
     "packages", "pkg-updates", "pkg-changes", "origins", "render-apps", "light-range", "time-zone", "bt-add", NULL };

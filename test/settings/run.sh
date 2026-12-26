@@ -24,7 +24,7 @@ size() { case $1 in full) echo 702x884 ;; column) echo 350x884 ;; row) echo 702x
 for t in ${THEMES:-white editorial stationery scrapbook}; do
     for w in ${WINS:-full column row quarter}; do
         n=$t; [ $w = full ] || n=$t-$w
-        for pg in ${PAGES:-wifi wifi-net wifi-new bt bt-dev bt-add sound light light-range eink render-apps apps origins app power keyboard kb-langs kb-words gestures appearance time time-zone time-city storage about admin-auth}; do
+        for pg in ${PAGES:-wifi wifi-net wifi-new bt bt-dev bt-add sound light light-range eink render-apps apps origins app power keyboard kb-langs kb-words gestures appearance pen time time-zone time-city storage about admin-auth}; do
             extra=; [ "$pg" = wifi-new ] && extra="--pw kranich"; [ "$pg" = admin-auth ] && extra="--pw secret --auth-err"
             python3 $S --demo --render /out/shots/$n-$pg.png --page $pg --theme $t --size $(size $w) $extra 2>/out/err.txt || { echo "FAIL $n $pg"; cat /out/err.txt; fail=1; }
         done
@@ -45,6 +45,16 @@ for t in ${THEMES:-white editorial stationery scrapbook}; do
     # glassine-nm-agent's deep link (wifi-ask SSID [--eap]): a refused WPA2 password, an 802.1X login
     python3 $S --demo --render /out/shots/$t-wifi-ask.png --page wifi --ask "FRITZ!Box 7590 KL" --pw kranich --theme $t 2>/out/err.txt || { echo "FAIL $t wifi-ask"; cat /out/err.txt; fail=1; }
     python3 $S --demo --render /out/shots/$t-wifi-ask-eap.png --page wifi --ask eduroam --eap --user sample@example.org --pw x --theme $t 2>/out/err.txt || { echo "FAIL $t wifi-ask-eap"; cat /out/err.txt; fail=1; }
+    # Pen (spec 023): each kind, the width at its ends, charcoal's softness and density, the nib's angles, every window
+    # size, with the try-out area written in (--try: a made-up scribble drawn by the shared painter)
+    for st in kind=pen,width=0.8 kind=pen,width=2 kind=brush,width=1.4 kind=brush,width=2 \
+              kind=charcoal,width=1.4,soft=20,density=100 kind=charcoal,width=1.4,soft=80,density=60 kind=charcoal,width=2,soft=50,density=30 \
+              kind=calligraphy,width=1.2,nib=20,angle=40 kind=calligraphy,width=1.8,nib=60,angle=120; do
+        for w in full column quarter; do
+            n=$t; [ $w = full ] || n=$t-$w
+            python3 $S --demo --render /out/shots/$n-pen-$(echo $st | tr -d '=,').png --page pen --pen $st --try --theme $t --size $(size $w) 2>/out/err.txt || { echo "FAIL $n pen $st"; cat /out/err.txt; fail=1; }
+        done
+    done
     # About > System update (spec 021) in each state
     for st in available staged-soft staged-cold checking waiting failed short no-room packages not-started notify off none; do
         GLASSINE_DEMO_UPDATE=$st python3 $S --demo --render /out/shots/$t-about-update-$st.png --page about --theme $t 2>/out/err.txt || { echo "FAIL $t about update $st"; cat /out/err.txt; fail=1; }
@@ -123,6 +133,7 @@ want=$(grep -c '^## ' $P/rootfs/usr/share/glassine/sway/keys.conf)
 [ "$n" = "$want" ] && [ "$n" -ge 15 ] && echo "ok   keyboard shortcuts: $n from keys.conf" || { echo "FAIL keyboard shortcuts: $n parsed, $want labels"; fail=1; }
 python3 /t/tab.py $P || fail=1
 python3 /t/files.py $P || fail=1
+python3 /t/pen.py $P || fail=1
 python3 /t/homeconf.py $P || fail=1
 python3 /t/outputs.py $P || fail=1
 TMPDIR=/tmp python3 /t/power.py $P || fail=1
@@ -140,9 +151,24 @@ python3 /t/updnotice.py $P || fail=1
 Xvfb :91 -screen 0 1872x1872x24 -nolisten tcp >/dev/null 2>&1 &
 xv=$!
 for i in $(seq 50); do [ -e /tmp/.X11-unix/X91 ] && break; sleep 0.2; done
-DISPLAY=:91 GDK_BACKEND=x11 GDK_SCALE=2 GDK_DPI_SCALE=1.5 timeout -s KILL 300 python3 /t/dpi.py $P 2>/out/err.txt || { fail=1; cat /out/err.txt; }
-DISPLAY=:91 GDK_BACKEND=x11 timeout -s KILL 120 python3 /t/accounts_im.py $P 2>/out/err.txt || { fail=1; cat /out/err.txt; }
+DISPLAY=:91 GDK_BACKEND=x11 GDK_SCALE=2 GDK_DPI_SCALE=1.5 GSK_RENDERER=cairo timeout -s KILL 300 python3 /t/dpi.py $P 2>/out/err.txt || { fail=1; cat /out/err.txt; }
+DISPLAY=:91 GDK_BACKEND=x11 GDK_SCALE=2 GDK_DPI_SCALE=1.5 timeout -s KILL 300 python3 /t/dpi_setup.py $P 2>/out/err.txt || { fail=1; cat /out/err.txt; }
+DISPLAY=:91 GDK_BACKEND=x11 GSK_RENDERER=cairo timeout -s KILL 120 python3 /t/accounts_im.py $P 2>/out/err.txt || { fail=1; cat /out/err.txt; }
+DISPLAY=:91 GDK_BACKEND=x11 GSK_RENDERER=cairo timeout -s KILL 120 python3 /t/pentray.py $P 2>/out/err.txt || { fail=1; cat /out/err.txt; }
 kill $xv 2>/dev/null
+# Settings on a fractional output scale (spec 024): a headless sway, the window drawn on the output's own pixels
+mkdir -p /tmp/xdg && chmod 700 /tmp/xdg
+frac() {        # frac MODE SCALE [report]; fractional.py takes REPO SHOT MODE SCALE
+    printf 'output HEADLESS-1 mode %s scale %s\n' "$1" "$2" > /tmp/sway.conf
+    rm -f /tmp/xdg/wayland-1 /tmp/xdg/wayland-1.lock
+    XDG_RUNTIME_DIR=/tmp/xdg WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman sway -c /tmp/sway.conf >/tmp/sway.log 2>&1 &
+    sw=$!
+    for i in $(seq 50); do [ -e /tmp/xdg/wayland-1 ] && break; sleep 0.2; done
+    XDG_RUNTIME_DIR=/tmp/xdg WAYLAND_DISPLAY=wayland-1 GDK_BACKEND=wayland GSK_RENDERER=cairo timeout -s KILL 180 python3 /t/fractional.py $P /out/fractional-$2.png "$1" "$2" ${3:-} 2>/out/err.txt || { fail=1; cat /out/err.txt; tail -5 /tmp/sway.log; }
+    kill $sw 2>/dev/null; wait $sw 2>/dev/null
+}
+frac 1872x1400 1.6
+frac 1872x1404 1.608333 report
 # Settings opened on the page Home asks for (glassine-shell launch org.glassine.Settings new updates)
 for t in ${THEMES:-white}; do
     python3 $S --demo --render /out/shots/$t-start-updates.png --page pkg-updates --theme $t 2>/out/err.txt || { echo "FAIL $t pkg-updates"; cat /out/err.txt; fail=1; }

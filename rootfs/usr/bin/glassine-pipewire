@@ -44,13 +44,37 @@ done
 /usr/bin/wireplumber &
 /usr/bin/pipewire-pulse &
 
+# the speaker sink's id, waiting up to $1 half-seconds
+sink_id() {
+    local i=0 id=
+    while [ $i -lt "$1" ]; do
+        id=$(wpctl status 2>/dev/null | sed -n '/Sinks:/,/Sources:/p' | grep -m1 'Speaker' | grep -o '[0-9]\+\.' | head -1 | tr -d .)
+        [ -n "$id" ] && { echo "$id"; return 0; }
+        sleep 0.5; i=$((i + 1))
+    done
+    return 1
+}
+
 # the sink, by name (up to 20 s: the ADSP and the card come late after boot)
-id=
-i=0
-while [ $i -lt 40 ]; do
-    id=$(wpctl status 2>/dev/null | sed -n '/Sinks:/,/Sources:/p' | grep -m1 'Speaker' | grep -o '[0-9]\+\.' | head -1 | tr -d .)
-    [ -n "$id" ] && break
-    sleep 0.5; i=$((i + 1))
+id=$(sink_id 40)
+# A sound card that is not ready when WirePlumber looks at it (it is there, but the
+# device's bring-up has not set it up yet: opening it fails) is dropped by WirePlumber
+# for good: no speaker and no microphone until WirePlumber starts again. So while a
+# card is there and WirePlumber lists no ALSA device, start WirePlumber again (this is
+# the session's own, with the session's environment), up to 6 times over 2 minutes.
+n=0
+while [ -z "$id" ] && [ $n -lt 6 ]; do
+    n=$((n + 1))
+    if grep -q '^ *[0-9]' /proc/asound/cards 2>/dev/null && ! wpctl status 2>/dev/null | grep -q '\[alsa'; then
+        echo "glassine-pipewire: WirePlumber has no sound card: starting it again ($n)" >&2
+        pkill -u "$(id -u)" -fx /usr/bin/wireplumber 2>/dev/null
+        i=0
+        while pgrep -u "$(id -u)" -fx /usr/bin/wireplumber >/dev/null && [ $i -lt 30 ]; do
+            sleep 0.1; i=$((i + 1))
+        done
+        /usr/bin/wireplumber &
+    fi
+    id=$(sink_id 40)
 done
 [ -n "$id" ] || { echo "glassine-pipewire: no speaker sink, volume not restored" >&2; exit 0; }
 # a few ms of silence into the speaker: its first run sets it up

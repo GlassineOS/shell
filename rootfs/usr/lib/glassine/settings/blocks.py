@@ -26,6 +26,7 @@ class Ctx:
         self.cr, self.t, self.scale = cr, t, scale
         self.hits = []
         self.narrow = self.short = False    # the window's layout (app.Layout)
+        self.tray = None                    # the Pen page's try-out area: (x, y, w, h) of the hole it left (penink.PenTray)
 
     def hit(self, x, y, w, h, fn):
         if fn:
