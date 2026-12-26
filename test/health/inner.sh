@@ -45,6 +45,11 @@ printf 'kind=drm\n' > /etc/glassine/display.conf
 ok "kind=drm, no panel daemon: healthy" "check"
 echo 'epd: DEAD LINK: GIVING UP' > /var/log/glassine-epdd-desktop.log
 ok "kind=drm: a panel link's log is not asked" "check"
+printf 'kind=epd\npanel=kernel\n' > /etc/glassine/display.conf
+ok "kind=epd with panel=kernel, no panel daemon: healthy" "check"
+printf 'kind=epd\n' > /etc/glassine/display.conf
+ok "kind=epd without that line: the panel daemon is asked for" "! check && says glassine-epdd-desktop"
+printf 'kind=drm\n' > /etc/glassine/display.conf
 stop /usr/bin/glassine-shell
 ok "kind=drm, the shell missing: unhealthy" "! check && says glassine-shell"
 rm -f /etc/glassine/display.conf

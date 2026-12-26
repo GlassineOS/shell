@@ -37,10 +37,25 @@ compositor's frames go. The system says which kind of display it has in
   calibration, and stay unmapped (sway's default: the whole layout) when the PC has no
   built-in screen.
 
+- **FR-006**: An e-ink panel the kernel drives (a small reader whose panel controller has a
+  kernel driver): `kind=epd` with a second line, `panel=kernel`. The look, and everything
+  else that asks for the kind, is the e-ink one. The session runs as in FR-002 and FR-003
+  (no panel daemon, the compositor's own backends, a health check that doesn't ask for the
+  daemon), but renders in software unless the person turned the GPU on. Touch and the pen
+  are mapped as on `kind=drm`, and to the only output when none has a built-in screen's
+  name: the kernel may call such a panel `Unknown-1`. Without the line, or with another
+  value, nothing changes; with `kind=drm` it says nothing.
+
+## Open
+
+- The Settings page of the panel daemon is still offered with `panel=kernel`, where there
+  is no daemon to talk to.
+
 ## Success criteria
 
 - **SC-001**: A test runs the session script with and without `kind=drm` and shows the
   difference of FR-002 and that the e-ink session is unchanged.
 - **SC-003**: The same test shows FR-005: the e-ink session's input configuration holds
   exactly the `EPD-1` mapping, a PC's none, and the mapping tool picks the built-in screen.
-- **SC-002**: The health check's test covers FR-003.
+- **SC-002**: The health check's test covers FR-003 and FR-006.
+- **SC-004**: The tests of SC-001 and SC-003 cover FR-006 too.
