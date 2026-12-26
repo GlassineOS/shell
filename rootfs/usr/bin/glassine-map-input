@@ -1,10 +1,15 @@
 #!/bin/sh
 # Maps touch and pen to the built-in panel of a PC (eDP-*, LVDS-*, DSI-*), so that with
 # an external monitor they stay on it. Without such an output (a desktop) nothing is
-# mapped: sway then spreads them over the layout, right for a single screen.
+# mapped: sway then spreads them over the layout, right for a single screen. An e-ink panel
+# the kernel drives (panel=kernel in /etc/glassine/display.conf) may have another name
+# (Unknown-1): there the only output is the panel.
 # Runs in sway (exec), again whenever the outputs change.
 apply() {
-    OUT=$(swaymsg -r -t get_outputs 2>/dev/null | grep -o '"name": *"[^"]*"' | sed 's/.*: *"\(.*\)"/\1/' | grep -E '^(eDP|LVDS|DSI)-' | head -n 1)
+    ALL=$(swaymsg -r -t get_outputs 2>/dev/null | grep -o '"name": *"[^"]*"' | sed 's/.*: *"\(.*\)"/\1/')
+    OUT=$(echo "$ALL" | grep -E '^(eDP|LVDS|DSI)-' | head -n 1)
+    [ -z "$OUT" ] && [ "$(echo "$ALL" | wc -l)" = 1 ] && grep -qsx panel=kernel /etc/glassine/display.conf &&
+        ! grep -qsx kind=drm /etc/glassine/display.conf && OUT=$ALL
     [ -n "$OUT" ] || return 0
     for T in touch tablet_tool; do
         swaymsg input type:$T map_to_output "$OUT" >/dev/null 2>&1

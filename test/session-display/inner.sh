@@ -46,6 +46,19 @@ ok "kind=drm: none of the panel's Mesa flags" "! grep -q 'FD_MESA_DEBUG' /tmp/sw
 ok "kind=drm: the session did not end by itself (no panel daemon to wait for)" "[ \$(wc -l < /tmp/sway.starts) = 1 ]"
 ok "kind=drm: no EPD-1 input mapping" "! grep -q EPD-1 $I"
 ok "kind=drm: the mapping tool runs from the input file" "grep -q '^exec /usr/bin/glassine-map-input$' $I"
+# an e-ink panel the kernel drives (FR-006)
+printf 'kind=epd\npanel=kernel\n' > /etc/glassine/display.conf
+run kernel
+ok "panel=kernel: no panel daemon" "[ ! -e /tmp/epdd.mark ]"
+ok "panel=kernel: sway runs once, with its own backends" "[ \$(wc -l < /tmp/sway.starts) = 1 ] && ! grep -q '^GLASSINE_EPD=' /tmp/sway.env && ! grep -q '^WLR_BACKENDS=' /tmp/sway.env"
+ok "panel=kernel: drawn in software" "grep -q '^WLR_RENDERER=pixman$' /tmp/sway.env"
+ok "panel=kernel: the mapping tool, no EPD-1" "grep -q '^exec /usr/bin/glassine-map-input$' $I && ! grep -q 'map_to_output EPD-1' $I"
+: > /etc/glassine/sway-gpu; run kernelgpu; rm /etc/glassine/sway-gpu
+ok "panel=kernel: the GPU once the person turned it on" "grep -q '^WLR_RENDERER=gles2$' /tmp/sway.env"
+printf 'kind=epd\npanel=other\n' > /etc/glassine/display.conf
+run other
+ok "panel= with another value: the panel daemon runs" "[ -e /tmp/epdd.mark ] && grep -q '^GLASSINE_EPD=1$' /tmp/sway.env"
+printf 'kind=drm\n' > /etc/glassine/display.conf
 # the mapping tool against a stand-in swaymsg: the built-in screen is picked beside an external one
 cat > /usr/bin/swaymsg <<'S'
 #!/bin/sh
@@ -60,4 +73,10 @@ ok "map-input: identity calibration" "grep -qx 'input type:touch calibration_mat
 sed -i 's/eDP-1/HDMI-A-2/' /usr/bin/swaymsg; sed -i 's/"HDMI-A-1"/"DP-1"/' /usr/bin/swaymsg; rm -f /tmp/swaymsg.log
 sh /o/usr/bin/glassine-map-input
 ok "map-input: no built-in screen, nothing mapped" "[ ! -s /tmp/swaymsg.log ]"
+one() { printf '#!/bin/sh\n[ "$1" = -m ] && exit 0\nif [ "$1" = -r ]; then printf "%s\\n"; exit 0; fi\necho "$@" >> /tmp/swaymsg.log\n' "$1" > /usr/bin/swaymsg; rm -f /tmp/swaymsg.log; sh /o/usr/bin/glassine-map-input; }
+U='\"name\": \"Unknown-1\"' E='\"name\": \"HDMI-A-1\"'
+one "$U"; ok "map-input: a PC's only screen without a built-in name stays unmapped" "[ ! -s /tmp/swaymsg.log ]"
+printf 'kind=epd\npanel=kernel\n' > /etc/glassine/display.conf
+one "$U"; ok "map-input: panel=kernel, the only output is the panel" "grep -qx 'input type:touch map_to_output Unknown-1' /tmp/swaymsg.log"
+one "$U\\n$E"; ok "map-input: panel=kernel with a second screen and no built-in name: nothing mapped" "[ ! -s /tmp/swaymsg.log ]"
 echo "$F failed"; [ $F = 0 ]
