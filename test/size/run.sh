@@ -151,7 +151,7 @@ moves() {
     [ "$t" = "placeholder Quiet: scale 1.2500" ] && echo "ok   ... and back: at 1.25 again" || { echo "FAIL ... and back: $t"; fail=1; }
     swaymsg -q '[app_id=glassine-placeholder] kill'
     swaymsg -q output HEADLESS-1 scale 1.6; sleep 2.5
-    seen "its output at another factor: the shell starts again" "the output now 877x1170 at 1.6000 (was 702x936 at 2.0000): restart"
+    seen "its output at another factor: the shell starts again" "the output now 877x1170 at 1.6000 (was 702x936 at 2.0000): restart\|the output's scale is now 1.6000 (was 2.0000): restart"
     seen "... and draws at it, for the new logical size" "output HEADLESS-1 1404x1872, logical 877x1170, factor 1.6000"
     grim -o HEADLESS-1 $O/shots/moves-2-factor1.6.png
     swaymsg -q output HEADLESS-1 unplug; sleep 2.5

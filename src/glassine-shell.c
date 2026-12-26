@@ -2002,7 +2002,8 @@ static void pwr_restart_sub(char *out, size_t len, const char *closes)
 /* ---- power ------------------------------------------------- */
 static void view_power(Gc *g)
 {
-    const double W = LW - 24 < 440 ? LW - 24 : 440, X = (LW - W) / 2, PX = 26, CW = W - 2 * PX;
+    const double PX = 26;
+    double W = LW - 24 < 440 ? LW - 24 : 440;
     double Y = LW > LH ? BH + 24 : 110;
     double th, mh, lh;
     const char *msg = "Open apps will be closed for restart and power off";
@@ -2019,17 +2020,26 @@ static void view_power(Gc *g)
     pwr_closes(closes, sizeof closes);
     pwr_restart_sub(rsub, sizeof rsub, closes);
     TFont sf = ui_font_px(&T->dateFont, 12), nf = ui_font_px(&T->nameFont, 15);
-    int tg[3], nt = 0;                  /* "Restart into": two columns, a third target on a row of its own */
+    int tg[3], nt = 0;                  /* "Restart into" */
     if (st.pwr_into & INTO_ANDROID) tg[nt++] = PWR_ROWS;
     if (st.pwr_into & INTO_RECOVERY) tg[nt++] = PWR_ROWS + 1;
     if (st.pwr_into & INTO_MENU) tg[nt++] = PWR_MENU;
-    const int trows = (nt + 1) / 2;
-    const double h_into = nt ? lh + 8 + trows * 64 + (trows - 1) * 10 + 18 : 0;
     double hh = th + 2 + mh + 10 + T->headRuleW;
     double rowH[PWR_NROW], h_rows = 0, H = 0;
     /* rows 68 high, or as low as their text (56 at least) where the card wouldn't fit
-     * between the bar and the bottom (a landscape screen with every row) */
-    for (double m = 68; m >= 56; m -= 12) {
+     * between the bar and the bottom (a landscape screen with every row). Where that is still
+     * too high, the card is wide: the rows in two columns, the targets on one line; else the
+     * targets have two columns, a third one a line of its own */
+    int wide = 0, tcol = 2;
+    for (double m = 68;; m -= 12) {
+        if (m < 56) {
+            if (wide || LW <= LH) break;
+            wide = 1; m = 68;
+            W = LW - 24 < 780 ? LW - 24 : 780;
+            tcol = nt > 2 ? 3 : 2;
+        }
+        const int trows = (nt + tcol - 1) / tcol;
+        const double h_into = nt ? lh + 8 + trows * 64 + (trows - 1) * 10 + 18 : 0;
         h_rows = 0;
         for (int r = 0; r < nr; r++) {
             const int i = rows[r];
@@ -2038,11 +2048,16 @@ static void view_power(Gc *g)
             ui_text_w(g, &T->dateFont, PWR[i].sub ? PWR[i].sub : rsub, &sh);
             double c = 6 + nh + 4 + sh + 6;
             rowH[r] = c > m ? c : m;
+            if (wide && r % 2) {        /* two of a line: the higher one's height */
+                h_rows -= rowH[r - 1];
+                if (rowH[r] > rowH[r - 1]) rowH[r - 1] = rowH[r]; else rowH[r] = rowH[r - 1];
+            }
             h_rows += rowH[r];
         }
         H = 20 + hh + 18 + h_rows + 18 + h_into + 48 + 22;
         if (H <= LH - 8 - (BH + 4)) break;
     }
+    const double X = (LW - W) / 2, CW = W - 2 * PX, RW = wide ? (CW - 20) / 2 : CW;
     if (Y + H > LH - 8) Y = LH - H - 8 > BH + 4 ? LH - H - 8 : BH + 4;   /* a landscape screen: up to the bar */
     card_frame(g, X, Y, W, H, ORN_PWR);
     double x0 = X + PX, y = Y + 20;
@@ -2053,31 +2068,31 @@ static void view_power(Gc *g)
     y += hh + 18;
     for (int r = 0; r < nr; r++) {
         const int i = rows[r];
-        double rh = rowH[r], cy = y + rh / 2, nh, sh;
+        double rh = rowH[r], cy = y + rh / 2, rx = x0 + (wide && r % 2 ? RW + 20 : 0), nh, sh;
         const Box *b = i == PWR_OFF ? &T->pwr : &T->btn;
         col fg = i == PWR_OFF ? T->pwrFg : T->ink;
-        ui_box(g, x0, cy - 24, 48, 48, b);
-        ui_icon(g, PWR[i].ic, 24, x0 + 24, cy, fg);
+        ui_box(g, rx, cy - 24, 48, 48, b);
+        ui_icon(g, PWR[i].ic, 24, rx + 24, cy, fg);
         const char *sub = PWR[i].sub ? PWR[i].sub : rsub;
         ui_text_w(g, &T->nameFont, PWR[i].name, &nh);
         ui_text_w(g, &T->dateFont, sub, &sh);
         double ty = cy - (nh + 4 + sh) / 2;
-        ui_text(g, &T->nameFont, PWR[i].name, x0 + 64, ty, 0, CW - 64, T->ink, NULL);
-        ui_text(g, &T->dateFont, sub, x0 + 64, ty + nh + 4, 0, CW - 64, T->sub, NULL);
-        ui_hline(g, x0, y + rh - T->sepW, CW, T->sepW, T->sepC, T->sepDashed);
-        hit(x0, y, CW, rh, A_P_ACT, i, 0);
-        y += rh;
+        ui_text(g, &T->nameFont, PWR[i].name, rx + 64, ty, 0, RW - 64, T->ink, NULL);
+        ui_text(g, &T->dateFont, sub, rx + 64, ty + nh + 4, 0, RW - 64, T->sub, NULL);
+        ui_hline(g, rx, y + rh - T->sepW, RW, T->sepW, T->sepC, T->sepDashed);
+        hit(rx, y, RW, rh, A_P_ACT, i, 0);
+        if (!wide || r % 2 || r == nr - 1) y += rh;
     }
     y += 18;
     if (nt) {
         lbl(g, "Restart into", x0, y, 0, T->lblC, NULL);
         y += lh + 8;
     }
-    double cw = (CW - 10) / 2;
+    double cw = (CW - (tcol - 1) * 10) / tcol;
     for (int k = 0; k < nt; k++) {
         const int i = tg[k];
-        double bx = x0 + (k % 2) * (cw + 10), nh, sh;
-        if (k && k % 2 == 0) y += 64 + 10;
+        double bx = x0 + (k % tcol) * (cw + 10), nh, sh;
+        if (k && k % tcol == 0) y += 64 + 10;
         ui_box(g, bx, y, cw, 64, &T->btn);
         ui_icon(g, PWR[i].ic, 22, bx + 12 + 11, y + 32, T->ink);
         ui_text_w(g, &nf, PWR[i].name, &nh);
