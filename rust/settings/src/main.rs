@@ -8,6 +8,7 @@
 //!                                              Python Settings: --page --theme --size WxH | --px WxH
 //!                                              --factor --density --text --pp --pw --user --ask --eap --pick --auth-err
 //!                                              --sheet forget-net|forget-dev|pair|error
+//!   glassine-setup, or: glassine-settings setup   the first-run setup (setup.rs)
 mod accounts;
 mod apps;
 mod backend;
@@ -28,6 +29,7 @@ mod packages;
 mod pages;
 mod pen;
 mod power;
+mod setup;
 mod sound;
 mod start;
 mod sys;
@@ -272,6 +274,14 @@ impl glassine_window::App for Settings {
 
 fn main() {
     let a = Args(std::env::args().skip(1).collect());
+    let called = std::env::args().next().unwrap_or_default();
+    if called.ends_with("glassine-setup") || a.0.first().is_some_and(|s| s == "setup") {
+        if let Err(e) = setup::main(&a) {
+            eprintln!("glassine-setup: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
     glassine_ui::init();
     let theme = a.opt("--theme").map(String::from).or_else(start::theme).unwrap_or("white".into());
     let mut ui = Ui::new(Backend::new(a.has("--demo")), &theme);

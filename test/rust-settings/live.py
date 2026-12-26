@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""live.py OUT PROGRAM measure|flow|hand|bt|acc|start WxH SCALE: both Settings in a headless sway.
+"""live.py OUT PROGRAM measure|flow|hand|bt|acc|start|setup WxH SCALE: both Settings in a headless sway.
 measure: time from start to the first picture, pictures drawn while starting, memory with the page open.
 flow: the same taps and keys in both, a screenshot after each step, compared.
 hand: the Rust one alone: writing in the pen's area, and copying.
 bt: the Rust one on a small reader's light and radio, pairing with bluez.py's devices.
 acc: the Rust one adds an account of pim.py's, typed with im.c's input method and with keys.
-start: the Rust one's command line: page names, one window at a time, coming forward; and following the theme."""
+start: the Rust one's command line: page names, one window at a time, coming forward; and following the theme.
+setup: the first-run setup, from nothing to the desktop account (first_run.py)."""
 import json
 import os
 import re
@@ -89,7 +90,7 @@ try:
                              pictures=[x[1] for x in t], **{k + "_mb": round(statistics.median(x[k] for x in m), 1) for k in m[0]})
         json.dump(res, open("%s/measure-%s.json" % (out, mode), "w"), indent=1)
         print(mode, scale, json.dumps(res, indent=1))
-    elif what in ("hand", "bt", "acc", "start"):
+    elif what in ("hand", "bt", "acc", "start", "setup"):
         import cairo
         import numpy as np
         w, h = (str(int(int(v) / float(scale))) for v in mode.split("x"))
@@ -135,6 +136,16 @@ try:
             return b
 
         here = os.path.dirname(os.path.abspath(__file__))
+        if what == "setup":
+            import first_run
+
+            def windows(n=None):
+                n = n or json.loads(msg("-t", "get_tree"))
+                me = [(n["app_id"], n["rect"]["width"], n["rect"]["height"])] if n.get("app_id") else []
+                return me + [x for c in n["nodes"] + n["floating_nodes"] for x in windows(c)]
+
+            first_run.go(prog, env, windows, do, shot, differ, check, stop)
+            sys.exit(bad > 0)
         if what == "start":
             b = bus("session")
             tree = lambda: [(n["pid"], n["app_id"], n["focused"]) for n in walk(json.loads(msg("-t", "get_tree"))) if n.get("app_id")]  # noqa: E731

@@ -14,9 +14,14 @@ import numpy as np
 sys.dont_write_bytecode = True
 os.environ["GLASSINE_KEYS_CONF"] = "/src/rootfs/usr/share/glassine/sway/keys.conf"
 sys.path[:0] = ["/src/rootfs/usr/lib/glassine"]
-from settings import app, backend  # noqa: E402
-
 out, prog, topics, voices = sys.argv[1], sys.argv[2], sys.argv[3].split(","), sys.argv[4:]
+# the first-run setup is a topic by itself, not in "all": it needs GTK 3 where Settings needs 4
+SETUP = topics[0].startswith("setup")
+if SETUP:
+    from setup import app, backend  # noqa: E402
+else:
+    from settings import app, backend  # noqa: E402
+prog = [prog, "setup"] if SETUP else [prog]
 os.makedirs(out, exist_ok=True)
 P = lambda *a: ["--page", *a]  # noqa: E731
 STATES = {
@@ -81,6 +86,17 @@ STATES = {
            "packages", "not-started", "notify", "off", "none")},
     },
 }
+if SETUP:
+    S = lambda *a: ["--step", *a]  # noqa: E731
+    STATES = {"setup": {
+        **{"setup-" + n: S(n) for n in ("welcome", "look", "location", "keyboard", "network", "account", "software", "review", "installing", "done")},
+        **{"setup-big-" + n: S(n, "--big") for n in ("welcome", "look", "location", "account", "software", "review")},
+        **{"setup-end-" + n: S(n, "--scroll", "9999") for n in ("look", "location", "account", "software")},
+        **{"setup-keys-" + n: S("keyboard", "--layout", n) for n in ("en-us", "fr", "no")},
+        "setup-joined": S("network", "--joined", "Fernweh"), "setup-joined-review": S("review", "--joined", "Fernweh"), "setup-none": S("review", "--packs", ""),
+        "setup-ui-size": S("look", "--ui-size", "120"),
+        "setup-reset": S("software", "@GLASSINE_SETUP_DEMO_NEEDS=network,software"), "setup-reset-review": S("review", "@GLASSINE_SETUP_DEMO_NEEDS=system"),
+    }}
 # (a topic can also be one picture's name)
 chosen = {k: v for t, d in STATES.items() for k, v in d.items() if t in topics or k in topics or topics == ["all"]}
 # windows are whole device pixels, as the real ones are: a panel, its halves and a quarter
@@ -89,8 +105,12 @@ SIZES = [["--px", "%dx%d" % (w * f + .5, h * f + .5), "--factor", "%g" % f] for 
 # a 6 inch reader of 300 dpi, both ways up, and larger text with the minimums on
 SIZES += [["--px", s, "--factor", "2.645", "--density", "11.81"] for s in ("1072x1448", "1448x1072")]
 SIZES += [["--size", "702x884", "--factor", "2", "--density", "8.93", "--text", t] for t in ("100", "130", "150")]
+if SETUP:                                      # always the whole screen
+    SIZES = [["--px", s, "--factor", f] for s, f in (("702x936", "1"), ("1404x1872", "2"), ("1872x1404", "2"), ("1280x800", "1"), ("1128x1504", "1.6"))]
+    SIZES += [["--px", s, "--factor", "2.645", "--density", "11.81"] for s in ("1072x1448", "1448x1072")]
+    SIZES += [["--px", "1404x1872", "--factor", "2", "--density", "8.93", "--text", t] for t in ("100", "130")] + [["--px", "1872x1404", "--factor", "2.4", "--density", "8.93"]]
 if os.environ.get("GLASSINE_UI_SCHEME") == "paper":
-    SIZES = [SIZES[i] for i in (0, 5, 10, 12)]
+    SIZES = [SIZES[i] for i in ((0, 4, 6, 8) if SETUP else (0, 5, 10, 12))]
 
 
 def pixels(path):
@@ -106,16 +126,16 @@ def small(n, most):
 def one(job):
     """draws both: (voice, the line to print or None, is it more than a rounding step)"""
     v, st, z = job
-    args = [a for a in chosen[st] if a[0] != "@"] + z + ["--theme", v]
-    env = dict(a[1:].split("=", 1) for a in chosen[st] if a[0] == "@")
-    for k in ("GLASSINE_DEMO_DOTS", "GLASSINE_DEMO_KB", "GLASSINE_DEMO_UPDATE", "GLASSINE_DEMO_SCREEN"):
+    args = [a for a in chosen[st] if a[:1] != "@"] + z + ["--theme", v]
+    env = dict(a[1:].split("=", 1) for a in chosen[st] if a[:1] == "@")
+    for k in ("GLASSINE_DEMO_DOTS", "GLASSINE_DEMO_KB", "GLASSINE_DEMO_UPDATE", "GLASSINE_DEMO_SCREEN", "GLASSINE_SETUP_DEMO_NEEDS"):
         os.environ.pop(k, None)
     os.environ.update(env)
     name = "%s-%s-%s" % (v, st, "-".join(x for x in z if x[0] != "-"))
     p, r = ("%s/%s-%s.png" % (out, name, w) for w in ("py", "rs"))
     for _ in range(2):                          # (twice: the clock can go on between the two)
         app.render(["--render", p] + args, backend.Demo())
-        subprocess.run([prog, "--demo", "--render", r] + args, check=True)
+        subprocess.run(prog + ["--demo", "--render", r] + args, check=True)
         x, y = pixels(p), pixels(r)
         if x.shape != y.shape:
             return v, "DIFF %s: %s and %s" % (name, x.shape, y.shape), True

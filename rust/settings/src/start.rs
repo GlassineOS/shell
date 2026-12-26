@@ -93,23 +93,24 @@ pub fn theme() -> Option<String> { Some(crate::sys::read(theme_file())).filter(|
 /// The theme, and the sizes and the font the person chose, also in the quick settings: a change is
 /// drawn once.
 pub fn follow(post: Post) {
+    let config = std::env::var("XDG_CONFIG_HOME").unwrap_or_else(|_| crate::sys::home() + "/.config") + "/glassine/";
+    let sizes = ["text-size", "font", "ui-size"].map(|f| PathBuf::from(config.clone() + f));
+    let scale = glassine_ui::output_scale_file().map(PathBuf::from);
+    watch(sizes.into_iter().chain(scale).chain([theme_file()]).collect(), move |f| if f != theme_file() {
+        post.send(|ui| ui.be.read_sizes());
+    } else if let Some(t) = theme() {
+        post.send(|ui| ui.theme = t);
+    });
+}
+
+/// calls f, on the bus loop's thread, when one of the files changes
+pub fn watch(files: Vec<PathBuf>, f: impl Fn(&std::path::Path) + Clone + Send + 'static) {
     thread_local!(static KEPT: RefCell<Vec<FileMonitor>> = const { RefCell::new(vec![]) });
-    bus::on_loop(move || {
-        let config = std::env::var("XDG_CONFIG_HOME").unwrap_or_else(|_| crate::sys::home() + "/.config") + "/glassine/";
-        let sizes = ["text-size", "font", "ui-size"].map(|f| PathBuf::from(config.clone() + f));
-        let scale = glassine_ui::output_scale_file().map(PathBuf::from);
-        for (f, is_theme) in sizes.into_iter().chain(scale).map(|f| (f, false)).chain([(theme_file(), true)]) {
-            let Ok(m) = gio::File::for_path(&f).monitor_file(FileMonitorFlags::NONE, Cancellable::NONE) else { continue };
-            let post = post.clone();
-            m.connect_changed(move |_, _, _, _| if is_theme {
-                if let Some(t) = theme() {
-                    post.send(|ui| ui.theme = t);
-                }
-            } else {
-                post.send(|ui| ui.be.read_sizes());
-            });
-            KEPT.with_borrow_mut(|k| k.push(m));
-        }
+    bus::on_loop(move || for path in files {
+        let Ok(m) = gio::File::for_path(&path).monitor_file(FileMonitorFlags::NONE, Cancellable::NONE) else { continue };
+        let f = f.clone();
+        m.connect_changed(move |_, _, _, _| f(&path));
+        KEPT.with_borrow_mut(|k| k.push(m));
     });
 }
 

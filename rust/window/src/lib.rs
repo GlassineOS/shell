@@ -75,6 +75,14 @@ pub trait App {
     /// a finger, the pen or the pointer went down at x, y (window units)
     fn press(&mut self, x: f64, y: f64);
     fn release(&mut self, x: f64, y: f64) -> bool;
+    /// what went down is now at x, y
+    fn drag(&mut self, _x: f64, _y: f64) -> bool { false }
+    /// the wheel or two fingers, window units down
+    fn wheel(&mut self, _down: f64) -> bool { false }
+    /// asks for the whole screen
+    fn fullscreen(&self) -> bool { false }
+    /// the program is done: the window closes
+    fn done(&self) -> bool { false }
     fn key(&mut self, k: Key) -> bool;
     /// [`Waker::wake`] was called
     fn wake(&mut self) -> bool;
@@ -257,6 +265,7 @@ impl<A: App + 'static> State<A> {
         }
         self.tell_field();
         self.come_forward();
+        self.exit |= self.app.done();
         if again {
             self.redraw();
         }
@@ -387,6 +396,8 @@ impl<A: App + 'static> State<A> {
             if self.writing {
                 self.app.ink(Ink::Move(p.0, p.1, pressure));
                 self.redraw_ink();
+            } else if self.app.drag(p.0, p.1) {
+                self.redraw();
             }
         }
     }
@@ -536,6 +547,7 @@ impl<A: App + 'static> PointerHandler for State<A> {
                 }
                 PointerEventKind::Motion { .. } => self.moved(-1, e.position),
                 PointerEventKind::Release { button: LEFT, .. } => self.up(-1),
+                PointerEventKind::Axis { vertical, .. } if vertical.absolute != 0.0 && self.app.wheel(vertical.absolute) => self.redraw(),
                 _ => {}
             }
         }
@@ -657,6 +669,9 @@ pub fn run<A: App + 'static>(title: &str, app_id: &str, make: impl FnOnce(Waker)
         s.tablets.seat(&seat, &qh);
     }
     s.tell_outputs();
+    if s.app.fullscreen() {
+        s.window.set_fullscreen(None);
+    }
     s.window.commit();
     WaylandSource::new(conn, queue).insert(handle).map_err(|e| e.to_string())?;
     while !s.exit {

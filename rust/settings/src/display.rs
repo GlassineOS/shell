@@ -54,9 +54,9 @@ pub struct Display {
     /// degrees
     pub lock: i32,
     pub now: i32,
-    kept: HashMap<String, f64>,
-    monitors: Option<Vec<Monitor>>,
-    here: Option<(i64, i64)>,
+    pub kept: HashMap<String, f64>,
+    pub monitors: Option<Vec<Monitor>>,
+    pub here: Option<(i64, i64)>,
 }
 
 impl Default for Display {
@@ -65,7 +65,7 @@ impl Default for Display {
     }
 }
 
-fn config(name: &str) -> String {
+pub fn config(name: &str) -> String {
     let d = std::env::var("XDG_CONFIG_HOME").ok().filter(|d| !d.is_empty()).unwrap_or(home() + "/.config");
     format!("{d}/glassine/{name}")
 }
@@ -123,7 +123,7 @@ pub fn ruler(density: f64, scale: f64, avail: f64) -> (f64, f64, bool) {
 }
 
 /// the kept densities: DENSITY KEY; of two lines for one display the later counts
-fn densities(text: &str) -> HashMap<String, f64> {
+pub fn densities(text: &str) -> HashMap<String, f64> {
     text.lines().filter(|l| !l.trim_start().starts_with('#')).filter_map(|l| {
         let (v, k) = l.trim().split_once(' ')?;
         let v: f64 = v.parse().ok()?;
@@ -142,6 +142,14 @@ fn with_density(text: &str, key: &str, v: Option<f64>) -> String {
 }
 
 impl Screen {
+    /// another interface size: with a line of the session's, the session answers with the new factor
+    pub fn resize(&mut self, percent: i32) {
+        self.percent = percent;
+        if !self.applied {
+            self.factor = glassine_ui::factor(self.density, percent);
+        }
+    }
+
     pub fn dens_text(&self) -> String {
         match self.source {
             DensitySource::Fallback => "not measured".into(),
@@ -168,7 +176,19 @@ impl Screen {
     }
 }
 
+/// sway's outputs
+pub fn outputs() -> Vec<Value> {
+    let (rc, out, _) = run(&["swaymsg", "-r", "-t", "get_outputs"], 3);
+    if rc == 0 { serde_json::from_str(&out).unwrap_or_default() } else { Vec::new() }
+}
+
 impl Display {
+    /// the displays, at the sizes that are kept for them
+    pub fn read(&mut self, outs: &[Value]) {
+        let sizes = outs.iter().map(key).map(|k| (k.clone(), glassine_ui::size_read(None, &k))).collect();
+        self.list(outs, &sizes);
+    }
+
     pub fn sample() -> Display {
         let panel = serde_json::json!({"name": "EPD-1", "make": "Glassine", "model": "Panel", "serial": "Unknown", "scale": 2.0, "rect": {"x": 0, "y": 0, "width": 702, "height": 936}});
         let paper = |x| Monitor { at: (x, 0), mm: (157.0, 209.0) };
@@ -260,12 +280,8 @@ impl Backend {
             return;
         }
         self.bg(|post| {
-            let (rc, out, _) = run(&["swaymsg", "-r", "-t", "get_outputs"], 3);
-            let outs: Vec<Value> = if rc == 0 { serde_json::from_str(&out).unwrap_or_default() } else { Vec::new() };
-            post.send(move |ui| {
-                let sizes = outs.iter().map(key).map(|k| (k.clone(), glassine_ui::size_read(None, &k))).collect();
-                ui.be.display.list(&outs, &sizes);
-            });
+            let outs = outputs();
+            post.send(move |ui| ui.be.display.read(&outs));
         });
     }
 
@@ -296,10 +312,7 @@ impl Backend {
         let r = if self.demo { Ok(()) } else { glassine_ui::size_write(None, key, percent).map_err(|e| e.to_string()) };
         let ok = self.kept("Interface size", "size", r);
         for s in self.display.screens.iter_mut().filter(|s| ok && s.key == key) {
-            s.percent = percent;
-            if !s.applied {
-                s.factor = glassine_ui::factor(s.density, percent);
-            }
+            s.resize(percent);
         }
         ok
     }

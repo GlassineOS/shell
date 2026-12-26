@@ -166,7 +166,7 @@ pub fn font_at(f: &str, size: &str) -> String {
 }
 
 /// a number as the design's strings hold it: six digits
-fn six(v: f64) -> f64 { format!("{v:.5e}").parse().unwrap_or(v) }
+pub fn six(v: f64) -> f64 { format!("{v:.5e}").parse().unwrap_or(v) }
 
 pub fn font_px(f: &str) -> f64 { spec(f).px }
 
@@ -240,7 +240,7 @@ fn src(cr: &Context, c: Rgba) {
     cr.set_source_rgba(c.0, c.1, c.2, c.3);
 }
 
-fn rrect(cr: &Context, x: f64, y: f64, w: f64, h: f64, r: [f64; 4]) {
+pub fn rrect(cr: &Context, x: f64, y: f64, w: f64, h: f64, r: [f64; 4]) {
     let c = |v: f64| if w > 0.0 && h > 0.0 { v.min(w / 2.0).min(h / 2.0).max(0.0) } else { 0.0 };
     let [tl, tr, br, bl] = r.map(c);
     cr.new_sub_path();
@@ -638,6 +638,22 @@ fn icon_surface(name: &str, names: &[&str], n: i32) -> Option<Rc<ImageSurface>> 
 pub fn icon(cr: &Context, name: &str, sz: f64, cx: f64, cy: f64, col: &str, scale: f64) {
     let Some(c) = color(col) else { return };
     let (mut sz, mut name) = (sz, name);
+    if let "arrow_forward" | "arrow_back" = name {
+        // the icon themes only have chevrons
+        let (d, h, w) = (if name == "arrow_forward" { 1.0 } else { -1.0 }, sz * 0.31, sz * 0.27);
+        let _ = cr.save();
+        src(cr, c);
+        cr.set_line_width((sz / 11.0).max(1.5));
+        cr.set_line_cap(cairo::LineCap::Square);
+        cr.move_to(cx - d * h, cy);
+        cr.line_to(cx + d * h, cy);
+        cr.move_to(cx + d * (h - w), cy - w);
+        cr.line_to(cx + d * h, cy);
+        cr.line_to(cx + d * (h - w), cy + w);
+        let _ = cr.stroke();
+        let _ = cr.restore();
+        return;
+    }
     if ["check_circle", "pending", "error", "radio_button_unchecked"].contains(&name) {
         // a ring around the glyph
         src(cr, c);

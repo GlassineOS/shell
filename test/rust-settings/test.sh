@@ -1,12 +1,13 @@
 #!/bin/sh
 # The trial of specs/025-rust-settings: builds the Rust Settings and holds it against the Python one.
-# test.sh [compare|flow|hand|bt|acc|start|measure ...] (all without an argument; measure runs alone, after the others)
-#   compare  every page: four voices, 17 windows in greys, four in colour
+# test.sh [compare|flow|hand|bt|acc|start|setup|measure ...] (all without an argument; measure runs alone, after the others)
+#   compare  every page: four voices, 17 windows in greys, four in colour; and every step of the setup
 #   flow     the same taps and keys in both windows, with sample data and a stand-in nmcli
 #   hand     writing in the pen's area, and copying
 #   bt       one light and a radio: pairing with a stand-in for BlueZ
 #   acc      adding an account of a stand-in service, typed with a stand-in input method
 #   start    the command line: one window at a time; following the theme and the text size
+#   setup    the first-run setup from nothing to the desktop account, in a container of its own
 #   measure  time to the first picture and memory, on a tablet's and a reader's screen
 # Everything is kept in rust/target/trial; the pictures that differ are in its cmp/ and live/.
 set -eu
@@ -14,14 +15,15 @@ D=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$D/../.." && pwd)
 N=$REPO/rust/target/trial
 UI=$(sh "$REPO/test/ui.sh")
-WHAT=${*:-compare flow hand bt acc start measure}
+WHAT=${*:-compare flow hand bt acc start setup measure}
 mkdir -p "$N/home/.local/share/fonts" "$N/home/.local/share/icons" "$N/live"
 IMG=$(docker build -q "$D")
 [ -d "$N/ui" ] && [ "$(git -C "$N/ui" rev-parse HEAD)" = "$(git -C "$UI" rev-parse HEAD)" ] || { rm -rf "$N/ui"; cp -r "$UI" "$N/ui"; }
 [ "$(ls "$N/home/.local/share/fonts" | wc -l)" -ge 8 ] || sh "$REPO/fonts/fetch-fonts.sh" "$N/home/.local/share/fonts"
 cp -r "$REPO/rootfs/usr/share/icons/glassine-mono" "$N/home/.local/share/icons/"
+ME=$(id -u):$(id -g)
 in_() {
-    docker run --rm -u "$(id -u):$(id -g)" -v "$REPO":/src -v "$N":/s -w /src/rust -e HOME=/s/home -e CARGO_HOME=/s/home/cargo \
+    docker run --rm -u "${AS:-$ME}" -v "$REPO":/src -v "$N":/s -w /src/rust -e HOME=/s/home -e CARGO_HOME=/s/home/cargo \
         -e PKG_CONFIG_PATH=/s/stage/lib/pkgconfig -e LD_LIBRARY_PATH=/s/stage/lib -e PYTHONPATH=/s/ui/python \
         -e GLASSINE_UI_LIB=/s/stage/lib/libglassine-ui.so.1 -e GSK_RENDERER=cairo -e PYTHONDONTWRITEBYTECODE=1 "$IMG" sh -c "$1"
 }
@@ -48,7 +50,7 @@ case " $WHAT " in *" compare "*)
     for i in 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
         s=eink h=$i/12
         [ $i -lt 12 ] || { s=paper; h=$((i - 12))/4; }
-        in_ "SHARD=$h GLASSINE_UI_SCHEME=$s python3 /src/test/rust-settings/compare.py /s/cmp/$s $P all white editorial stationery scrapbook" > "$N/compare-$i.log" 2>&1 &
+        in_ "SHARD=$h GLASSINE_UI_SCHEME=$s python3 /src/test/rust-settings/compare.py /s/cmp/$s $P all white editorial stationery scrapbook; a=\$?; SHARD=$h GLASSINE_UI_SCHEME=$s python3 /src/test/rust-settings/compare.py /s/cmp/$s $P setup white editorial stationery scrapbook && exit \$a" > "$N/compare-$i.log" 2>&1 &
         pids="$pids $!"
     done ;;
 esac
@@ -56,6 +58,7 @@ case " $WHAT " in *" flow "*) in_ "python3 /src/test/rust-settings/live.py /s/li
 case " $WHAT " in *" hand "*) in_ "python3 /src/test/rust-settings/live.py /s/live $P hand 1404x1768 2" > "$N/hand.log" 2>&1 & hand=$! ;; esac
 case " $WHAT " in *" bt "*) in_ "python3 /src/test/rust-settings/live.py /s/live $P bt 1404x1768 2" > "$N/bt.log" 2>&1 & bt=$! ;; esac
 case " $WHAT " in *" acc "*) in_ "python3 -W ignore /src/test/rust-settings/live.py /s/live $P acc 1404x1768 2" > "$N/acc.log" 2>&1 & acc=$! ;; esac
+case " $WHAT " in *" setup "*) AS=0 in_ "python3 -W ignore /src/test/rust-settings/live.py /s/live $P setup 1404x1768 2; a=\$?; chown -R $ME /s/live; exit \$a" > "$N/setup.log" 2>&1 & setup=$! ;; esac
 case " $WHAT " in *" start "*) in_ "python3 -W ignore /src/test/rust-settings/live.py /s/live $P start 1404x1768 2" > "$N/start.log" 2>&1 & start=$! ;; esac
 for p in $pids; do wait "$p" || fail=1; done
 [ -z "$pids" ] || { awk '/the same$/{a+=$2;b+=$4} END{print a" of "b" pictures the same"}' "$N"/compare-*.log; grep -h '^REAL' "$N"/compare-*.log || true; }
@@ -63,6 +66,7 @@ for p in $pids; do wait "$p" || fail=1; done
 [ -z "${hand:-}" ] || { wait "$hand" || fail=1; cat "$N/hand.log"; }
 [ -z "${bt:-}" ] || { wait "$bt" || fail=1; cat "$N/bt.log"; }
 [ -z "${acc:-}" ] || { wait "$acc" || fail=1; cat "$N/acc.log"; }
+[ -z "${setup:-}" ] || { wait "$setup" || fail=1; cat "$N/setup.log"; }
 [ -z "${start:-}" ] || { wait "$start" || fail=1; cat "$N/start.log"; }
 case " $WHAT " in *" measure "*)
     in_ "python3 /src/test/rust-settings/live.py /s/live $P measure 1404x1768 2; python3 /src/test/rust-settings/live.py /s/live $P measure 1072x1448 2.645" ;;
