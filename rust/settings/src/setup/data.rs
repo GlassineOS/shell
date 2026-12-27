@@ -72,6 +72,11 @@ pub fn sample_packs() -> Vec<Pack> {
         }).into()
 }
 
+impl Pack {
+    /// offered, and the system can install it
+    pub fn fits(&self, flatpak: bool) -> bool { self.offered && (flatpak || self.flatpak.is_empty()) }
+}
+
 /// packs.conf: an [id] section per pack
 pub fn packs(text: &str) -> Vec<Pack> {
     let mut out: Vec<Pack> = Vec::new();
@@ -121,6 +126,9 @@ mod tests {
         let p = packs("# x\n[web]\nname = Web\nmb=900\nrec=yes\nstatus=offered\napk=a b\n[games]\nicon=chess\nflatpak=org.a.B\n");
         assert_eq!((p[0].name.as_str(), p[0].mb, p[0].rec, p[0].offered, p[0].apk.len()), ("Web", 900, true, true, 2));
         assert_eq!((p[1].icon.as_str(), p[1].offered, p[1].flatpak.len()), ("chess", false, 1));
+        assert!(p[0].fits(false) && !p[1].fits(true));
+        let store = &packs("[store]\nstatus=offered\nflatpak=org.a.B\n")[0];
+        assert!(store.fits(true) && !store.fits(false), "no Flatpak, no pack from it");
     }
 
     #[test]

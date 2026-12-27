@@ -115,6 +115,12 @@ struct Source { label: &'static str, icon: &'static str, means: &'static str, up
 
 const SOURCES: [From; 5] = [From::Core, From::System, From::Package, From::Flatpak, From::Android];
 
+/// the sources this device has
+fn sources() -> Vec<Source> {
+    let d = crate::device::device();
+    SOURCES.into_iter().filter(|f| match f { From::Flatpak => d.flatpak, From::Android => d.android, _ => true }).map(source).collect()
+}
+
 fn source(f: From) -> Source {
     let s = |label, icon, means, updates| Source { label, icon, means, updates, removable: f != From::Core };
     match f {
@@ -127,7 +133,7 @@ fn source(f: From) -> Source {
 }
 
 pub fn origins(b: &mut Blocks) -> String {
-    for s in SOURCES.map(source) {
+    for s in sources() {
         let how = if s.removable { format!("updates {}", s.updates.to_lowercase()) } else { "can’t be removed".into() };
         add!(b, Item::new(s.label, format!("{} · {how}", s.means)).icon(s.icon));
     }
@@ -143,9 +149,11 @@ pub fn apps(ui: &mut Ui, b: &mut Blocks) -> String {
         "off" => "Flatpak apps stay as they are until you update them".into(),
         _ => "Flatpak apps for everyone update on their own, about once a day while online".to_string(),
     };
-    add!(b, Item { sum: Some("Packages".into()), ..Item::new("Packages", "Alpine packages, also software without a store page").icon("deployed_code").goes("packages") },
-        Segments::new("Flatpak updates", sub, words(UPDATES), known(UPDATES, &a.updates), |ui, v| ui.be.set_updates(v)),
-        Item::new("Where apps come from", SOURCES.map(|s| source(s).label).join(" · ")).icon("help").goes("origins"));
+    add!(b, Item { sum: Some("Packages".into()), ..Item::new("Packages", "Alpine packages, also software without a store page").icon("deployed_code").goes("packages") });
+    if crate::device::device().flatpak {
+        add!(b, Segments::new("Flatpak updates", sub, words(UPDATES), known(UPDATES, &a.updates), |ui, v| ui.be.set_updates(v)));
+    }
+    add!(b, Item::new("Where apps come from", sources().iter().map(|s| s.label).collect::<Vec<_>>().join(" · ")).icon("help").goes("origins"));
     let shown: Vec<App> = a.all.iter().filter(|a| !a.removed).cloned().collect();
     let n = shown.len();
     let (custom, rest): (Vec<App>, Vec<App>) = shown.into_iter().partition(|a| a.changes() > 0);
@@ -187,14 +195,9 @@ fn own_switch(ui: &Ui, a: &App, label: &str, default: &str, key: &'static str, d
     }))
 }
 
-pub fn app(ui: &mut Ui, b: &mut Blocks) -> String {
-    let Some(a) = ui.be.apps.get(&ui.app).cloned() else {
-        add!(b, Note("This app has been removed.".into()));
-        return "Apps".into();
-    };
-    let org = ui.be.origin(&a);
+/// an app's own choices for the panel daemon
+fn app_eink(ui: &Ui, b: &mut Blocks, a: &App) {
     let id = || a.id.clone();
-    packages::status(ui, b);
     let (gd, gf) = (ui.be.eink.dither.clone(), ui.be.eink.fluid);
     let (default, dither, gname) = (name(FLUID, gf), a.dither.as_deref(), name(DITHER, &gd));
     let is = |v: Option<&str>| v.map_or("off".to_string(), |v| format!("on · {v}"));
@@ -226,14 +229,31 @@ pub fn app(ui: &mut Ui, b: &mut Blocks) -> String {
     }, words(CONTENT), a.content, move |ui, v| ui.be.set_app_content(&i, v)),
         Note("Fluidity says how motion is drawn. Content says what counts as motion.".to_string()
             + if calm { " With Calm, motion is drawn in full quality anyway, so Moving changes little." } else { "" }));
+}
+
+pub fn app(ui: &mut Ui, b: &mut Blocks) -> String {
+    let Some(a) = ui.be.apps.get(&ui.app).cloned() else {
+        add!(b, Note("This app has been removed.".into()));
+        return "Apps".into();
+    };
+    let org = ui.be.origin(&a);
+    let id = || a.id.clone();
+    packages::status(ui, b);
+    let d = crate::device::device();
+    if d.panel {
+        app_eink(ui, b, &a);
+    }
     if a.desk {
         let (on, sw) = own_switch(ui, &a, "Own rendering", "GPU", "render", a.render != "gpu", |ui, id| ui.be.set_app_render(id, "gpu"));
-        add!(b, Head::new("Rendering", ""), sw);
-        if on {
-            add!(b, render("Draws with", &a));
+        if d.gpu {
+            add!(b, Head::new("Rendering", ""), sw);
+            if on {
+                add!(b, render("Draws with", &a));
+            }
+            add!(b, Note(RENDER_NOTE.into()));
         }
         let (i, m) = (id(), a.immersive);
-        add!(b, Note(RENDER_NOTE.into()), Head::new("Window", ""),
+        add!(b, Head::new("Window", ""),
             Segments::new("Opens", if m { "Its windows open over the whole screen, the top bar too; its dialogs stay as they are" } else { "Its windows open in a tile of the screen, under the top bar" },
                 vec![(false, "Tiled".into()), (true, "Immersive".into())], m, move |ui, v| ui.be.set_app_mode(&i, v)));
     }

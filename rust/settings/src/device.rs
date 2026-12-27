@@ -25,7 +25,15 @@ pub struct Device {
     pub lamp: Lamp,
     pub bluetooth: bool,
     pub sound: bool,
+    /// a panel daemon of ours draws the e-ink panel: its settings have an effect
     pub panel: bool,
+    pub pen: bool,
+    /// a graphics chip, or a kernel that may not say so: only a panel of the kernel's without a render node has none
+    pub gpu: bool,
+    /// apps from Flathub
+    pub flatpak: bool,
+    /// Android apps (Waydroid)
+    pub android: bool,
     /// a screen that can't be read with its light off
     pub selflit: bool,
 }
@@ -51,12 +59,28 @@ fn lamp(sys: &Path) -> Lamp {
     one.map_or(Lamp::None, Lamp::One)
 }
 
+/// an input device that knows a pen (BTN_TOOL_PEN; the kernel writes the keys as words of its own size, the highest first)
+fn pen(sys: &Path) -> bool {
+    const PEN: usize = 0x140;
+    names(sys.join("class/input")).iter().filter(|n| n.starts_with("input")).any(|n| {
+        let keys = read(sys.join("class/input").join(n).join("capabilities/key"));
+        // (a word may lack its leading zeros; the running program's words are the kernel's: no 32-bit program on a 64-bit kernel)
+        let bits = usize::BITS as usize;
+        keys.split_whitespace().rev().nth(PEN / bits).and_then(|w| u64::from_str_radix(w, 16).ok()).is_some_and(|w| w >> (PEN % bits) & 1 == 1)
+    })
+}
+
+/// where a program could be
+fn program(name: &str) -> bool { std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| exists(d.join(name)))) }
+
 impl Device {
     fn find(sys: &Path, display_conf: &str) -> Device {
         let radio = |n: &String| { let n = read(sys.join("class/rfkill").join(n).join("name")); n == "bt_power" || n.starts_with("hci") };
         let bluetooth = names(sys.join("class/rfkill")).iter().any(radio);
-        let drm = display_conf.lines().any(|l| l.trim() == "kind=drm");
-        Device { lamp: lamp(sys), bluetooth, sound: bluetooth || names(sys.join("class/sound")).iter().any(|n| n.starts_with("card")), panel: !drm, selflit: drm }
+        let says = |k: &str| display_conf.lines().any(|l| l.trim() == k);
+        let drm = says("kind=drm");
+        let gpu = !says("panel=kernel") || names(sys.join("class/drm")).iter().any(|n| n.starts_with("renderD"));
+        Device { gpu, lamp: lamp(sys), bluetooth, sound: bluetooth || names(sys.join("class/sound")).iter().any(|n| n.starts_with("card")), panel: !drm && !says("panel=kernel"), selflit: drm, pen: pen(sys), flatpak: program("flatpak"), android: program("waydroid") }
     }
 
     /// is there anything for this tab?
@@ -66,6 +90,7 @@ impl Device {
             "light" => self.lamp != Lamp::None,
             "bt" => self.bluetooth,
             "sound" => self.sound,
+            "pen" => self.pen,
             _ => true,
         }
     }
@@ -80,7 +105,7 @@ pub fn device() -> &'static Device { DEVICE.get_or_init(|| Device::find(&sysfs()
 
 /// the sample's device has everything
 pub fn sample() {
-    DEVICE.get_or_init(|| Device { lamp: Lamp::BrCt("".into(), "".into()), bluetooth: true, sound: true, selflit: false, ..Device::find(Path::new("/nonexistent"), &display_conf()) });
+    DEVICE.get_or_init(|| Device { lamp: Lamp::BrCt("".into(), "".into()), bluetooth: true, sound: true, pen: true, gpu: true, flatpak: true, android: true, selflit: false, ..Device::find(Path::new("/nonexistent"), &display_conf()) });
 }
 
 #[cfg(test)]
@@ -106,6 +131,18 @@ mod tests {
         assert_eq!(l.lamp, Lamp::One(d.join("class/backlight/b")));
         assert_eq!(["eink", "light", "bt", "sound", "wifi"].map(|t| l.has(t)), [true, true, false, false, true]);
         assert!(!l.lamp.warm() && !l.selflit);
+        // the kernel draws its e-ink panel; a touchscreen (BTN_TOUCH alone) is no pen
+        assert!(!look("kind=epd\npanel=kernel\n").has("eink") && !look("kind=epd\npanel=kernel\n").selflit);
+        assert!(look("").gpu && !look("panel=kernel\n").gpu);
+        let words = |bit: usize| {
+            let (n, r) = (bit / usize::BITS as usize, bit % usize::BITS as usize);
+            format!("{:x}{}\n", 1u64 << r, " 0".repeat(n))
+        };
+        put("class/input/input1/capabilities/key", &words(0x14a));
+        put("class/input/event1/dev", "13:65\n");
+        assert!(!look("").has("pen"));
+        put("class/input/input2/capabilities/key", &words(0x140));
+        assert!(look("").has("pen"));
         put("class/rfkill/rfkill1/name", "hci0\n");
         put("class/backlight/frontlight-a/brightness", "0\n");
         let l = look("kind=drm\n");

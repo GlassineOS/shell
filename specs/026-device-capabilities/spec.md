@@ -1,4 +1,4 @@
-# Feature Specification: Quick settings and Power show what the device has
+# Feature Specification: Quick settings, Power and Settings show what the device has
 
 **Feature Branch**: `light-capability`
 **Status**: Draft
@@ -36,6 +36,13 @@ it is as wide as the screen less a margin, and all of it is on the screen.
 
 **Given** a device with every one of these, **Then** its quick settings are unchanged.
 
+### Scenario 5 – Settings on the reader (Priority: P1)
+
+**Given** a device without Bluetooth, sound or a pen, whose e-ink panel the kernel draws,
+and a system without Flatpak or Android apps, **When** the person opens Settings, **Then**
+there are no pages for Bluetooth, Sound, Pen and E-ink, the Apps page doesn't speak of
+Flatpak or Android, and an app's page has no choices for the panel daemon or a graphics chip.
+
 ## Requirements
 
 - **FR-001**: The light is found by what the kernel offers, in this order: a warm and a
@@ -55,6 +62,14 @@ it is as wide as the screen less a margin, and all of it is on the screen.
   to list, its heading goes too.
 - **FR-008**: No card is wider than the screen less 12 units on each side.
 
+- **FR-009**: Settings has a page only for what is there: Bluetooth and Sound as in FR-006,
+  Light as in FR-001, E-ink where there is a panel daemon, Pen where an input device knows a
+  pen. An app's own e-ink choices follow the E-ink page.
+- **FR-010**: Settings speaks of Flatpak and Android apps only where the system can run them.
+  The first-run setup offers no pack that needs Flatpak without it.
+- **FR-011**: The choice of graphics chip or processor is shown unless the kernel draws the
+  panel and offers no graphics chip.
+
 ## Success criteria
 
 - **SC-001**: The shell's test draws both cards on a screen of the small reader's size with
@@ -64,4 +79,4 @@ it is as wide as the screen less a margin, and all of it is on the screen.
 
 ## Out of scope
 
-The Settings app, which is being rewritten (spec 025) and takes over the same rules.
+The rest of the first-run setup, which asks only what it needs (spec 025).
