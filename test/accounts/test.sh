@@ -1,18 +1,23 @@
 #!/bin/sh
-# Settings' Accounts page (spec 014) against a real glassine-pim and test calendar servers on
-# 127.0.0.1, in Alpine: the add flow in its turns, the account's page, import, the service gone
-# or lacking a call, the caller check with the real glassine-settings program, no network
-# connection from Settings. test.sh [OUT]
+# Settings' Accounts page against a real glassine-pim and test calendar servers, in
+# a container of their own.   test.sh DRIVER PROGRAM [PART...]
+#   DRIVER   the settings crate's test program, PROGRAM glassine-settings: both under rust/target
 set -eu
-D=$(cd "$(dirname "$0")" && pwd)
-REPO=$(cd "$D/../.." && pwd)
-OUT=${1:-$D/out}
-mkdir -p "$OUT"
-UI=$(sh "$REPO/test/ui.sh")
+REPO=$(cd "$(dirname "$0")/../.." && pwd)
+driver=/src/${1#"$REPO/"} program=/src/${2#"$REPO/"}
+shift 2
+[ $# -gt 0 ] || set -- account versions flow gone
+N=$REPO/rust/target/test
+mkdir -p "$N/pim"
 PIM=$(sh "$REPO/test/pim.sh")
-IMG=$(docker build -q -t glassine-accountstest "$D")
-docker run --rm -v "$REPO":/src:ro -v "$UI":/ui:ro -v "$PIM":/pim:ro -v "$D":/t:ro -v "$OUT":/out "$IMG" sh -euc '
-    adduser -D -u 1000 tester
-    chown tester /out
-    exec su tester -c "sh /t/run.sh"
-'
+IMG=$(docker build -q "$REPO/test/accounts")
+one() {
+    docker run --rm -v "$REPO":/src:ro -v "$PIM":/pim:ro -v "$N/pim":/out -v "$N/stage":/s/stage:ro -e LD_LIBRARY_PATH=/s/stage/lib "$IMG" sh -euc '
+        adduser -D -u '"$(id -u)"' tester
+        exec su tester -c "sh /src/test/accounts/run.sh '"$driver $program $1"'"' > "$N/pim/$1.log" 2>&1
+}
+fail=0 pids=
+for part; do one "$part" & pids="$pids $!"; done
+for p in $pids; do wait "$p" || fail=1; done
+for part; do cat "$N/pim/$part.log"; done
+exit $fail

@@ -1,0 +1,17 @@
+[package]
+name = "glassine-window"
+description = "One Wayland window that a program draws itself with cairo: touch, pointer, keyboard, fractional scale"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+cairo-rs = "0.22"
+smithay-client-toolkit = "0.20"
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging", "unstable"] }
+wayland-backend = "0.3"
+wayland-scanner = "0.31"

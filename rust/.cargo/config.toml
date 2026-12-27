@@ -1,0 +1,3 @@
+# the libraries are shared: link the C runtime dynamically on musl too
+[target.'cfg(target_env = "musl")']
+rustflags = ["-C", "target-feature=-crt-static"]

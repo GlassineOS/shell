@@ -6,6 +6,7 @@
 # libglassine-ink.so: the GTK 3 module that announces GTK apps' pen canvases
 # glassine-rotd: screen autorotate from the accelerometer
 # glassine-screen-picture: the picture of the screen (spec 010), for the hibernate step
+# settings: Settings, the first-run setup and their helpers (rust/), into rust/target/release
 # glassine-predict: the on-screen keyboard's word predictor and the learned words command
 S = src
 OUT ?= .
@@ -33,6 +34,19 @@ $(OUT)/glassine-rotd: $(S)/glassine-rotd.c
 
 $(OUT)/glassine-predict: $(S)/glassine-predict.c $(S)/predict/store.c $(S)/predict/store.h $(S)/predict/text.h $(S)/predict/gpm.h $(S)/predict/judge.c $(S)/predict/judge.h
 	$(CC) $(CFLAGS) -o $@ $(S)/glassine-predict.c $(S)/predict/store.c $(S)/predict/judge.c -lm
+
+# not in `all`, which needs no cargo; needs GlassineOS/ui; CARGOFLAGS=--frozen after a cargo fetch builds without a network
+SETTINGS = glassine-settings glassine-nm-agent glassine-update-notice glassine-checkpass glassine-setup-apply
+settings:
+	cd rust && cargo build --release --locked $(CARGOFLAGS)
+
+# into $(DESTDIR), beside rootfs/: the setup is Settings by its second name
+install-settings:
+	for p in $(SETTINGS); do \
+		case $$p in glassine-checkpass|glassine-setup-apply) d=sbin ;; *) d=bin ;; esac; \
+		install -Dm755 rust/target/release/$$p $(DESTDIR)/usr/$$d/$$p || exit 1; \
+	done
+	ln -sf glassine-settings $(DESTDIR)/usr/bin/glassine-setup
 
 # The base models (docs/predictor.md): downloads pinned sources (180 MB for en, 510 MB for de),
 # builds in Docker, writes predict-models/LANG.gpm and its licence. Not part of all or check.
@@ -70,10 +84,6 @@ check:
 	sh test/size/test.sh
 	sh test/e2e/test.sh
 	sh test/settings/test.sh
-	sh test/accounts/test.sh
-	sh test/setup/packs.sh
-	sh test/setup/test.sh
-	sh test/admin-auth/test.sh
 	sh test/migrate/test.sh
 	sh test/health/test.sh
 	sh test/session-display/test.sh
@@ -92,4 +102,4 @@ clean:
 		$(OUT)/glassine-sleep-pill $(OUT)/libglassine-ink.so $(OUT)/glassine-rotd $(OUT)/glassine-predict \
 		$(OUT)/glassine-screen-picture
 
-.PHONY: all check clean predict-model judge-model
+.PHONY: all settings install-settings check clean predict-model judge-model

@@ -1,3 +1,9 @@
-# glassine-settings host renders: the device's Python/GTK stack (Alpine 3.24; GTK 4 for Settings, GTK 3 for the first-run setup), fonts, icon themes; a compiler for the real glassine-predict (kb_typing.py); a display server for the windows drawn by GTK (dpi.py); the sign-in code and a reader for it (Accounts)
-FROM alpine:3.24
-RUN apk add --no-cache python3 py3-gobject3 py3-cairo gtk4.0 wayland-libs-client gtk+3.0 adwaita-icon-theme font-eb-garamond font-dejavu curl librsvg tzdata gcc musl-dev xvfb sway wtype grim py3-qrcode zbar imagemagick >/dev/null
+# The Rust toolchain and what Settings draws with; and for the tests Python, and a
+# headless compositor to draw and measure in.
+FROM rust:1.99-alpine3.24
+RUN apk add --no-cache musl-dev make git build-base pkgconf cairo-dev pango-dev librsvg-dev glib-dev fontconfig-dev \
+        wayland-dev libxkbcommon-dev adwaita-icon-theme gtk-update-icon-cache fontconfig \
+        python3 py3-gobject3 py3-cairo gtk4.0 py3-numpy py3-qrcode sway grim wtype wl-clipboard dbus wayland-protocols wlr-protocols \
+    && rustup component add rustfmt clippy
+# without the file capability (SYS_NICE), which a container does not have
+RUN cp /usr/bin/sway /usr/local/bin/sway && chmod a+w /etc/passwd   # (dbus-daemon wants a name for its user: live.py)

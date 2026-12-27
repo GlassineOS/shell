@@ -1,0 +1,12 @@
+[package]
+name = "glassine-agents"
+description = "Notices of the session: a network's password, a ready update"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+gio = "0.22"

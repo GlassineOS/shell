@@ -34,7 +34,7 @@ ok "GIVING UP: unhealthy" "! check && says panel-link"
 printf '#!/usr/bin/python3\nimport time\ntime.sleep(600)\n' > /usr/bin/glassine-setup; chmod +x /usr/bin/glassine-setup
 stop /usr/bin/glassine-shell; stop /usr/bin/glassine-swayd
 /usr/bin/glassine-setup & sleep 0.3; : > /run/glassine-setup.active
-ok "first-run setup (a Python script) instead of the shell: healthy" "check"
+ok "first-run setup (here a script) instead of the shell: healthy" "check"
 rm /run/glassine-setup.active
 # a display the kernel drives (a PC): no panel daemon is asked for
 stop /usr/sbin/glassine-epdd-desktop

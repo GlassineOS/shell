@@ -5,13 +5,14 @@
 # the admin password, the accounts record in /home, and the resets: "Reset system"
 # (setup.conf kept: only Wi-Fi/software asked), a full reset (/etc emptied: the
 # account comes back from the record, the system items are asked), a wiped home
-# (the account is asked; the homeless one is replaced), needs.py at each point.
-# test/setup/apply-test.sh
+# (the account is asked; the homeless one is replaced), what is still missing (glassine-setup --needs) at each point.
+# test/setup/apply-test.sh DIR LIB     DIR: with the built programs (rust/target/release), LIB: with libglassine-ui
 set -eu
 D=$(cd "$(dirname "$0")" && pwd)
 P=$(cd "$D/../.." && pwd)
-docker run --rm -v "$P":/p:ro alpine:3.24 sh -ec '
-apk add -q python3 tzdata >/dev/null
+docker run --rm -v "$P":/p:ro -v "$(cd "$1" && pwd)":/b:ro -v "$(cd "$2" && pwd)":/l:ro alpine:3.24 sh -ec '
+apk add -q python3 tzdata libgcc pango cairo cairo-gobject librsvg libxkbcommon wayland-libs-client >/dev/null
+ln -s /b/glassine-settings /usr/bin/glassine-setup
 for g in input video audio wheel aid_inet aid_net_raw desktop; do addgroup -S $g 2>/dev/null || true; done
 mkdir -p /etc/skel/.config && echo seed > /etc/skel/.config/seed
 cat > /tmp/fake-apk <<EOS
@@ -30,9 +31,10 @@ export GLASSINE_SETUP_NOSLEEP=/tmp/no-sleep GLASSINE_SETUP_APK=/tmp/fake-apk GLA
 export GLASSINE_SETUP_PACKS=/p/rootfs/usr/share/glassine/setup/packs.conf
 export GLASSINE_SETUP_RECORD=/home/.glassine/accounts GLASSINE_SETUP_ARLIB=/p/rootfs/usr/lib/glassine/accounts-record.sh
 mkdir -p /etc/NetworkManager/system-connections
-needs() { PYTHONPATH=/p/rootfs/usr/lib/glassine python3 -c "from setup.needs import needs; print(\" \".join(needs()))"; }
+needs() { LD_LIBRARY_PATH=/l glassine-setup --needs | tr "\n" " " | sed "s/ \$//"; }
 AR=". /p/rootfs/usr/lib/glassine/accounts-record.sh"
-A="python3 /p/rootfs/usr/sbin/glassine-setup-apply"
+A=/b/glassine-setup-apply
+echo "     | tested: $A"
 fail=0
 t() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
 sha_ok() { case $(grep ^anna: /etc/shadow | cut -d: -f2) in [$]6[$]*) return 0 ;; esac; grep ^anna: /etc/shadow | cut -c1-12; return 1; }

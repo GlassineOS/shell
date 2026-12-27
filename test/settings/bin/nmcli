@@ -1,0 +1,13 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# stands in for NetworkManager: made-up networks, names with ':' and '\', one SSID seen twice
+[ -z "${NMCLI_LOG:-}" ] || echo "$*" >> "$NMCLI_LOG"
+case "$*" in
+"radio wifi") echo enabled ;;
+*"DEVICE,TYPE dev") printf 'wlan0:wifi\nlo:loopback\n' ;;
+*"NAME,TYPE con show") printf 'home\\: upstairs:802-11-wireless\nusb0:802-3-ethernet\n' ;;
+*"802-11-wireless.ssid con show id home: upstairs") echo 'Lab: 5 GHz' ;;
+*"connection.autoconnect con show"*) echo no ;;
+*"dev show wlan0") printf 'IP4.ADDRESS[1]:192.0.2.7/24\nGENERAL.HWADDR:00\\:00\\:5E\\:00\\:53\\:07\n' ;;
+*"dev wifi list"*) printf '*:Lab\\: 5 GHz:81:WPA2\n :Lab\\: 5 GHz:40:WPA2\n :back\\\\slash:62:\n ::50:WPA2\n :Grüße aus dem Café:30:WPA2 WPA3\n :old router:12:WEP\n' ;;
+esac
