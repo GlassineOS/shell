@@ -14,6 +14,7 @@ soon() { for _ in $(seq 75); do got=$(eval "$3"); [ "$got" = "$2" ] && break; sl
 sh_() { $B/glassine-shell "$@"; sleep 1; }
 speak() { printf 'export LANG=%s\n' "$1" > $GLASSINE_LOCALE_FILE; [ -z "${2:-}" ] || printf 'export LC_TIME=%s\n' "$2" >> $GLASSINE_LOCALE_FILE; }
 pic() { grim -t ppm -g "0,60 702x876" /tmp/lang-$1.ppm; }      # (below the bar with its clock)
+rows() { grim -t ppm -g "150,350 390x180" /tmp/lang-$1.ppm; }    # (Restart fully to Power off, without an app's name)
 same() { if cmp -s "$1" "$2"; then echo same; else echo other; fi; }
 python3 /r/tools/i18n compile $GLASSINE_LOCALEDIR || exit 1
 # (the German names before the plain ones, and another language's after them)
@@ -41,11 +42,11 @@ swaymsg -q kill; sleep 1
 sh_ toggle power; pic de
 speak en_GB.UTF-8; $B/glassine-shell locale
 soon "back in English" "other" 'pic en; same /tmp/lang-de.ppm /tmp/lang-en.ppm'
-sh_ close
+sleep 1; rows en; sh_ close
 # a language without a catalogue, and a damaged one: English, nothing breaks
 speak fr_FR.UTF-8; sh_ locale; sh_ toggle overview; soon "no French catalogue: apps' French names only" "Calculatrice" 'echo "$(title)"'; sh_ close
 head -c 900 $GLASSINE_LOCALEDIR/de/LC_MESSAGES/glassine-shell.mo > /tmp/cut.mo; cp /tmp/cut.mo $GLASSINE_LOCALEDIR/de/LC_MESSAGES/glassine-shell.mo
 speak de_DE.UTF-8; sh_ locale; sh_ toggle power
-soon "a damaged catalogue: English" "same" 'pic cut; same /tmp/lang-en.ppm /tmp/lang-cut.ppm'
+soon "a damaged catalogue: English" "same" 'rows cut; same /tmp/lang-en.ppm /tmp/lang-cut.ppm'
 kill $SWAYPID; sleep 0.5
 exit $fail

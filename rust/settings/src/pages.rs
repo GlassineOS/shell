@@ -62,10 +62,15 @@ fn words(o: &[(&'static str, &'static str)]) -> Vec<(&'static str, String)> { op
 /// the value a program's file names, as one of the choices
 fn known(o: &[(&'static str, &str)], v: &str) -> &'static str { o.iter().find(|o| o.0 == v).map_or("", |o| o.0) }
 
+/// a choice's name; the languages of `from`'s Formats keep their own
+fn name_of(from: &str, o: &[&'static str; 3]) -> &'static str {
+    if from.starts_with("language") && !o[0].is_empty() { o[1] } else { glassine_text::tr(o[1]) }
+}
+
 /// A row with the current choice, which opens its options as a page.
 #[allow(clippy::too_many_arguments)]
 fn choice(ui: &Ui, title: &str, label: &str, sub: &str, opts: &[[&'static str; 3]], cur: &str, key: &'static str, set: impl Fn(&mut Ui, &str) + 'static) -> Item {
-    let v = opts.iter().find(|o| o[0] == cur).map_or(cur, |o| glassine_text::tr(o[1])).to_string();
+    let v = opts.iter().find(|o| o[0] == cur).map_or(cur, |o| name_of(&ui.page, o)).to_string();
     let row = if ui.view.cw < 360.0 {
         Item::new(label, if sub.is_empty() { v.clone() } else { format!("{sub}: {v}") })
     } else {
@@ -408,8 +413,8 @@ fn power(ui: &Ui, b: &mut Blocks) -> String {
 
 fn pick(ui: &Ui, b: &mut Blocks) -> String {
     let Some(p) = &ui.pick else { return String::new() };
-    for &[v, label, sub] in &p.opts {
-        let (label, sub) = (glassine_text::tr(label), glassine_text::tr(sub));
+    for o @ &[v, _, sub] in &p.opts {
+        let (label, sub) = (name_of(&p.from, o), glassine_text::tr(sub));
         if v == "#" {
             add!(b, Head::new(label, sub));
         } else {

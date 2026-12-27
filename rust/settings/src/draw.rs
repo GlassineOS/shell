@@ -341,7 +341,7 @@ fn header(ui: &Ui, c: &mut Ctx, l: &Layout, v: Voice, title: &str, back: Option<
     let two = T { caps, ls, maxw: Some(right - hx), wrap: true, ..T::default() };
     let fits = tw <= right - hx;
     let tall = c.m(shown, &f, two).1;
-    if !fits && title.contains(' ') && tall <= hh - 8.0 {
+    if !fits && title.contains([' ', '-']) && tall <= hh - 8.0 {
         c.txt(title, &f, hx, y + (hh - tall) / 2.0, t.ink, two);
     } else {
         let th = c.m(shown, &f, T { caps, ..T::default() }).1;

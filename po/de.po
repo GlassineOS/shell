@@ -95,7 +95,7 @@ msgstr "In den Einstellungen laden."
 
 #: rust/agents/src/bin/glassine-update-notice.rs rust/settings/src/pages/system.rs rust/settings/src/system.rs
 msgid "System update"
-msgstr "Systemupdate"
+msgstr "System-Update"
 
 #: rust/agents/src/bin/glassine-update-notice.rs
 msgid "Open Settings"
