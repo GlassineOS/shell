@@ -16,6 +16,18 @@ pub fn log(text: impl AsRef<str>) {
     }
 }
 
+/// a language chosen since the session started counts: it is read again before a notice is built
+pub fn follow_language() {
+    let file = std::fs::read_to_string("/etc/profile.d/glassine-locale.sh").unwrap_or_default();
+    if let Some(lang) = file.lines().find_map(|l| l.trim().strip_prefix("export LANG=")) {
+        let lang = lang.trim_matches(['"', '\'']);
+        // (set keeps each catalogue it reads for good: only on a change)
+        if lang.split(['_', '-', '.', '@']).next() != Some(glassine_text::language().as_str()) {
+            glassine_text::set(lang);
+        }
+    }
+}
+
 pub fn session() -> DBusConnection {
     gio::bus_get_sync(BusType::Session, Cancellable::NONE).unwrap_or_else(|e| {
         eprintln!("no session bus: {}", e.message());

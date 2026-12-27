@@ -6,20 +6,33 @@ use super::draw::{sized, themes, times, Input, Pen};
 use super::system::At;
 use super::{act, Fld, Setup, Step};
 use crate::css::{self, border_w, ls_em, px, T};
+use glassine_text::{given, m, number, tr, trc, trn};
 
-const SIZES: [(i32, &str); 4] = [(80, "Smaller"), (90, "Small"), (100, "Default"), (120, "Large")];
+const SIZES: [(i32, &str); 4] = [(80, m!("Smaller")), (90, m!("Small")), (100, m!("Default")), (120, m!("Large"))];
 const BARS: [&str; 5] = ["", "network_wifi_1_bar", "network_wifi_2_bar", "network_wifi_3_bar", "network_wifi"];
 const TIPS: [(&str, &str); 3] = [
-    ("swipe_up", "Swipe three fingers up for the overview of your screens"), ("touch_app", "Hold an app in the drawer for its menu and settings"),
-    ("palette", "Settings › Appearance changes the voice"),
+    ("swipe_up", m!("Swipe three fingers up for the overview of your screens")), ("touch_app", m!("Hold an app in the drawer for its menu and settings")),
+    ("palette", m!("Settings › Appearance changes the voice")),
 ];
 
 fn about(voice: &str) -> &'static str {
     match voice {
-        "editorial" => "The journal. Source Serif, double rules, rubricated labels, square corners.",
-        "stationery" => "The desk. Garamond on laid paper, a leather bar with gilt stitching.",
-        "scrapbook" => "The journal. Rounded letters, pencil outlines, washi tape and a felt marker.",
-        _ => "The instrument. Plex Sans, ink keylines, a highlighter for what is current.",
+        "editorial" => m!("The journal. Source Serif, double rules, rubricated labels, square corners."),
+        "stationery" => m!("The desk. Garamond on laid paper, a leather bar with gilt stitching."),
+        "scrapbook" => m!("The journal. Rounded letters, pencil outlines, washi tape and a felt marker."),
+        _ => m!("The instrument. Plex Sans, ink keylines, a highlighter for what is current."),
+    }
+}
+
+/// the themes' words, for tools/i18n (theme.rs is generated)
+const _: [&str; 9] = [m!("White"), m!("Editorial"), m!("Stationery"), m!("Scrapbook"), m!("Label"), m!("label"), m!("Suggested"), m!("suggested"), m!("My pick for you")];
+
+/// a part of a network's line ("WPA2 · strong"); what is not the program's word stays
+fn net_word(word: &str) -> &str {
+    match word {
+        "strong" => tr!("strong"), "good" => tr!("good"), "fair" => tr!("fair"), "weak" => tr!("weak"), "Enterprise" => tr!("Enterprise"), "sign-in page" => tr!("sign-in page"),
+        "Open" => trc!("network without a password", "Open"),
+        other => other,
     }
 }
 
@@ -46,7 +59,7 @@ impl Pen<'_> {
 
     fn welcome(&mut self, x: f64, mut y: f64, w: f64) {
         let (k, s, f, sf) = (self.k, &self.a.s, self.f(self.k.row), self.f(self.k.sub));
-        y += self.label("Language", x, y, Some(w)) + 14.0;
+        y += self.label(tr!("Language"), x, y, Some(w)) + 14.0;
         for (code, native, en) in LANGS {
             let on = code == s.lang;
             let fg = self.row_bg((x, y, w, 54.0), on);
@@ -54,7 +67,7 @@ impl Pen<'_> {
             if on {
                 self.icon("check", 22.0, x + w - 28.0, y + 27.0, fg);
             } else {
-                self.mid(en, &sf, x + w - 54.0, y + 27.0, k.soft, right());
+                self.mid(tr(en), &sf, x + w - 54.0, y + 27.0, k.soft, right());
             }
             self.hit((x, y, w, 54.0), act(move |a| { a.s.lang = code.into(); glassine_text::set(code) }));
             y += 58.0;
@@ -63,8 +76,8 @@ impl Pen<'_> {
         self.rule(x, y, w, k.sep);
         let cy = y + 28.0;
         self.icon("accessibility_new", 22.0, x + 11.0, cy, k.ink);
-        self.mid("Larger text", &f, x + 34.0, cy, k.ink, plain());
-        self.mid("Applies from the next page", &sf, x + w - 68.0, cy, k.soft, right());
+        self.mid(tr!("Larger text"), &f, x + 34.0, cy, k.ink, plain());
+        self.mid(tr!("Applies from the next page"), &sf, x + w - 68.0, cy, k.soft, right());
         self.toggle(x + w, cy, s.big, |a| a.s.big = !a.s.big);
     }
 
@@ -74,13 +87,14 @@ impl Pen<'_> {
             let (on, h) = (v.name == s.voice, 112.0);
             self.boxed((x, y, w, h), k.cardR, if on { k.cardOnBg } else { k.paper }, if on { k.cardOnSh } else { k.cardFlat });
             self.mini(v, x + 12.0, y + 8.0);
+            let (title, text) = (tr(v.title), tr(about(v.name)));
             let (tx, caps) = (x + 230.0, Some((v.packVar, "none")));
             let nf = times(v.packF, 22.0 / css::drawn_px(v.packF));
             let dw = w - 230.0 - 54.0;
-            let (nh, dh) = (self.size(v.title, &nf, T { caps, ..plain() }).1, self.size(about(v.name), &sf, wrap(dw)).1);
+            let (nh, dh) = (self.size(title, &nf, T { caps, ..plain() }).1, self.size(text, &sf, wrap(dw)).1);
             let ty = y + (h - nh - 4.0 - dh) / 2.0;
-            self.txt(v.title, &nf, tx, ty, k.ink, T { caps, ls: ls_em(v.packLs), ..plain() });
-            self.txt(about(v.name), &sf, tx, ty + nh + 4.0, k.soft, wrap(dw));
+            self.txt(title, &nf, tx, ty, k.ink, T { caps, ls: ls_em(v.packLs), ..plain() });
+            self.txt(text, &sf, tx, ty + nh + 4.0, k.soft, wrap(dw));
             if on {
                 self.icon("check_circle", 24.0, x + w - 24.0, y + h / 2.0, k.ink);
             }
@@ -88,7 +102,7 @@ impl Pen<'_> {
             y += h + 9.0;
         }
         y = self.ui_size(x, y, w);
-        self.txt("Everything here can be changed later in Settings › Appearance.", &sf, x, y + 4.0, k.soft, wrap(w));
+        self.txt(tr!("Everything here can be changed later in Settings › Appearance."), &sf, x, y + 4.0, k.soft, wrap(w));
     }
 
     /// the interface size of the display the setup is on, with a step's sizes in millimetres; the y below
@@ -96,15 +110,17 @@ impl Pen<'_> {
         let Some(d) = self.a.display.screens.first() else { return y };
         let t = css::theme(self.k.name);
         let (text, button) = d.step_mm(d.percent, px(t.bodyPx), px(t.rowPx), self.a.display.text);
-        let (label, sub) = (format!("Interface size · {}", d.name), format!("Text {text:.1} mm · buttons {button:.1} mm"));
+        let label = format!("{} · {}", tr!("Interface size"), d.name);
+        let sub = format!("{} · {}", tr!("Text {size} mm", size = number(text, 1)), tr!("buttons {size} mm", size = number(button, 1)));
         let (l, u) = (self.size(&label, &self.f(self.k.row), plain()), self.size(&sub, &self.f(self.k.sub), plain()));
         let (th, cur) = (l.1 + 2.0 + u.1, d.percent);
         let set: fn(&mut Setup, i32) = |a, v| a.set_ui_size(v);
-        if l.0.max(u.0) + 16.0 + self.choices_w(&SIZES, cur) <= w {
-            return self.row((x, y, w, 76f64.max(th + 24.0)), &label, &sub, true, |p, rx, cy| p.choices(rx, cy, &SIZES, cur, set)) + 6.0;
+        let sizes = SIZES.map(|(v, l)| (v, tr(l)));
+        if l.0.max(u.0) + 16.0 + self.choices_w(&sizes, cur) <= w {
+            return self.row((x, y, w, 76f64.max(th + 24.0)), &label, &sub, true, |p, rx, cy| p.choices(rx, cy, &sizes, cur, set)) + 6.0;
         }
         self.row((x, y, w, th + 16.0), &label, &sub, true, |_, _, _| {});
-        self.choices(x + w, y + th + 42.0, &SIZES, cur, set);
+        self.choices(x + w, y + th + 42.0, &sizes, cur, set);
         y + th + 74.0
     }
 
@@ -128,7 +144,7 @@ impl Pen<'_> {
         let (tf, lf) = (sized(v.display, "40px/1"), sized(v.lbl, v.miniLblPx));
         self.txt("Aa", &tf, x + 12.0, y + 28.0, v.ink, plain());
         let lx = x + (22.0 + self.size("Aa", &tf, plain()).0).max(62.0);
-        self.txt(v.miniLbl, &lf, lx, y + 36.0, v.lblC, T { caps: Some((v.lblVar, v.lblCase)), ls: 0.08, ..plain() });
+        self.txt(tr(v.miniLbl), &lf, lx, y + 36.0, v.lblC, T { caps: Some((v.lblVar, v.lblCase)), ls: 0.08, ..plain() });
         self.boxed((lx, y + 54.0, 62.0, 10.0), v.miniHlR, v.highlight, "");
         self.boxed((x + 148.0, y + 64.0, 42.0, 22.0), v.btnR, v.accent, v.miniBtnSh);
     }
@@ -136,7 +152,10 @@ impl Pen<'_> {
     fn location(&mut self, x: f64, mut y: f64, w: f64) {
         let (k, a, f, sf) = (self.k, self.a, self.f(self.k.row), self.f(self.k.sub));
         self.input(Input { at: (x, y, w, 52.0), is: Fld::Query, text: &a.s.query, hidden: false, icon: "search", ls: 0.0, bg: "" });
-        self.mid(&format!("{} places", a.places.len()), &sf, x + w - 16.0, y + 26.0, k.soft, right());
+        // (English says "places" for one too)
+        let n = a.places.len();
+        let count = if n == 1 { glassine_text::fill(trc!("one place", "{n} places"), &[("n", &n)]) } else { tr!("{n} places", n = n) };
+        self.mid(&count, &sf, x + w - 16.0, y + 26.0, k.soft, right());
         y += 66.0;
         for (i, c) in a.places.iter().take(4).enumerate() {
             let fg = self.row_bg((x, y, w, 60.0), i == a.s.city);
@@ -145,23 +164,28 @@ impl Pen<'_> {
             let ty = y + (60.0 - nh - 2.0 - zh) / 2.0;
             self.txt(&c.name, &f, x + 52.0, ty, fg, cut(w - 160.0));
             self.txt(&c.line, &sf, x + 52.0, ty + nh + 2.0, k.soft, cut(w - 160.0));
-            self.mid(if a.s.h24 { &c.h24 } else { &c.h12 }, k.mono, x + w - 16.0, y + 30.0, fg, right());
+            let h12 = match c.h12.rsplit_once(' ') {
+                Some((time, "am")) => tr!("{time} am", time = time),
+                Some((time, "pm")) => tr!("{time} pm", time = time),
+                _ => c.h12.clone(),
+            };
+            self.mid(if a.s.h24 { &c.h24 } else { &h12 }, k.mono, x + w - 16.0, y + 30.0, fg, right());
             self.hit((x, y, w, 60.0), act(move |a| a.s.city = i));
             y += 64.0;
         }
         y += 10.0;
-        let n = "Suggested from your network’s address. No location service is used.";
+        let n = tr!("Suggested from your network’s address. No location service is used.");
         let nh = self.size(n, &sf, plain()).1;
         self.icon("wifi_find", 18.0, x + 9.0, y + nh / 2.0, k.soft);
         self.txt(n, &sf, x + 26.0, y, k.soft, cut(w - 26.0));
         y += nh + 20.0;
-        y += self.label("Time and formats", x, y, Some(w));
+        y += self.label(tr!("Time and formats"), x, y, Some(w));
         let zone = a.place().map_or("UTC", |p| &p.zone);
-        y = self.row((x, y, w, 58.0), "Time zone", "", false, |p, rx, cy| p.mid(zone, k.mono, rx, cy, k.ink, right()));
-        y = self.row((x, y, w, 58.0), "Set time automatically", "From the network once it is connected", false, |p, rx, cy| p.toggle(rx, cy, a.s.ntp, |a| a.s.ntp = !a.s.ntp));
-        y = self.row((x, y, w, 62.0), "Clock", "", false, |p, rx, cy| p.choices(rx, cy, &[(true, "24-hour"), (false, "12-hour")], a.s.h24, |a, v| a.s.h24 = v));
+        y = self.row((x, y, w, 58.0), tr!("Time zone"), "", false, |p, rx, cy| p.mid(zone, k.mono, rx, cy, k.ink, right()));
+        y = self.row((x, y, w, 58.0), tr!("Set time automatically"), tr!("From the network once it is connected"), false, |p, rx, cy| p.toggle(rx, cy, a.s.ntp, |a| a.s.ntp = !a.s.ntp));
+        y = self.row((x, y, w, 62.0), tr!("Clock"), "", false, |p, rx, cy| p.choices(rx, cy, &[(true, tr!("24-hour")), (false, tr!("12-hour"))], a.s.h24, |a, v| a.s.h24 = v));
         let formats = if zone.starts_with("Europe/") { "31.10.2026 · 1.234,56" } else { "10/31/2026 · 1,234.56" };
-        self.row((x, y, w, 58.0), "Formats", "Dates, numbers and the first day of the week", true, |p, rx, cy| {
+        self.row((x, y, w, 58.0), tr!("Formats"), tr!("Dates, numbers and the first day of the week"), true, |p, rx, cy| {
             p.icon("chevron_right", 22.0, rx - 11.0, cy, k.ink);
             p.mid(formats, k.mono, rx - 34.0, cy, k.ink, right());
         });
@@ -172,7 +196,7 @@ impl Pen<'_> {
         for l in &LAYOUTS {
             let on = l.id == a.s.layout;
             let fg = self.row_bg((x, y, w, 48.0), on);
-            self.mid(l.name, &f, x + 16.0, y + 24.0, fg, plain());
+            self.mid(tr(l.name), &f, x + 16.0, y + 24.0, fg, plain());
             self.mid(l.xkb, k.mono, x + w - 54.0, y + 24.0, k.soft, right());
             if on {
                 self.icon("check", 22.0, x + w - 28.0, y + 24.0, fg);
@@ -184,7 +208,7 @@ impl Pen<'_> {
             y += 51.0;
         }
         y += 13.0;
-        y += self.label("Try it", x, y, None) + 12.0;
+        y += self.label(tr!("Try it"), x, y, None) + 12.0;
         let l = LAYOUTS.iter().find(|l| l.id == a.s.layout).unwrap_or(&LAYOUTS[1]);
         let text = if a.s.tried.is_empty() { l.test } else { &a.s.tried };
         self.input(Input { at: (x, y, w, 48.0), is: Fld::Tried, text, hidden: false, icon: "", ls: 0.0, bg: "" });
@@ -201,7 +225,7 @@ impl Pen<'_> {
             }
         }
         y += h + 12.0;
-        self.row((x, y, w, 56.0), "On-screen keyboard", "Opens in text fields when no keyboard is attached", true, |p, rx, cy| p.toggle(rx, cy, a.s.osk, |a| a.s.osk = !a.s.osk));
+        self.row((x, y, w, 56.0), tr!("On-screen keyboard"), tr!("Opens in text fields when no keyboard is attached"), true, |p, rx, cy| p.toggle(rx, cy, a.s.osk, |a| a.s.osk = !a.s.osk));
     }
 
     fn network(&mut self, x: f64, mut y: f64, w: f64) {
@@ -214,7 +238,8 @@ impl Pen<'_> {
                 self.boxed((x, y, w, h), k.rowR, k.netOnBg, k.cardFlat);
             }
             self.icon(BARS[n.bars.min(4)], 24.0, x + 28.0, y + 29.0, k.ink);
-            let sub = if joined { format!("Connected · {}", n.line.split(" · ").next().unwrap_or("")) } else { n.line.clone() };
+            let mut line = n.line.split(" · ").map(net_word);
+            let sub = if joined { format!("{} · {}", tr!("Connected"), line.next().unwrap_or("")) } else { line.collect::<Vec<_>>().join(" · ") };
             let (nh, sh) = (self.size(&n.ssid, &f, plain()).1, self.size(&sub, &sf, plain()).1);
             let ty = y + (58.0 - nh - 1.0 - sh) / 2.0;
             self.txt(&n.ssid, &f, x + 54.0, ty, k.ink, plain());
@@ -229,28 +254,29 @@ impl Pen<'_> {
                 a.focus(Fld::Wpw);
             }));
             if open {
-                let (fy, cw) = (y + 62.0, self.button_w("Connect", false, true));
+                let (fy, cw) = (y + 62.0, self.button_w(tr!("Connect"), false, true));
                 let fw = w - 42.0 - cw;
                 self.input(Input { at: (x + 16.0, fy, fw, 48.0), is: Fld::Wpw, text: &a.s.wpw, hidden: true, icon: "key", ls: 0.18, bg: k.paper });
                 self.eye(x + 16.0 + fw, fy, 48.0);
                 let ssid = n.ssid.clone();
-                self.primary(x + w - 16.0 - cw, fy, "Connect", None, Some(act(move |a| a.connect(&ssid))));
-                self.txt("Only used to fetch software packs and the time. The password is kept in the system keyring.", &sf, x + 16.0, fy + 58.0, k.soft, wrap(w - 32.0));
+                self.primary(x + w - 16.0 - cw, fy, tr!("Connect"), None, Some(act(move |a| a.connect(&ssid))));
+                self.txt(tr!("Only used to fetch software packs and the time. The password is kept in the system keyring."), &sf, x + 16.0, fy + 58.0, k.soft, wrap(w - 32.0));
             }
             y += h + 6.0;
         }
         self.rule(x, y + 6.0, w, k.sep);
-        let h = self.size("Hidden network…", &f, plain()).1;
+        let hidden = tr!("Hidden network…");
+        let h = self.size(hidden, &f, plain()).1;
         self.icon("add", 22.0, x + 27.0, y + 18.0 + h / 2.0, k.ink);
-        self.txt("Hidden network…", &f, x + 50.0, y + 18.0, k.ink, plain());
+        self.txt(hidden, &f, x + 50.0, y + 18.0, k.ink, plain());
     }
 
     fn account(&mut self, x: f64, mut y: f64, w: f64) {
         let (k, s, f, sf) = (self.k, &self.a.s, self.f(self.k.row), self.f(self.k.sub));
         let (fx, fw) = (x + 148.0, w - 148.0);
-        let home = format!("Your home folder: /home/{}", s.user);
-        for (label, is, text, hint) in [("Your name", Fld::Name, &s.name, "Shown on the lock screen"), ("Username", Fld::User, &s.user, &home), ("Device name", Fld::Host, &s.host, ""),
-            ("Password", Fld::Pw, &s.pw, ""), ("Confirm", Fld::Pw2, &s.pw2, "")] {
+        let home = tr!("Your home folder: /home/{user}", user = s.user);
+        for (label, is, text, hint) in [(tr!("Your name"), Fld::Name, &s.name, tr!("Shown on the lock screen")), (tr!("Username"), Fld::User, &s.user, &home), (tr!("Device name"), Fld::Host, &s.host, ""),
+            (tr!("Password"), Fld::Pw, &s.pw, ""), (tr!("Confirm"), Fld::Pw2, &s.pw2, "")] {
             self.mid(label, &f, x, y + 22.0, k.ink, plain());
             let hidden = matches!(is, Fld::Pw | Fld::Pw2);
             self.input(Input { at: (fx, y, fw, 44.0), is, text, hidden, icon: "", ls: if hidden { 0.12 } else { 0.0 }, bg: "" });
@@ -263,7 +289,7 @@ impl Pen<'_> {
             }
             y += 8.0;
         }
-        let rules = s.pw_rules();
+        let rules = s.pw_rules().map(|(ok, t)| (ok, tr(t)));
         let h = rules.iter().map(|r| self.size(r.1, &sf, plain()).1).sum::<f64>() + 26.0;
         self.boxed((fx, y + 2.0, fw, h), k.cardR, k.sheet, "");
         let mut ry = y + 12.0;
@@ -276,14 +302,14 @@ impl Pen<'_> {
         y += h + 14.0;
         self.rule(x, y, w, k.sep);
         y += border_w(k.sep);
-        y = self.row((x, y, w, 56.0), "Use it for administrator tasks", "Software updates and system settings ask for it", false, |p, rx, cy| p.toggle(rx, cy, s.admin, |a| a.s.admin = !a.s.admin));
-        y = self.row((x, y, w, 56.0), "Log in without the password", "Anyone who wakes the tablet gets to your files", false, |p, rx, cy| p.toggle(rx, cy, s.auto, |a| a.s.auto = !a.s.auto));
+        y = self.row((x, y, w, 56.0), tr!("Use it for administrator tasks"), tr!("Software updates and system settings ask for it"), false, |p, rx, cy| p.toggle(rx, cy, s.admin, |a| a.s.admin = !a.s.admin));
+        y = self.row((x, y, w, 56.0), tr!("Log in without the password"), tr!("Anyone who wakes the tablet gets to your files"), false, |p, rx, cy| p.toggle(rx, cy, s.auto, |a| a.s.auto = !a.s.auto));
         y += 12.0;
-        self.mid("Admin password", &f, x, y + 22.0, k.ink, plain());
+        self.mid(tr!("Admin password"), &f, x, y + 22.0, k.ink, plain());
         self.input(Input { at: (fx, y, fw, 44.0), is: Fld::Apw, text: &s.apw, hidden: true, icon: "", ls: 0.12, bg: "" });
         self.eye(fx + fw, y, 44.0);
-        let now = if s.apw == "glassine" { "Still the default, glassine." } else if s.apw.chars().count() < 8 { "At least 8 characters." } else { "Changed from the default." };
-        self.txt(&format!("The system account's (root), for system tasks and the recovery. {now}"), &sf, fx, y + 48.0, k.soft, wrap(fw));
+        let now = if s.apw == "glassine" { tr!("Still the default, glassine.") } else if s.apw.chars().count() < 8 { tr!("At least 8 characters.") } else { tr!("Changed from the default.") };
+        self.txt(&format!("{} {now}", tr!("The system account's (root), for system tasks and the recovery.")), &sf, fx, y + 48.0, k.soft, wrap(fw));
     }
 
     fn software(&mut self, x: f64, y: f64, w: f64) {
@@ -292,8 +318,9 @@ impl Pen<'_> {
         for (i, p) in a.packs.iter().enumerate() {
             let (cx, cy) = (x + (i % 2) as f64 * (cw + 12.0), y + (i / 2) as f64 * 112.0);
             let on = a.s.chosen.contains(&p.id);
+            let (name, desc) = (given(&p.name), given(&p.desc));
             self.boxed((cx, cy, cw, 100.0), k.cardR, if on { k.cardOnBg } else { k.paper }, if on { k.cardOnSh } else { k.cardFlat });
-            let (ix, iy, nh) = (cx + 14.0, cy + 12.0, self.size(&p.name, &pf, T { caps, ..plain() }).1);
+            let (ix, iy, nh) = (cx + 14.0, cy + 12.0, self.size(&name, &pf, T { caps, ..plain() }).1);
             let rh = nh.max(24.0);
             let my = iy + rh / 2.0;
             self.icon(&p.icon, 22.0, ix + 11.0, my, k.ink);
@@ -305,14 +332,15 @@ impl Pen<'_> {
             rx -= 34.0;
             if p.rec {
                 let caps = self.caps();
-                let (tw, th) = self.size(k.rec, k.tagF, T { caps, ..plain() });
-                let tw = tw + k.rec.chars().count() as f64 * 0.06 * css::drawn_px(k.tagF);
+                let rec = tr(k.rec);
+                let (tw, th) = self.size(rec, k.tagF, T { caps, ..plain() });
+                let tw = tw + rec.chars().count() as f64 * 0.06 * css::drawn_px(k.tagF);
                 self.boxed((rx - tw - 12.0, my - th / 2.0 - 2.0, tw + 12.0, th + 4.0), k.tagR, k.highlight, "");
-                self.txt(k.rec, k.tagF, rx - tw - 6.0, my - th / 2.0, k.ink, T { caps, ls: 0.06, ..plain() });
+                self.txt(rec, k.tagF, rx - tw - 6.0, my - th / 2.0, k.ink, T { caps, ls: 0.06, ..plain() });
                 rx -= tw + 22.0;
             }
-            self.txt(&p.name, &pf, ix + 32.0, iy + (rh - nh) / 2.0, k.ink, T { caps, ls: ls_em(k.packLs), ..cut(rx - ix - 32.0) });
-            self.txt(&p.desc, &sf, ix, iy + rh + 5.0, k.ink, cut(cw - 28.0));
+            self.txt(&name, &pf, ix + 32.0, iy + (rh - nh) / 2.0, k.ink, T { caps, ls: ls_em(k.packLs), ..cut(rx - ix - 32.0) });
+            self.txt(&desc, &sf, ix, iy + rh + 5.0, k.ink, cut(cw - 28.0));
             let sz = data::size1(p.mb);
             let (zw, zh) = self.size(&sz, k.mono, plain());
             self.txt(&sz, k.mono, cx + cw - 14.0, cy + 88.0 - zh, k.ink, right());
@@ -322,7 +350,7 @@ impl Pen<'_> {
             self.hit((cx, cy, cw, 100.0), act(move |a| a.toggle_pack(&id)));
         }
         let y = y + a.packs.len().div_ceil(2) as f64 * 112.0 + 4.0;
-        self.txt("Packs install after setup and can be added or removed any time in Software. Containers start only when you use them, so they don’t cost battery while the tablet sleeps.", &sf, x, y, k.soft, wrap(w));
+        self.txt(tr!("Packs install after setup and can be added or removed any time in Software. Containers start only when you use them, so they don’t cost battery while the tablet sleeps."), &sf, x, y, k.soft, wrap(w));
     }
 
     /// a line that is important: an icon and a text in a box; the y below
@@ -339,20 +367,25 @@ impl Pen<'_> {
         let (k, a, s, f, lf, caps) = (self.k, self.a, &self.a.s, self.f(self.k.row), self.f(self.k.lbl), self.caps());
         self.rule(x, y, w, k.sepStrong);
         y += border_w(k.sepStrong);
-        let packs: Vec<&str> = a.chosen().map(|p| p.name.as_str()).collect();
+        let packs: Vec<String> = a.chosen().map(|p| given(&p.name)).collect();
         let mb = a.chosen().map(|p| p.mb as u64).sum();
-        let bw = self.button_w("Change", false, false);
+        let bw = self.button_w(tr!("Change"), false, false);
         let vw = w - 188.0 - bw;
         for step in a.steps.iter().copied() {
             let (icon, label, val) = match step {
-                Step::Welcome => ("translate", "Language", LANGS.iter().find(|l| l.0 == s.lang).map_or("", |l| l.1).to_string()),
-                Step::Look => ("palette", "Look", k.title.into()),
-                Step::Location => ("schedule", "Location", a.place().map_or("UTC".into(), |c| format!("{} · {} · {}-hour", c.name.split(',').next().unwrap_or(""), c.zone, if s.h24 { 24 } else { 12 }))),
-                Step::Keyboard => ("keyboard", "Keyboard", LAYOUTS.iter().find(|l| l.id == s.layout).map_or("", |l| l.name).into()),
-                Step::Network => ("wifi", "Network", s.joined.clone().unwrap_or("Not connected — packs install later".into())),
-                Step::Account => ("person", "Account", format!("{} ({}){}{} · admin password {}", s.name, s.user, if s.admin { " · administrator" } else { "" }, if s.auto { " · no password at login" } else { "" },
-                    if s.apw == "glassine" { "glassine (default)" } else { "changed" })),
-                Step::Software => ("deployed_code", "Software", if packs.is_empty() { "None".into() } else { format!("{} · {}", packs.join(", "), data::size(mb)) }),
+                Step::Welcome => ("translate", tr!("Language"), LANGS.iter().find(|l| l.0 == s.lang).map_or("", |l| l.1).to_string()),
+                Step::Look => ("palette", tr!("Look"), tr(k.title).into()),
+                Step::Location => ("schedule", tr!("Location"), a.place().map_or("UTC".into(), |c| format!("{} · {} · {}", c.name.split(',').next().unwrap_or(""), c.zone, if s.h24 { tr!("24-hour") } else { tr!("12-hour") }))),
+                Step::Keyboard => ("keyboard", tr!("Keyboard"), LAYOUTS.iter().find(|l| l.id == s.layout).map_or("", |l| tr(l.name)).into()),
+                Step::Network => ("wifi", tr!("Network"), s.joined.clone().unwrap_or(tr!("Not connected — packs install later").into())),
+                Step::Account => {
+                    let mut l = vec![format!("{} ({})", s.name, s.user)];
+                    l.extend(s.admin.then(|| tr!("administrator").into()));
+                    l.extend(s.auto.then(|| tr!("no password at login").into()));
+                    l.push(if s.apw == "glassine" { tr!("admin password glassine (default)") } else { tr!("admin password changed") }.into());
+                    ("person", tr!("Account"), l.join(" · "))
+                }
+                Step::Software => ("deployed_code", tr!("Software"), if packs.is_empty() { trc!("software packs", "None").into() } else { format!("{} · {}", packs.join(", "), data::size(mb)) }),
                 _ => continue,
             };
             let h = (16.0 + self.size(&val, &f, wrap(vw)).1).max(58.0);
@@ -361,11 +394,11 @@ impl Pen<'_> {
             let lh = self.size(label, &lf, T { caps, ..plain() }).1;
             self.txt(label, &lf, x + 40.0, cy - lh / 2.0, k.lblC, T { caps, ls: ls_em(k.lblLs), ..plain() });
             self.mid(&val, &f, x + 174.0, cy, k.ink, wrap(vw));
-            self.button(x + w - bw, cy - 20.0, "Change", None, move |a| a.go(step));
+            self.button(x + w - bw, cy - 20.0, tr!("Change"), None, move |a| a.go(step));
             self.rule(x, y + h, w, k.sep);
             y += h + border_w(k.sep);
         }
-        self.notice((x, y + 16.0, w), "info", "Setup writes only to the GlassineOS partition. Android and TWRP stay where they are: Power › Restart into Android still works afterwards.", k.paper, k.noteSh);
+        self.notice((x, y + 16.0, w), "info", tr!("Setup writes only to the GlassineOS partition. Android and TWRP stay where they are: Power › Restart into Android still works afterwards."), k.paper, k.noteSh);
     }
 
     fn installing(&mut self, x: f64, mut y: f64, w: f64) {
@@ -388,27 +421,29 @@ impl Pen<'_> {
         }
         y += 18.0;
         let Some(why) = st.failed else {
-            self.notice((x, y, w), "contrast", "The screen redraws once per step, not continuously. You can put the tablet down; it won’t sleep until setup is done.", k.sheet, "");
+            self.notice((x, y, w), "contrast", tr!("The screen redraws once per step, not continuously. You can put the tablet down; it won’t sleep until setup is done."), k.sheet, "");
             return;
         };
         // doing it again is safe; with the account there the desktop can start
-        y = self.notice((x, y, w), "warning", &format!("Setup stopped: {why}"), k.paper, k.noteSh) + 18.0;
-        let bw = self.button(x, y, "Try again", Some("restart_alt"), |a| a.go(Step::Installing));
+        y = self.notice((x, y, w), "warning", &tr!("Setup stopped: {why}", why = why), k.paper, k.noteSh) + 18.0;
+        let bw = self.button(x, y, tr!("Try again"), Some("restart_alt"), |a| a.go(Step::Installing));
         if self.a.apply.account_made() {
-            self.button(x + bw + 14.0, y, "Start anyway", Some("arrow_forward"), |a| a.ended = true);
+            self.button(x + bw + 14.0, y, tr!("Start anyway"), Some("arrow_forward"), |a| a.ended = true);
         }
     }
 
     fn done(&mut self, x: f64, y: f64, w: f64, bottom: f64) {
         let (k, s, caps) = (self.k, &self.a.s, self.caps());
-        let over = match k.name { "editorial" => "finis", "stationery" => "the desk is laid", "scrapbook" => "All stuck in!", _ => "Ready" };
-        let title = format!("All set, {}.", s.name.split_whitespace().next().unwrap_or(&s.user));
+        let over = match k.name { "editorial" => tr!("finis"), "stationery" => tr!("the desk is laid"), "scrapbook" => tr!("All stuck in!"), _ => tr!("Ready") };
+        let title = tr!("All set, {name}.", name = s.name.split_whitespace().next().unwrap_or(&s.user));
         let (n, bad) = self.a.installed();
-        let mut lead = if n > 0 { format!("{} installed. ", data::count(n)) } else { String::new() };
+        let mut lead = if n > 0 { trn!(n, "{n} pack installed.", "{n} packs installed.") + " " } else { String::new() };
         if !bad.is_empty() {
-            lead += &format!("Could not install {}: add {} later in Software. ", bad.join(", "), if bad.len() == 1 { "it" } else { "them" });
+            let names = bad.iter().map(|b| given(b)).collect::<Vec<_>>().join(", ");
+            lead += &trn!(bad.len(), "Could not install {names}: add it later in Software.", "Could not install {names}: add them later in Software.", names = names);
+            lead += " ";
         }
-        lead += "Your tablet is ready to read, write and work on.";
+        lead += tr!("Your tablet is ready to read, write and work on.");
         let (f, lf, df, sf) = (self.f(k.row), self.f(k.lbl), self.f(k.display), self.f(k.lead));
         let (oh, th, lh) = (self.size(over, &lf, T { caps, ..plain() }).1, self.size(&title, &df, plain()).1, self.size(&lead, &sf, wrap(w)).1);
         let mut y = y + ((bottom - y - (96.0 + oh + th + lh + 177.0 + 88.0)) / 2.0).max(0.0);
@@ -423,7 +458,7 @@ impl Pen<'_> {
         self.rule(x, y, w, k.sep);
         for (icon, label) in TIPS {
             self.icon(icon, 24.0, x + 12.0, y + 29.0, k.ink);
-            self.mid(label, &f, x + 38.0, y + 29.0, k.ink, cut(w - 38.0));
+            self.mid(tr(label), &f, x + 38.0, y + 29.0, k.ink, cut(w - 38.0));
             y += 58.0;
             self.rule(x, y, w, k.sep);
         }

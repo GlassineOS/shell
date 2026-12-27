@@ -11,7 +11,8 @@
 //! For tests: GLASSINE_NM_BUS=session (a stand-in on the session bus), GLASSINE_SETTINGS (the command).
 use gio::glib::{self, prelude::*, Variant};
 use gio::{BusNameWatcherFlags, BusType, Cancellable, DBusCallFlags, DBusError, DBusNodeInfo};
-use glassine_agents::{env, follow, log, open_settings, session, show, Notice};
+use glassine_agents::{env, follow, follow_language, log, open_settings, session, show, Notice};
+use glassine_text::tr;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -48,6 +49,7 @@ fn asked(v: &Variant) -> Option<(String, String, bool)> {
 }
 
 fn main() {
+    glassine_text::init();
     let ses = session();
     let kind = if env("GLASSINE_NM_BUS", "") == "session" { BusType::Session } else { BusType::System };
     let bus = gio::bus_get_sync(kind, Cancellable::NONE).unwrap_or_else(|e| {
@@ -71,16 +73,17 @@ fn main() {
         inv.return_dbus_error(NO_SECRETS, "glassine-nm-agent never answers; its notice leads to Settings");
         let Some((uuid, ssid, login)) = asked(&v).filter(|a| !s.borrow().iter().any(|n| n.uuid == a.0)) else { return };
         let refused = v.child_value(4).get::<u32>().unwrap_or(0) & REFUSED != 0;
+        follow_language();
         let (title, body) = if login {
-            (format!("{ssid} needs your login"), "Tap to enter the user name and password.")
+            (tr!("{network} needs your login", network = ssid), tr!("Tap to enter the user name and password."))
         } else if refused {
-            (format!("{ssid} refused the password"), "Tap to enter the new one.")
+            (tr!("{network} refused the password", network = ssid), tr!("Tap to enter the new one."))
         } else {
-            (format!("{ssid} needs its password"), "Tap to enter it.")
+            (tr!("{network} needs its password", network = ssid), tr!("Tap to enter it."))
         };
-        match show(&b, &Notice { app: "Wi-Fi", icon: "network-wireless-symbolic", title: &title, body, tap: "Enter password" }) {
+        match show(&b, &Notice { app: "Wi-Fi", icon: "network-wireless-symbolic", title: &title, body, tap: tr!("Enter password") }) {
             Ok(id) => {
-                log(format!("notice {id} {title}"));
+                log(format!("notice {id} for {ssid}"));
                 s.borrow_mut().push(Shown { id, uuid, ssid, login });
             }
             Err(e) => log(format!("no notice: {}", e.message())),

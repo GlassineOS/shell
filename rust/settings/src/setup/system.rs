@@ -4,6 +4,7 @@
 //! nothing is read or written.
 use super::data::{self, Place};
 use super::{needs, Net, Setup, Step};
+use glassine_text::{given, tr};
 use crate::sys::{exists, home, out, read, run, run_with, spawn};
 use pango::glib::{DateTime, TimeZone};
 use std::io::{BufRead, BufReader, Write};
@@ -14,6 +15,19 @@ const APPLY: &str = "/usr/sbin/glassine-setup-apply";
 const SAMPLE_STEPS: [(&str, &str); 4] = [
     ("system", "Language, time zone and keyboard"), ("account", "Creating your account"), ("network", "Joining Wi-Fi"), ("look", "Writing the look and screen settings"),
 ];
+
+/// a step's title as it is shown; the apply, a root program, names them in English
+fn title(english: &str) -> String {
+    match english {
+        "Language, time zone and keyboard" => tr!("Language, time zone and keyboard").into(),
+        "Creating your account" => tr!("Creating your account").into(),
+        "Setting the administrator password" => tr!("Setting the administrator password").into(),
+        "Joining Wi-Fi" => tr!("Joining Wi-Fi").into(),
+        "Writing the look and screen settings" => tr!("Writing the look and screen settings").into(),
+        "Cleaning up" => tr!("Cleaning up").into(),
+        other => match other.strip_prefix("Installing ") { Some(name) => tr!("Installing {name}", name = given(name)), None => other.into() },
+    }
+}
 
 /// the apply: its steps and what it said, a line per event
 #[derive(Default)]
@@ -155,14 +169,14 @@ impl Setup {
             post(Box::new(move |a| if rc == 0 {
                 (a.s.joined, a.s.wpw) = (Some(ssid), String::new());
             } else {
-                a.s.net_err = why.trim().lines().last().unwrap_or("Not connected").chars().take(80).collect();
+                a.s.net_err = why.trim().lines().last().unwrap_or(tr!("Not connected")).chars().take(80).collect();
             }));
         });
     }
 
     pub fn free(&self) -> String {
         if self.demo {
-            return "18.4 GB".into();
+            return data::size(18400);
         }
         let mut st = std::mem::MaybeUninit::<libc::statvfs>::uninit();
         // SAFETY: statvfs fills st when it returns 0
@@ -180,7 +194,7 @@ impl Setup {
             // (not a peripheral's: it is read over Bluetooth, which can take long)
             let own = get("type") == "Battery" && get("scope") != "Device";
             let c = Some(get("capacity")).filter(|c| own && !c.is_empty())?;
-            Some(format!("{c} %{}", if get("status") == "Charging" { " · charging" } else { "" }))
+            Some(if get("status") == "Charging" { format!("{c} % · {}", tr!("charging")) } else { format!("{c} %") })
         }).unwrap_or_default()
     }
 
@@ -296,18 +310,18 @@ impl Setup {
         let steps = a.steps.iter().enumerate().map(|(j, (id, label))| {
             let at = if a.is("fail", id) { At::Failed } else if j < i || ended(id) { At::Done } else if j == i { At::Now } else { At::Todo };
             let note = match at {
-                At::Failed => "failed".into(),
-                At::Done => if a.is("skip", id) { "skipped".into() } else { String::new() },
+                At::Failed => tr!("failed").into(),
+                At::Done => if a.is("skip", id) { tr!("skipped").into() } else { String::new() },
                 _ => pack(id).map_or(String::new(), |p| data::size(p.mb as u64)),
             };
-            (label.clone(), at, note)
+            (title(label), at, note)
         }).collect();
         let packs: Vec<Option<&data::Pack>> = a.steps.iter().map(|s| pack(&s.0)).collect();
         let on_pack = packs.get(i).is_some_and(Option::is_some);
         Progress {
             // one line, no bar and no percent: megabytes only while a pack installs
-            now: if i < n { format!("({}/{n}) {}", i + 1, a.steps[i].1) } else if n > 0 { "Finishing".into() } else { String::new() },
-            mb: if on_pack { format!("{} of {} MB", sum(packs[..i].iter().flatten().copied()), sum(packs.iter().flatten().copied())) } else { String::new() },
+            now: if i < n { format!("({}/{n}) {}", i + 1, title(&a.steps[i].1)) } else if n > 0 { tr!("Finishing").into() } else { String::new() },
+            mb: if on_pack { tr!("{done} of {total} MB", done = sum(packs[..i].iter().flatten().copied()), total = sum(packs.iter().flatten().copied())) } else { String::new() },
             steps,
             failed: a.stopped().then(|| {
                 let why: Vec<&str> = a.lines.iter().filter_map(|l| l.strip_prefix("invalid ").or(l.strip_prefix("fail "))).collect();

@@ -6,3 +6,50 @@ Bluetooth
 Flatpak
 Flathub
 GlassineOS
+# first-run setup: the languages' own names, sample places, networks, the account, the keyboard's test texts, packs' apps
+English (UK)
+English (US)
+Deutsch
+Français
+Español
+Norsk bokmål
+Nederlands
+Polski
+~^Aa$
+~^Dres$
+Dresden, Germany
+Dresden, Ohio, USA
+Dresden, Ontario, Canada
+~^Dresden(?= · )
+Europe/Berlin · CET, UTC+1
+America/New_York · EDT, UTC−4
+America/Toronto · EDT, UTC−4
+Europe/Berlin
+~^(gb|us|de|de nodeadkeys|fr|no)$
+Greetings from Dresden
+Grüße aus Dresden
+Bonjour de Dresde
+Hilsen fra Dresden
+Fernweh
+FRITZ!Box 7590 KQ
+Vodafone-7C21
+Telekom_FON
+eduroam
+~\bWPA[23]\b
+Anna Krause
+anna-note
+~\banna\b
+KOReader · Foliate · Calibre
+Xournal++ · Rnote · Joplin
+LibreOffice · Gnumeric
+Apostrophe · LanguageTool · Pandoc
+Podman · Compose
+Git · VSCodium · Python 3 · build tools
+Git · Vim · Python 3 · GDB
+Stellarium · Marble · WordQuiz · SAGA
+Syncthing · Déjà Dup · Nextcloud
+Waydroid · F-Droid
+Chess · Sudoku · Solitaire · Crosswords
+Firefox ESR
+Bazaar · Flathub
+Headlines
