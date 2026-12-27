@@ -2,11 +2,12 @@
 //! What the setup offers: languages, keyboard layouts, the software packs of packs.conf, and the
 //! design's sample places, networks and packs.
 use super::Net;
+use glassine_text::{m, trn};
 
 /// (code, its own name, in English)
 pub const LANGS: [(&str, &str, &str); 8] = [
-    ("en-GB", "English (UK)", "English"), ("en-US", "English (US)", "English"), ("de", "Deutsch", "German"), ("fr", "Français", "French"),
-    ("es", "Español", "Spanish"), ("nb", "Norsk bokmål", "Norwegian"), ("nl", "Nederlands", "Dutch"), ("pl", "Polski", "Polish"),
+    ("en-GB", "English (UK)", m!("English")), ("en-US", "English (US)", m!("English")), ("de", "Deutsch", m!("German")), ("fr", "Français", m!("French")),
+    ("es", "Español", m!("Spanish")), ("nb", "Norsk bokmål", m!("Norwegian")), ("nl", "Nederlands", m!("Dutch")), ("pl", "Polski", m!("Polish")),
 ];
 
 /// a keyboard layout: xkb's "LAYOUT [VARIANT]", the letter keys' three rows, a text to try
@@ -15,12 +16,12 @@ pub struct Layout { pub id: &'static str, pub name: &'static str, pub xkb: &'sta
 const QWERTY: [&str; 3] = ["qwertyuiop[", "asdfghjkl;'", "zxcvbnm,./"];
 const QWERTZ: [&str; 3] = ["qwertzuiopü", "asdfghjklöä", "yxcvbnm,.-"];
 pub const LAYOUTS: [Layout; 6] = [
-    Layout { id: "en-gb", name: "English (UK)", xkb: "gb", rows: QWERTY, test: "Greetings from Dresden" },
-    Layout { id: "en-us", name: "English (US)", xkb: "us", rows: QWERTY, test: "Greetings from Dresden" },
-    Layout { id: "de", name: "German", xkb: "de", rows: QWERTZ, test: "Grüße aus Dresden" },
-    Layout { id: "de-nd", name: "German, no dead keys", xkb: "de nodeadkeys", rows: QWERTZ, test: "Grüße aus Dresden" },
-    Layout { id: "fr", name: "French (AZERTY)", xkb: "fr", rows: ["azertyuiop^", "qsdfghjklmù", "wxcvbn,;:!"], test: "Bonjour de Dresde" },
-    Layout { id: "no", name: "Norwegian", xkb: "no", rows: ["qwertyuiopå", "asdfghjkløæ", "zxcvbnm,.-"], test: "Hilsen fra Dresden" },
+    Layout { id: "en-gb", name: m!("English (UK)"), xkb: "gb", rows: QWERTY, test: "Greetings from Dresden" },
+    Layout { id: "en-us", name: m!("English (US)"), xkb: "us", rows: QWERTY, test: "Greetings from Dresden" },
+    Layout { id: "de", name: m!("German"), xkb: "de", rows: QWERTZ, test: "Grüße aus Dresden" },
+    Layout { id: "de-nd", name: m!("German, no dead keys"), xkb: "de nodeadkeys", rows: QWERTZ, test: "Grüße aus Dresden" },
+    Layout { id: "fr", name: m!("French (AZERTY)"), xkb: "fr", rows: ["azertyuiop^", "qsdfghjklmù", "wxcvbn,;:!"], test: "Bonjour de Dresde" },
+    Layout { id: "no", name: m!("Norwegian"), xkb: "no", rows: ["qwertyuiopå", "asdfghjkløæ", "zxcvbnm,.-"], test: "Hilsen fra Dresden" },
 ];
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -57,16 +58,16 @@ pub struct Pack {
 }
 
 pub fn sample_packs() -> Vec<Pack> {
-    [("reading", "menu_book", "Reading", "Books, PDFs and comics, tuned for e-ink", "KOReader · Foliate · Calibre", 420),
-     ("notes", "stylus_note", "Note-taking", "Handwriting with pen pressure, and typed notes", "Xournal++ · Rnote · Joplin", 340),
-     ("office", "description", "Office", "Documents, spreadsheets and slides", "LibreOffice · Gnumeric", 1150),
-     ("writing", "edit_document", "Writing", "Distraction-free Markdown with grammar checks", "Apostrophe · LanguageTool · Pandoc", 260),
-     ("containers", "deployed_code", "Containers", "Run containers with Podman, under your own account", "Podman · Compose", 60),
-     ("dev", "code", "Development", "Editors, compilers and version control", "Git · VSCodium · Python 3 · build tools", 1400),
-     ("science", "nights_stay", "Science & education", "Sky charts, maps, flash cards, GIS", "Stellarium · Marble · WordQuiz · SAGA", 780),
-     ("sync", "sync", "Sync & backup", "Keep folders in step with your other devices", "Syncthing · Déjà Dup · Nextcloud", 180),
-     ("android", "android", "Android apps", "Run Android apps in a window (Waydroid)", "Waydroid · F-Droid", 1900),
-     ("games", "chess", "Games", "Slow games that suit a slow screen", "Chess · Sudoku · Solitaire · Crosswords", 150)]
+    [("reading", "menu_book", m!("Reading"), m!("Books, PDFs and comics, tuned for e-ink"), "KOReader · Foliate · Calibre", 420),
+     ("notes", "stylus_note", m!("Note-taking"), m!("Handwriting with pen pressure, and typed notes"), "Xournal++ · Rnote · Joplin", 340),
+     ("office", "description", m!("Office"), m!("Documents, spreadsheets and slides"), "LibreOffice · Gnumeric", 1150),
+     ("writing", "edit_document", m!("Writing"), m!("Distraction-free Markdown with grammar checks"), "Apostrophe · LanguageTool · Pandoc", 260),
+     ("containers", "deployed_code", m!("Containers"), m!("Run containers with Podman, under your own account"), "Podman · Compose", 60),
+     ("dev", "code", m!("Development"), m!("Editors, compilers and version control"), "Git · VSCodium · Python 3 · build tools", 1400),
+     ("science", "nights_stay", m!("Science & education"), m!("Sky charts, maps, flash cards, GIS"), "Stellarium · Marble · WordQuiz · SAGA", 780),
+     ("sync", "sync", m!("Sync & backup"), m!("Keep folders in step with your other devices"), "Syncthing · Déjà Dup · Nextcloud", 180),
+     ("android", "android", m!("Android apps"), m!("Run Android apps in a window (Waydroid)"), "Waydroid · F-Droid", 1900),
+     ("games", "chess", m!("Games"), m!("Slow games that suit a slow screen"), "Chess · Sudoku · Solitaire · Crosswords", 150)]
         .map(|(id, icon, name, desc, apps, mb)| Pack {
             id: id.into(), icon: icon.into(), name: name.into(), desc: desc.into(), apps: apps.into(), mb, rec: mb == 420 || mb == 340, offered: true, ..Pack::default()
         }).into()
@@ -104,18 +105,18 @@ pub fn packs(text: &str) -> Vec<Pack> {
 }
 
 /// "1 pack", "3 packs"
-pub fn count(n: usize) -> String { format!("{n} pack{}", if n == 1 { "" } else { "s" }) }
+pub fn count(n: usize) -> String { trn!(n, "{n} pack", "{n} packs") }
 
 /// "420 MB", "1.15 GB"
 pub fn size(mb: u64) -> String {
     if mb < 1000 {
         return format!("{mb} MB");
     }
-    format!("{} GB", format!("{:.2}", mb as f64 / 1000.0).trim_end_matches('0').trim_end_matches('.'))
+    format!("{} GB", glassine_text::number(mb as f64 / 1000.0, 2).trim_end_matches('0').trim_end_matches(['.', ',']))
 }
 
 /// a pack's size, one decimal
-pub fn size1(mb: u32) -> String { if mb >= 1000 { format!("{:.1} GB", mb as f64 / 1000.0) } else { format!("{mb} MB") } }
+pub fn size1(mb: u32) -> String { if mb >= 1000 { format!("{} GB", glassine_text::number(mb as f64 / 1000.0, 1)) } else { format!("{mb} MB") } }
 
 #[cfg(test)]
 mod tests {

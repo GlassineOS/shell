@@ -6,6 +6,7 @@ use super::{act, data, Act, Fld, Setup, Step};
 use crate::blocks::Rect;
 use crate::css::{self, border_w, ls_em, px, T};
 use cairo::Context;
+use glassine_text::tr;
 use glassine_ui::{decoration_size, DecorationUse, Draw, Metrics, Paint, UnderlayPlace};
 
 #[derive(Default)]
@@ -25,15 +26,15 @@ pub fn sized(f: &str, size: &str) -> String {
 /// a step's title and what it is for
 fn heading(a: &Setup) -> (&'static str, String) {
     let (t, l) = match a.s.step {
-        Step::Welcome => ("Welcome to GlassineOS", "A Linux system for reading, writing and notes. Setup takes about five minutes, and nothing is written until the last step."),
-        Step::Look => ("Choose a look", "The voice sets type, edges and words. This page already follows your choice."),
-        Step::Location => ("Where are you?", "Sets the time zone, the clock and how dates and numbers are written."),
-        Step::Keyboard => ("Keyboard layout", "For an attached keyboard and the on-screen one. Keys you type light up below."),
-        Step::Network => ("Connect to Wi-Fi", "Needed for software packs and the time. You can skip this and connect later."),
-        Step::Account => ("Your account", "The only account on the tablet. Its password guards your files."),
-        Step::Software => return ("Software packs", format!("Pick what you want installed now. {} selected.", a.s.chosen.len())),
-        Step::Review => ("Set up this tablet?", "Nothing changes until you tap Install. Tap a row to change it."),
-        Step::Installing | Step::Done => ("Setting up", "About six minutes. Keep the tablet on charge or above 30 %."),
+        Step::Welcome => (tr!("Welcome to GlassineOS"), tr!("A Linux system for reading, writing and notes. Setup takes about five minutes, and nothing is written until the last step.")),
+        Step::Look => (tr!("Choose a look"), tr!("The voice sets type, edges and words. This page already follows your choice.")),
+        Step::Location => (tr!("Where are you?"), tr!("Sets the time zone, the clock and how dates and numbers are written.")),
+        Step::Keyboard => (tr!("Keyboard layout"), tr!("For an attached keyboard and the on-screen one. Keys you type light up below.")),
+        Step::Network => (tr!("Connect to Wi-Fi"), tr!("Needed for software packs and the time. You can skip this and connect later.")),
+        Step::Account => (tr!("Your account"), tr!("The only account on the tablet. Its password guards your files.")),
+        Step::Software => return (tr!("Software packs"), tr!("Pick what you want installed now. {count} selected.", count = a.s.chosen.len())),
+        Step::Review => (tr!("Set up this tablet?"), tr!("Nothing changes until you tap Install. Tap a row to change it.")),
+        Step::Installing | Step::Done => (tr!("Setting up"), tr!("About six minutes. Keep the tablet on charge or above 30 %.")),
     };
     (t, l.into())
 }
@@ -314,9 +315,9 @@ impl Pen<'_> {
         self.logo(24.0, (h - 34.0) / 2.0, 34.0, k.headFg);
         let caps = Some((k.brandVar, "none"));
         let sub = match (self.a.at(), a.s.step) {
-            (Some(_), _) => if k.name == "white" { "First-run setup" } else { "first-run setup" },
-            (_, Step::Installing) => "Installing",
-            _ => "Setup complete",
+            (Some(_), _) => if k.name == "white" { tr!("First-run setup") } else { tr!("first-run setup") },
+            (_, Step::Installing) => tr!("Installing"),
+            _ => tr!("Setup complete"),
         };
         let (bh, sh) = (self.size("GlassineOS", k.brand, T { caps, ..T::default() }).1, self.size(sub, k.hsub, T::default()).1);
         let ty = (h - bh - 1.0 - sh) / 2.0;
@@ -349,13 +350,13 @@ impl Pen<'_> {
 
     fn page_head(&mut self, x: f64, mut y: f64, w: f64) -> f64 {
         let (k, a, at) = (self.k, self.a, self.a.at());
-        let name = a.s.step.name();
+        let name = a.s.step.lower();
         let over = match (at, k.name) {
-            (None, "white") => "Installing".into(),
-            (None, _) => "installing".into(),
-            (Some(i), "editorial") => format!("§ {} · {}", i + 1, name.to_lowercase()),
-            (Some(i), "stationery") => format!("{}. {}", ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"][i.min(7)], name.to_lowercase()),
-            (Some(i), _) => format!("Step {} of {} · {name}", i + 1, a.steps.len()),
+            (None, "white") => tr!("Installing").into(),
+            (None, _) => tr!("installing").into(),
+            (Some(i), "editorial") => format!("§ {} · {}", i + 1, name),
+            (Some(i), "stationery") => format!("{}. {}", ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"][i.min(7)], name),
+            (Some(i), _) => tr!("Step {n} of {count} · {name}", n = i + 1, count = a.steps.len(), name = a.s.step.name()),
         };
         y += self.label(&over, x, y, None) + 8.0;
         let (title, lead) = heading(a);
@@ -377,21 +378,21 @@ impl Pen<'_> {
         self.rule(0.0, y, w, k.footRule);
         let (by, mut lx, mut rx) = (y + (h - 48.0) / 2.0, 32.0, w - 32.0);
         if let Some(to) = a.beside(-1) {
-            lx += self.button(lx, by, "Back", Some("arrow_back"), move |a| a.go(to)) + 14.0;
+            lx += self.button(lx, by, tr!("Back"), Some("arrow_back"), move |a| a.go(to)) + 14.0;
         }
         let next = a.beside(1).filter(|_| a.s.step != Step::Account || a.s.account_ok()).map(|to| act(move |a| a.go(to)));
         let (label, icon, f) = match a.s.step {
-            Step::Review => ("Install", "download", Some(act(|a| a.go(Step::Installing)))),
-            Step::Done => ("Start", "arrow_forward", Some(act(|a| a.ended = true))),
-            Step::Welcome => ("Begin", "arrow_forward", next.clone()),
-            _ => ("Continue", "arrow_forward", next.clone()),
+            Step::Review => (tr!("Install"), "download", Some(act(|a| a.go(Step::Installing)))),
+            Step::Done => (tr!("Start"), "arrow_forward", Some(act(|a| a.ended = true))),
+            Step::Welcome => (tr!("Begin"), "arrow_forward", next.clone()),
+            _ => (tr!("Continue"), "arrow_forward", next.clone()),
         };
         rx -= self.button_w(label, true, true);
         self.primary(rx, by, label, Some(icon), f);
         rx -= 14.0;
         if let (Step::Network | Step::Software, Some(next)) = (a.s.step, next) {
             let (none, f) = (a.s.step == Step::Software, self.f(k.btnF));
-            let label = if none { "None for now" } else { "Skip" };
+            let label = if none { tr!("None for now") } else { tr!("Skip") };
             let (tw, th) = self.size(label, &f, T::default());
             let x = rx - tw - 28.0;
             self.txt(label, &f, x + 14.0, by + (48.0 - th) / 2.0, k.ink, T::default());
@@ -406,13 +407,17 @@ impl Pen<'_> {
         }
         let mb: u64 = a.chosen().map(|p| p.mb as u64).sum();
         let status = match a.s.step {
-            Step::Software => format!("{} · {} download · {} free", data::count(a.s.chosen.len()), data::size(mb), a.free()),
+            Step::Software => format!("{} · {} · {}", data::count(a.s.chosen.len()), tr!("{size} download", size = data::size(mb)), tr!("{size} free", size = a.free())),
             Step::Network => match &a.s.joined {
-                Some(n) => format!("Connected to {n}"),
-                None => if a.s.net_err.is_empty() { "Not connected".into() } else { a.s.net_err.clone() },
+                Some(n) => tr!("Connected to {network}", network = n),
+                None => if a.s.net_err.is_empty() { tr!("Not connected").into() } else { a.s.net_err.clone() },
             },
-            Step::Review => format!("{} steps · {}", a.sample_steps().len(), if a.chosen().next().is_some() { data::size(mb) + " download" } else { "nothing to download".into() }),
-            Step::Done => "Restart is not needed".into(),
+            Step::Review => {
+                let steps = a.sample_steps().len();
+                let download = if a.chosen().next().is_some() { tr!("{size} download", size = data::size(mb)) } else { tr!("nothing to download").into() };
+                format!("{} · {download}", glassine_text::trn!(steps, "{n} step", "{n} steps"))
+            }
+            Step::Done => tr!("Restart is not needed").into(),
             _ => return,
         };
         let (f, o) = (self.f(k.sub), T { maxw: Some(rx - lx), ..T::default() });

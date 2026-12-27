@@ -42,6 +42,8 @@ fn look(key: &str) -> Option<&'static str> { WORDS.read().ok()?.and_then(|w| w.g
 
 /// the text in the device's language, or itself
 pub fn tr(s: &'static str) -> &'static str { look(s).unwrap_or(s) }
+/// a text only known at run time (a pack's name from packs.conf), where tools/i18n has collected it
+pub fn given(s: &str) -> String { look(s).unwrap_or(s).into() }
 pub fn context(key: &'static str, s: &'static str) -> &'static str { look(key).unwrap_or(s) }
 /// (the languages there are so far have a singular for 1 only)
 pub fn plural(n: i64, one: &'static str, many: &'static str) -> &'static str { tr(if n == 1 { one } else { many }) }
