@@ -88,7 +88,6 @@ Git · Vim · Python 3 · GDB
 Stellarium · Marble · WordQuiz · SAGA
 Syncthing · Déjà Dup · Nextcloud
 Waydroid · F-Droid
-Chess · Sudoku · Solitaire · Crosswords
 Firefox ESR
 Bazaar · Flathub
 Headlines

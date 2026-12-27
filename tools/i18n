@@ -78,8 +78,9 @@ def source():
                 add(t, where)
     path = "rootfs/usr/share/glassine/setup/packs.conf"
     for i, line in enumerate(open(os.path.join(ROOT, path), encoding="utf-8"), 1):
-        m = re.match(r"(name|desc|items)\s*=\s*(.+?)\s*$", line)
-        if m and m[1] != "items":
+        m = re.match(r"(name|desc|apps)\s*=\s*(.+?)\s*$", line)
+        # (the apps are names, but for the kinds of games)
+        if m and (m[1] != "apps" or "Chess" in m[2]):
             add(m[2], "%s:%d" % (path, i))
     return found
 

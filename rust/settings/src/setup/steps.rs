@@ -69,7 +69,7 @@ impl Pen<'_> {
             } else {
                 self.mid(tr(en), &sf, x + w - 54.0, y + 27.0, k.soft, right());
             }
-            self.hit((x, y, w, 54.0), act(move |a| { a.s.lang = code.into(); glassine_text::set(code) }));
+            self.hit((x, y, w, 54.0), act(move |a| { a.s.lang = code.into(); glassine_text::set(code); a.read_display() }));
             y += 58.0;
         }
         y += 10.0;
@@ -344,8 +344,9 @@ impl Pen<'_> {
             let sz = data::size1(p.mb);
             let (zw, zh) = self.size(&sz, k.mono, plain());
             self.txt(&sz, k.mono, cx + cw - 14.0, cy + 88.0 - zh, k.ink, right());
-            let ah = self.size(&p.apps, &af, plain()).1;
-            self.txt(&p.apps, &af, ix, cy + 88.0 - ah, k.soft, cut(cw - 36.0 - zw));
+            let apps = given(&p.apps);
+            let ah = self.size(&apps, &af, plain()).1;
+            self.txt(&apps, &af, ix, cy + 88.0 - ah, k.soft, cut(cw - 36.0 - zw));
             let id = p.id.clone();
             self.hit((cx, cy, cw, 100.0), act(move |a| a.toggle_pack(&id)));
         }

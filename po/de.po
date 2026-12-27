@@ -30,84 +30,76 @@ msgid "A Reddit reader, tuned for e-ink"
 msgstr "Ein Reddit-Leser, auf E-Ink abgestimmt"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
-msgid "Containers"
-msgstr "Container"
-
-#: rootfs/usr/share/glassine/setup/packs.conf
-msgid "Run containers with Podman, under your own account"
-msgstr "Container mit Podman im eigenen Konto ausführen"
-
-#: rootfs/usr/share/glassine/setup/packs.conf
-msgid "Development"
-msgstr "Entwicklung"
-
-#: rootfs/usr/share/glassine/setup/packs.conf
 msgid "Editors, debuggers and version control"
 msgstr "Editoren, Debugger und Versionsverwaltung"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
-msgid "Reading"
-msgstr "Lesen"
+msgid "Chess · Sudoku · Solitaire · Crosswords"
+msgstr "Schach · Sudoku · Solitär · Kreuzworträtsel"
 
-#: rootfs/usr/share/glassine/setup/packs.conf
-msgid "Books, PDFs and comics, tuned for e-ink"
-msgstr "Bücher, PDFs und Comics, auf E-Ink abgestimmt"
+#: rust/agents/src/bin/glassine-nm-agent.rs
+msgid "{network} needs your login"
+msgstr "{network} braucht deine Anmeldung"
 
-#: rootfs/usr/share/glassine/setup/packs.conf
-msgid "Note-taking"
-msgstr "Notizen"
+#: rust/agents/src/bin/glassine-nm-agent.rs
+msgid "Tap to enter the user name and password."
+msgstr "Antippen, um Benutzername und Passwort einzugeben."
 
-#: rootfs/usr/share/glassine/setup/packs.conf
-msgid "Handwriting with pen pressure, and typed notes"
-msgstr "Handschrift mit Stiftdruck und getippte Notizen"
+#: rust/agents/src/bin/glassine-nm-agent.rs
+msgid "{network} refused the password"
+msgstr "{network} hat das Passwort abgelehnt"
 
-#: rootfs/usr/share/glassine/setup/packs.conf
-msgid "Office"
-msgstr "Büro"
+#: rust/agents/src/bin/glassine-nm-agent.rs
+msgid "Tap to enter the new one."
+msgstr "Antippen, um das neue einzugeben."
 
-#: rootfs/usr/share/glassine/setup/packs.conf
-msgid "Documents, spreadsheets and slides"
-msgstr "Dokumente, Tabellen und Präsentationen"
+#: rust/agents/src/bin/glassine-nm-agent.rs
+msgid "{network} needs its password"
+msgstr "{network} braucht das Passwort"
 
-#: rootfs/usr/share/glassine/setup/packs.conf
-msgid "Writing"
-msgstr "Schreiben"
+#: rust/agents/src/bin/glassine-nm-agent.rs
+msgid "Tap to enter it."
+msgstr "Antippen, um es einzugeben."
 
-#: rootfs/usr/share/glassine/setup/packs.conf
-msgid "Distraction-free Markdown with grammar checks"
-msgstr "Ablenkungsfreies Markdown mit Grammatikprüfung"
+#: rust/agents/src/bin/glassine-nm-agent.rs
+msgid "Enter password"
+msgstr "Passwort eingeben"
 
-#: rootfs/usr/share/glassine/setup/packs.conf
-msgid "Science & education"
-msgstr "Wissenschaft und Bildung"
+#: rust/agents/src/bin/glassine-update-notice.rs
+msgid "Restart to update."
+msgstr "Zum Aktualisieren neu starten."
 
-#: rootfs/usr/share/glassine/setup/packs.conf
-msgid "Sky charts, maps, flash cards, GIS"
-msgstr "Sternkarten, Landkarten, Karteikarten, GIS"
+#: rust/agents/src/bin/glassine-update-notice.rs
+msgid "Restart to update. An old restore point was removed to make room. Your files and apps were not touched."
+msgstr "Zum Aktualisieren neu starten. Für mehr Platz wurde ein alter Wiederherstellungspunkt entfernt. Deine Dateien und Apps blieben unberührt."
 
-#: rootfs/usr/share/glassine/setup/packs.conf
-msgid "Sync & backup"
-msgstr "Abgleich und Sicherung"
+#: rust/agents/src/bin/glassine-update-notice.rs rust/settings/src/pages/system.rs
+msgid "Update ready"
+msgstr "Update bereit"
 
-#: rootfs/usr/share/glassine/setup/packs.conf
-msgid "Keep folders in step with your other devices"
-msgstr "Ordner mit deinen anderen Geräten abgleichen"
+#: rust/agents/src/bin/glassine-update-notice.rs
+msgid "An update needs more space"
+msgstr "Ein Update braucht mehr Platz"
 
-#: rootfs/usr/share/glassine/setup/packs.conf
-msgid "Android apps"
-msgstr "Android-Apps"
+#: rust/agents/src/bin/glassine-update-notice.rs
+msgid "Open Settings to see how much."
+msgstr "Die Einstellungen zeigen, wie viel."
 
-#: rootfs/usr/share/glassine/setup/packs.conf
-msgid "Run Android apps in a window (Waydroid)"
-msgstr "Android-Apps im Fenster ausführen (Waydroid)"
+#: rust/agents/src/bin/glassine-update-notice.rs
+msgid "Update available"
+msgstr "Update verfügbar"
 
-#: rootfs/usr/share/glassine/setup/packs.conf
-msgid "Games"
-msgstr "Spiele"
+#: rust/agents/src/bin/glassine-update-notice.rs
+msgid "Open Settings to download it."
+msgstr "In den Einstellungen laden."
 
-#: rootfs/usr/share/glassine/setup/packs.conf
-msgid "Slow games that suit a slow screen"
-msgstr "Ruhige Spiele für einen ruhigen Bildschirm"
+#: rust/agents/src/bin/glassine-update-notice.rs rust/settings/src/pages/system.rs rust/settings/src/system.rs
+msgid "System update"
+msgstr "Systemupdate"
+
+#: rust/agents/src/bin/glassine-update-notice.rs
+msgid "Open Settings"
+msgstr "Einstellungen öffnen"
 
 #: rust/settings/src/apps.rs rust/settings/src/backend.rs rust/settings/src/bt.rs
 msgid "Could not change the setting"
@@ -255,7 +247,7 @@ msgstr "Zum Verwenden antippen"
 msgid "Reset"
 msgstr "Zurücksetzen"
 
-#: rust/settings/src/bt.rs rust/settings/src/pages.rs rust/settings/src/ui.rs
+#: rust/settings/src/bt.rs rust/settings/src/pages.rs rust/settings/src/setup.rs rust/settings/src/setup/steps.rs rust/settings/src/ui.rs
 msgid "Keyboard"
 msgstr "Tastatur"
 
@@ -395,11 +387,11 @@ msgstr "heute um 19:02"
 msgid "%-d %b at %H:%M"
 msgstr "%-d. %b um %H:%M"
 
-#: rust/settings/src/clock.rs
+#: rust/settings/src/clock.rs rust/settings/src/setup/steps.rs
 msgid "{time} am"
 msgstr "{time} am"
 
-#: rust/settings/src/clock.rs
+#: rust/settings/src/clock.rs rust/settings/src/setup/steps.rs
 msgid "{time} pm"
 msgstr "{time} pm"
 
@@ -407,19 +399,19 @@ msgstr "{time} pm"
 msgid "Could not save the setting"
 msgstr "Die Einstellung konnte nicht gespeichert werden"
 
-#: rust/settings/src/display.rs
+#: rust/settings/src/display.rs rust/settings/src/setup/steps.rs
 msgid "Smaller"
 msgstr "Kleiner"
 
-#: rust/settings/src/display.rs
+#: rust/settings/src/display.rs rust/settings/src/setup/steps.rs
 msgid "Small"
 msgstr "Klein"
 
-#: rust/settings/src/display.rs
+#: rust/settings/src/display.rs rust/settings/src/setup/steps.rs
 msgid "Default"
 msgstr "Standard"
 
-#: rust/settings/src/display.rs
+#: rust/settings/src/display.rs rust/settings/src/setup/steps.rs
 msgid "Large"
 msgstr "Groß"
 
@@ -463,7 +455,7 @@ msgstr "Die Größe konnte nicht gespeichert werden: {why}"
 msgid "Screen size"
 msgstr "Bildschirmgröße"
 
-#: rust/settings/src/display.rs
+#: rust/settings/src/display.rs rust/settings/src/setup/steps.rs
 msgid "Interface size"
 msgstr "Oberflächengröße"
 
@@ -479,7 +471,7 @@ msgstr "Schrift"
 msgid "+{n} more"
 msgstr "+{n} weitere"
 
-#: rust/settings/src/draw.rs
+#: rust/settings/src/draw.rs rust/settings/src/setup/draw.rs
 msgid "Back"
 msgstr "Zurück"
 
@@ -551,6 +543,10 @@ msgstr "Apps"
 msgid "Gestures"
 msgstr "Gesten"
 
+#: rust/settings/src/pages.rs rust/settings/src/ui.rs src/glassine-shell.c
+msgid "Wi-Fi"
+msgstr "WLAN"
+
 #: rust/settings/src/pages.rs rust/settings/src/ui.rs
 msgid "Light"
 msgstr "Licht"
@@ -575,7 +571,7 @@ msgstr "Aussehen"
 msgid "Accounts"
 msgstr "Konten"
 
-#: rust/settings/src/pages.rs
+#: rust/settings/src/pages.rs rust/settings/src/setup.rs rust/settings/src/setup/steps.rs
 msgid "Account"
 msgstr "Konto"
 
@@ -623,7 +619,7 @@ msgstr "Suche läuft …"
 msgid "Scanned at {time}, strongest first"
 msgstr "Gesucht um {time}, stärkste zuerst"
 
-#: rust/settings/src/pages.rs
+#: rust/settings/src/pages.rs rust/settings/src/setup/steps.rs
 msgid "Connected"
 msgstr "Verbunden"
 
@@ -680,7 +676,7 @@ msgstr "Automatisch verbinden"
 msgid "When this network is in range"
 msgstr "Wenn das Netzwerk in Reichweite ist"
 
-#: rust/settings/src/pages.rs
+#: rust/settings/src/pages.rs rust/settings/src/setup/steps.rs
 msgid "Connect"
 msgstr "Verbinden"
 
@@ -712,7 +708,7 @@ msgstr "Das Netzwerk hat das gespeicherte Passwort abgelehnt, oder es gibt keins
 msgid "User name"
 msgstr "Benutzername"
 
-#: rust/settings/src/pages.rs
+#: rust/settings/src/pages.rs rust/settings/src/setup/steps.rs
 msgid "Password"
 msgstr "Passwort"
 
@@ -724,7 +720,7 @@ msgstr "Administratorpasswort"
 msgid "Checking…"
 msgstr "Wird geprüft …"
 
-#: rust/settings/src/pages.rs
+#: rust/settings/src/pages.rs rust/settings/src/setup/draw.rs
 msgid "Continue"
 msgstr "Weiter"
 
@@ -744,7 +740,7 @@ msgstr "Adapter aus"
 msgid "Paired devices"
 msgstr "Gekoppelte Geräte"
 
-#: rust/settings/src/pages.rs rust/settings/src/sound.rs
+#: rust/settings/src/pages.rs rust/settings/src/setup/draw.rs rust/settings/src/setup/system.rs rust/settings/src/sound.rs
 msgid "Not connected"
 msgstr "Nicht verbunden"
 
@@ -1125,11 +1121,11 @@ msgstr "Sobald online"
 msgid "Last synced {time}"
 msgstr "Zuletzt abgeglichen {time}"
 
-#: rust/settings/src/pages.rs
+#: rust/settings/src/pages.rs rust/settings/src/setup/steps.rs
 msgid "Clock"
 msgstr "Uhr"
 
-#: rust/settings/src/pages.rs
+#: rust/settings/src/pages.rs rust/settings/src/setup/steps.rs
 msgid "Time zone"
 msgstr "Zeitzone"
 
@@ -2079,7 +2075,7 @@ msgstr "Entfernen"
 msgid "Runs the tablet; can’t be removed"
 msgstr "Betreibt das Tablet, nicht entfernbar"
 
-#: rust/settings/src/pages/language.rs rust/settings/src/ui.rs
+#: rust/settings/src/pages/language.rs rust/settings/src/setup/steps.rs rust/settings/src/ui.rs
 msgid "Language"
 msgstr "Sprache"
 
@@ -2103,7 +2099,7 @@ msgstr "Neu starten"
 msgid "As the language"
 msgstr "Wie die Sprache"
 
-#: rust/settings/src/pages/language.rs
+#: rust/settings/src/pages/language.rs rust/settings/src/setup/steps.rs
 msgid "Formats"
 msgstr "Formate"
 
@@ -2295,17 +2291,9 @@ msgstr "Ordner werden gemessen …"
 msgid "Storage"
 msgstr "Speicher"
 
-#: rust/settings/src/pages/system.rs rust/settings/src/system.rs
-msgid "System update"
-msgstr "Systemupdate"
-
 #: rust/settings/src/pages/system.rs
 msgid "Installed"
 msgstr "Installiert"
-
-#: rust/settings/src/pages/system.rs
-msgid "Update ready"
-msgstr "Update bereit"
 
 #: rust/settings/src/pages/system.rs
 msgid "Update ready ({version})"
@@ -2450,6 +2438,733 @@ msgstr "noch etwa {n} h"
 #: rust/settings/src/power.rs
 msgid "about {n} min left"
 msgstr "noch etwa {n} min"
+
+#: rust/settings/src/setup.rs
+msgid "Welcome"
+msgstr "Willkommen"
+
+#: rust/settings/src/setup.rs rust/settings/src/setup/steps.rs
+msgid "Look"
+msgstr "Aussehen"
+
+#: rust/settings/src/setup.rs rust/settings/src/setup/steps.rs
+msgid "Location"
+msgstr "Standort"
+
+#: rust/settings/src/setup.rs rust/settings/src/setup/steps.rs
+msgid "Network"
+msgstr "Netzwerk"
+
+#: rust/settings/src/setup.rs rust/settings/src/setup/steps.rs
+msgid "Software"
+msgstr "Software"
+
+#: rust/settings/src/setup.rs
+msgid "Review"
+msgstr "Übersicht"
+
+#: rust/settings/src/setup.rs rust/settings/src/setup/draw.rs
+msgid "Installing"
+msgstr "Installation"
+
+#: rust/settings/src/setup.rs
+msgid "Done"
+msgstr "Fertig"
+
+#: rust/settings/src/setup.rs
+msgid "welcome"
+msgstr "Willkommen"
+
+#: rust/settings/src/setup.rs
+msgid "look"
+msgstr "Aussehen"
+
+#: rust/settings/src/setup.rs
+msgid "location"
+msgstr "Standort"
+
+#: rust/settings/src/setup.rs
+msgid "keyboard"
+msgstr "Tastatur"
+
+#: rust/settings/src/setup.rs
+msgid "network"
+msgstr "Netzwerk"
+
+#: rust/settings/src/setup.rs
+msgid "account"
+msgstr "Konto"
+
+#: rust/settings/src/setup.rs
+msgid "software"
+msgstr "Software"
+
+#: rust/settings/src/setup.rs
+msgid "review"
+msgstr "Übersicht"
+
+#: rust/settings/src/setup.rs rust/settings/src/setup/draw.rs
+msgid "installing"
+msgstr "Installation"
+
+#: rust/settings/src/setup.rs
+msgid "done"
+msgstr "Fertig"
+
+#: rust/settings/src/setup.rs
+msgid "At least 8 characters"
+msgstr "Mindestens 8 Zeichen"
+
+#: rust/settings/src/setup.rs
+msgid "Both entries match"
+msgstr "Beide Eingaben stimmen überein"
+
+#: rust/settings/src/setup.rs
+msgid "Not on the list of common passwords"
+msgstr "Nicht auf der Liste häufiger Passwörter"
+
+#: rust/settings/src/setup.rs
+msgid "GlassineOS setup"
+msgstr "GlassineOS-Einrichtung"
+
+#: rust/settings/src/setup/data.rs
+msgid "English"
+msgstr "Englisch"
+
+#: rust/settings/src/setup/data.rs
+msgid "German"
+msgstr "Deutsch"
+
+#: rust/settings/src/setup/data.rs
+msgid "French"
+msgstr "Französisch"
+
+#: rust/settings/src/setup/data.rs
+msgid "Spanish"
+msgstr "Spanisch"
+
+#: rust/settings/src/setup/data.rs
+msgid "Norwegian"
+msgstr "Norwegisch"
+
+#: rust/settings/src/setup/data.rs
+msgid "Dutch"
+msgstr "Niederländisch"
+
+#: rust/settings/src/setup/data.rs
+msgid "Polish"
+msgstr "Polnisch"
+
+#: rust/settings/src/setup/data.rs
+msgid "English (UK)"
+msgstr "Englisch (UK)"
+
+#: rust/settings/src/setup/data.rs
+msgid "English (US)"
+msgstr "Englisch (USA)"
+
+#: rust/settings/src/setup/data.rs
+msgid "German, no dead keys"
+msgstr "Deutsch, ohne Tottasten"
+
+#: rust/settings/src/setup/data.rs
+msgid "French (AZERTY)"
+msgstr "Französisch (AZERTY)"
+
+#: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
+msgid "Reading"
+msgstr "Lesen"
+
+#: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
+msgid "Books, PDFs and comics, tuned for e-ink"
+msgstr "Bücher, PDFs und Comics, auf E-Ink abgestimmt"
+
+#: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
+msgid "Note-taking"
+msgstr "Notizen"
+
+#: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
+msgid "Handwriting with pen pressure, and typed notes"
+msgstr "Handschrift mit Stiftdruck und getippte Notizen"
+
+#: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
+msgid "Office"
+msgstr "Büro"
+
+#: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
+msgid "Documents, spreadsheets and slides"
+msgstr "Dokumente, Tabellen und Präsentationen"
+
+#: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
+msgid "Writing"
+msgstr "Schreiben"
+
+#: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
+msgid "Distraction-free Markdown with grammar checks"
+msgstr "Ablenkungsfreies Markdown mit Grammatikprüfung"
+
+#: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
+msgid "Containers"
+msgstr "Container"
+
+#: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
+msgid "Run containers with Podman, under your own account"
+msgstr "Container mit Podman im eigenen Konto ausführen"
+
+#: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
+msgid "Development"
+msgstr "Entwicklung"
+
+#: rust/settings/src/setup/data.rs
+msgid "Editors, compilers and version control"
+msgstr "Editoren, Compiler und Versionsverwaltung"
+
+#: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
+msgid "Science & education"
+msgstr "Wissenschaft und Bildung"
+
+#: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
+msgid "Sky charts, maps, flash cards, GIS"
+msgstr "Sternkarten, Landkarten, Karteikarten, GIS"
+
+#: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
+msgid "Sync & backup"
+msgstr "Abgleich und Sicherung"
+
+#: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
+msgid "Keep folders in step with your other devices"
+msgstr "Ordner mit deinen anderen Geräten abgleichen"
+
+#: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
+msgid "Android apps"
+msgstr "Android-Apps"
+
+#: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
+msgid "Run Android apps in a window (Waydroid)"
+msgstr "Android-Apps im Fenster ausführen (Waydroid)"
+
+#: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
+msgid "Games"
+msgstr "Spiele"
+
+#: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
+msgid "Slow games that suit a slow screen"
+msgstr "Ruhige Spiele für einen ruhigen Bildschirm"
+
+#: rust/settings/src/setup/data.rs
+msgid "{n} pack"
+msgstr "{n} Sammlung"
+
+#: rust/settings/src/setup/data.rs
+msgid "{n} packs"
+msgstr "{n} Sammlungen"
+
+#: rust/settings/src/setup/draw.rs
+msgid "Welcome to GlassineOS"
+msgstr "Willkommen bei GlassineOS"
+
+#: rust/settings/src/setup/draw.rs
+msgid "A Linux system for reading, writing and notes. Setup takes about five minutes, and nothing is written until the last step."
+msgstr "Ein Linux-System zum Lesen, Schreiben und für Notizen. Die Einrichtung dauert etwa fünf Minuten, und bis zum letzten Schritt wird nichts geschrieben."
+
+#: rust/settings/src/setup/draw.rs
+msgid "Choose a look"
+msgstr "Aussehen wählen"
+
+#: rust/settings/src/setup/draw.rs
+msgid "The voice sets type, edges and words. This page already follows your choice."
+msgstr "Das Design bestimmt Schrift, Kanten und Wortwahl. Diese Seite folgt schon deiner Wahl."
+
+#: rust/settings/src/setup/draw.rs
+msgid "Where are you?"
+msgstr "Wo bist du?"
+
+#: rust/settings/src/setup/draw.rs
+msgid "Sets the time zone, the clock and how dates and numbers are written."
+msgstr "Bestimmt Zeitzone, Uhr und die Schreibweise von Datum und Zahlen."
+
+#: rust/settings/src/setup/draw.rs
+msgid "Keyboard layout"
+msgstr "Tastaturbelegung"
+
+#: rust/settings/src/setup/draw.rs
+msgid "For an attached keyboard and the on-screen one. Keys you type light up below."
+msgstr "Für angeschlossene Tastaturen und die auf dem Bildschirm. Gedrückte Tasten leuchten unten auf."
+
+#: rust/settings/src/setup/draw.rs
+msgid "Connect to Wi-Fi"
+msgstr "Mit WLAN verbinden"
+
+#: rust/settings/src/setup/draw.rs
+msgid "Needed for software packs and the time. You can skip this and connect later."
+msgstr "Nötig für Softwaresammlungen und die Uhrzeit. Du kannst dich auch später verbinden."
+
+#: rust/settings/src/setup/draw.rs
+msgid "Your account"
+msgstr "Dein Konto"
+
+#: rust/settings/src/setup/draw.rs
+msgid "The only account on the tablet. Its password guards your files."
+msgstr "Das einzige Konto auf dem Tablet. Sein Passwort schützt deine Dateien."
+
+#: rust/settings/src/setup/draw.rs
+msgid "Software packs"
+msgstr "Softwaresammlungen"
+
+#: rust/settings/src/setup/draw.rs
+msgid "Pick what you want installed now. {count} selected."
+msgstr "Wähle, was jetzt installiert werden soll. {count} ausgewählt."
+
+#: rust/settings/src/setup/draw.rs
+msgid "Set up this tablet?"
+msgstr "Dieses Tablet einrichten?"
+
+#: rust/settings/src/setup/draw.rs
+msgid "Nothing changes until you tap Install. Tap a row to change it."
+msgstr "Bis du auf „Installieren“ tippst, ändert sich nichts. Zum Ändern eine Zeile antippen."
+
+#: rust/settings/src/setup/draw.rs
+msgid "Setting up"
+msgstr "Wird eingerichtet"
+
+#: rust/settings/src/setup/draw.rs
+msgid "About six minutes. Keep the tablet on charge or above 30 %."
+msgstr "Etwa sechs Minuten. Das Tablet laden oder über 30 % halten."
+
+#: rust/settings/src/setup/draw.rs
+msgid "First-run setup"
+msgstr "Ersteinrichtung"
+
+#: rust/settings/src/setup/draw.rs
+msgid "first-run setup"
+msgstr "Ersteinrichtung"
+
+#: rust/settings/src/setup/draw.rs
+msgid "Setup complete"
+msgstr "Einrichtung abgeschlossen"
+
+#: rust/settings/src/setup/draw.rs
+msgid "Step {n} of {count} · {name}"
+msgstr "Schritt {n} von {count} · {name}"
+
+#: rust/settings/src/setup/draw.rs
+msgid "Install"
+msgstr "Installieren"
+
+#: rust/settings/src/setup/draw.rs
+msgid "Start"
+msgstr "Starten"
+
+#: rust/settings/src/setup/draw.rs
+msgid "Begin"
+msgstr "Beginnen"
+
+#: rust/settings/src/setup/draw.rs
+msgid "None for now"
+msgstr "Vorerst keine"
+
+#: rust/settings/src/setup/draw.rs
+msgid "Skip"
+msgstr "Überspringen"
+
+#: rust/settings/src/setup/draw.rs
+msgid "{size} download"
+msgstr "{size} zu laden"
+
+#: rust/settings/src/setup/draw.rs
+msgid "{size} free"
+msgstr "{size} frei"
+
+#: rust/settings/src/setup/draw.rs
+msgid "Connected to {network}"
+msgstr "Verbunden mit {network}"
+
+#: rust/settings/src/setup/draw.rs
+msgid "nothing to download"
+msgstr "nichts zu laden"
+
+#: rust/settings/src/setup/draw.rs
+msgid "{n} step"
+msgstr "{n} Schritt"
+
+#: rust/settings/src/setup/draw.rs
+msgid "{n} steps"
+msgstr "{n} Schritte"
+
+#: rust/settings/src/setup/draw.rs
+msgid "Restart is not needed"
+msgstr "Kein Neustart nötig"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Swipe three fingers up for the overview of your screens"
+msgstr "Mit drei Fingern nach oben wischen: Übersicht deiner Bildschirme"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Hold an app in the drawer for its menu and settings"
+msgstr "Eine App in der App-Liste halten: Menü und Einstellungen"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Settings › Appearance changes the voice"
+msgstr "Einstellungen › Aussehen ändert das Design"
+
+#: rust/settings/src/setup/steps.rs
+msgid "The journal. Source Serif, double rules, rubricated labels, square corners."
+msgstr "Das Magazin. Source Serif, doppelte Linien, rote Beschriftungen, eckige Kanten."
+
+#: rust/settings/src/setup/steps.rs
+msgid "The desk. Garamond on laid paper, a leather bar with gilt stitching."
+msgstr "Der Schreibtisch. Garamond auf Büttenpapier, eine Lederleiste mit goldener Naht."
+
+#: rust/settings/src/setup/steps.rs
+msgid "The journal. Rounded letters, pencil outlines, washi tape and a felt marker."
+msgstr "Das Tagebuch. Runde Buchstaben, Bleistiftumrisse, Washi-Tape und ein Filzstift."
+
+#: rust/settings/src/setup/steps.rs
+msgid "The instrument. Plex Sans, ink keylines, a highlighter for what is current."
+msgstr "Das Instrument. Plex Sans, Tintenlinien, ein Textmarker für das Aktuelle."
+
+#: rust/settings/src/setup/steps.rs
+msgid "White"
+msgstr "White"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Editorial"
+msgstr "Editorial"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Stationery"
+msgstr "Stationery"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Scrapbook"
+msgstr "Scrapbook"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Label"
+msgstr "Beschriftung"
+
+#: rust/settings/src/setup/steps.rs
+msgid "label"
+msgstr "Beschriftung"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Suggested"
+msgstr "Vorgeschlagen"
+
+#: rust/settings/src/setup/steps.rs
+msgid "suggested"
+msgstr "Vorgeschlagen"
+
+#: rust/settings/src/setup/steps.rs
+msgid "My pick for you"
+msgstr "Mein Vorschlag für dich"
+
+#: rust/settings/src/setup/steps.rs
+msgid "strong"
+msgstr "stark"
+
+#: rust/settings/src/setup/steps.rs
+msgid "good"
+msgstr "gut"
+
+#: rust/settings/src/setup/steps.rs
+msgid "fair"
+msgstr "mäßig"
+
+#: rust/settings/src/setup/steps.rs
+msgid "weak"
+msgstr "schwach"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Enterprise"
+msgstr "Enterprise"
+
+#: rust/settings/src/setup/steps.rs
+msgid "sign-in page"
+msgstr "Anmeldeseite"
+
+#: rust/settings/src/setup/steps.rs
+msgctxt "network without a password"
+msgid "Open"
+msgstr "Offen"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Larger text"
+msgstr "Größerer Text"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Applies from the next page"
+msgstr "Gilt ab der nächsten Seite"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Everything here can be changed later in Settings › Appearance."
+msgstr "Alles hier lässt sich später unter Einstellungen › Aussehen ändern."
+
+#: rust/settings/src/setup/steps.rs
+msgid "Text {size} mm"
+msgstr "Text {size} mm"
+
+#: rust/settings/src/setup/steps.rs
+msgid "buttons {size} mm"
+msgstr "Tasten {size} mm"
+
+#: rust/settings/src/setup/steps.rs
+msgctxt "one place"
+msgid "{n} places"
+msgstr "{n} Ort"
+
+#: rust/settings/src/setup/steps.rs
+msgid "{n} places"
+msgstr "{n} Orte"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Suggested from your network’s address. No location service is used."
+msgstr "Aus der Adresse deines Netzwerks abgeleitet. Kein Ortungsdienst wird genutzt."
+
+#: rust/settings/src/setup/steps.rs
+msgid "Time and formats"
+msgstr "Uhrzeit und Formate"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Set time automatically"
+msgstr "Uhrzeit automatisch stellen"
+
+#: rust/settings/src/setup/steps.rs
+msgid "From the network once it is connected"
+msgstr "Aus dem Netzwerk, sobald es verbunden ist"
+
+#: rust/settings/src/setup/steps.rs
+msgid "24-hour"
+msgstr "24 Stunden"
+
+#: rust/settings/src/setup/steps.rs
+msgid "12-hour"
+msgstr "12 Stunden"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Dates, numbers and the first day of the week"
+msgstr "Datum, Zahlen und der erste Tag der Woche"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Try it"
+msgstr "Ausprobieren"
+
+#: rust/settings/src/setup/steps.rs
+msgid "On-screen keyboard"
+msgstr "Bildschirmtastatur"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Opens in text fields when no keyboard is attached"
+msgstr "Öffnet sich in Textfeldern, wenn keine Tastatur angeschlossen ist"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Only used to fetch software packs and the time. The password is kept in the system keyring."
+msgstr "Nur für Softwaresammlungen und die Uhrzeit. Das Passwort liegt im Schlüsselbund des Systems."
+
+#: rust/settings/src/setup/steps.rs
+msgid "Hidden network…"
+msgstr "Verstecktes Netzwerk …"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Your home folder: /home/{user}"
+msgstr "Dein Ordner: /home/{user}"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Your name"
+msgstr "Dein Name"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Shown on the lock screen"
+msgstr "Steht auf dem Sperrbildschirm"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Username"
+msgstr "Benutzername"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Device name"
+msgstr "Gerätename"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Confirm"
+msgstr "Bestätigen"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Use it for administrator tasks"
+msgstr "Für Administratoraufgaben verwenden"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Software updates and system settings ask for it"
+msgstr "Updates und Systemeinstellungen fragen danach"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Log in without the password"
+msgstr "Ohne Passwort anmelden"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Anyone who wakes the tablet gets to your files"
+msgstr "Wer das Tablet aufweckt, kommt an deine Dateien"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Admin password"
+msgstr "Administratorpasswort"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Still the default, glassine."
+msgstr "Noch der Standard, glassine."
+
+#: rust/settings/src/setup/steps.rs
+msgid "At least 8 characters."
+msgstr "Mindestens 8 Zeichen."
+
+#: rust/settings/src/setup/steps.rs
+msgid "Changed from the default."
+msgstr "Vom Standard geändert."
+
+#: rust/settings/src/setup/steps.rs
+msgid "The system account's (root), for system tasks and the recovery."
+msgstr "Das des Systemkontos (root), für Systemaufgaben und die Recovery."
+
+#: rust/settings/src/setup/steps.rs
+msgid "Packs install after setup and can be added or removed any time in Software. Containers start only when you use them, so they don’t cost battery while the tablet sleeps."
+msgstr "Sammlungen werden nach der Einrichtung installiert und lassen sich jederzeit in Software ändern. Container starten nur bei Bedarf und kosten im Standby keinen Strom."
+
+#: rust/settings/src/setup/steps.rs
+msgid "Change"
+msgstr "Ändern"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Not connected — packs install later"
+msgstr "Nicht verbunden, Sammlungen folgen später"
+
+#: rust/settings/src/setup/steps.rs
+msgid "administrator"
+msgstr "Administrator"
+
+#: rust/settings/src/setup/steps.rs
+msgid "no password at login"
+msgstr "Anmeldung ohne Passwort"
+
+#: rust/settings/src/setup/steps.rs
+msgid "admin password glassine (default)"
+msgstr "Administratorpasswort glassine (Standard)"
+
+#: rust/settings/src/setup/steps.rs
+msgid "admin password changed"
+msgstr "Administratorpasswort geändert"
+
+#: rust/settings/src/setup/steps.rs
+msgctxt "software packs"
+msgid "None"
+msgstr "Keine"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Setup writes only to the GlassineOS partition. Android and TWRP stay where they are: Power › Restart into Android still works afterwards."
+msgstr "Die Einrichtung schreibt nur auf die GlassineOS-Partition. Android und TWRP bleiben: Ein/Aus › Neu starten in Android geht weiterhin."
+
+#: rust/settings/src/setup/steps.rs
+msgid "The screen redraws once per step, not continuously. You can put the tablet down; it won’t sleep until setup is done."
+msgstr "Der Bildschirm wird einmal pro Schritt neu gezeichnet, nicht laufend. Du kannst das Tablet weglegen, es bleibt bis zum Ende an."
+
+#: rust/settings/src/setup/steps.rs
+msgid "Setup stopped: {why}"
+msgstr "Einrichtung angehalten: {why}"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Try again"
+msgstr "Noch einmal"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Start anyway"
+msgstr "Trotzdem starten"
+
+#: rust/settings/src/setup/steps.rs
+msgid "finis"
+msgstr "finis"
+
+#: rust/settings/src/setup/steps.rs
+msgid "the desk is laid"
+msgstr "der Tisch ist gedeckt"
+
+#: rust/settings/src/setup/steps.rs
+msgid "All stuck in!"
+msgstr "Alles eingeklebt!"
+
+#: rust/settings/src/setup/steps.rs
+msgid "Ready"
+msgstr "Bereit"
+
+#: rust/settings/src/setup/steps.rs
+msgid "All set, {name}."
+msgstr "Alles bereit, {name}."
+
+#: rust/settings/src/setup/steps.rs
+msgid "{n} pack installed."
+msgstr "{n} Sammlung installiert."
+
+#: rust/settings/src/setup/steps.rs
+msgid "{n} packs installed."
+msgstr "{n} Sammlungen installiert."
+
+#: rust/settings/src/setup/steps.rs
+msgid "Could not install {names}: add it later in Software."
+msgstr "{names} konnte nicht installiert werden. Später in Software hinzufügen."
+
+#: rust/settings/src/setup/steps.rs
+msgid "Could not install {names}: add them later in Software."
+msgstr "{names} konnten nicht installiert werden. Später in Software hinzufügen."
+
+#: rust/settings/src/setup/steps.rs
+msgid "Your tablet is ready to read, write and work on."
+msgstr "Dein Tablet ist bereit zum Lesen, Schreiben und Arbeiten."
+
+#: rust/settings/src/setup/system.rs
+msgid "Language, time zone and keyboard"
+msgstr "Sprache, Zeitzone und Tastatur"
+
+#: rust/settings/src/setup/system.rs
+msgid "Creating your account"
+msgstr "Konto wird angelegt"
+
+#: rust/settings/src/setup/system.rs
+msgid "Setting the administrator password"
+msgstr "Administratorpasswort wird gesetzt"
+
+#: rust/settings/src/setup/system.rs
+msgid "Joining Wi-Fi"
+msgstr "WLAN wird verbunden"
+
+#: rust/settings/src/setup/system.rs
+msgid "Writing the look and screen settings"
+msgstr "Aussehen und Bildschirm werden eingestellt"
+
+#: rust/settings/src/setup/system.rs
+msgid "Cleaning up"
+msgstr "Aufräumen"
+
+#: rust/settings/src/setup/system.rs
+msgid "Installing {name}"
+msgstr "{name} wird installiert"
+
+#: rust/settings/src/setup/system.rs
+msgid "charging"
+msgstr "lädt"
+
+#: rust/settings/src/setup/system.rs
+msgid "failed"
+msgstr "fehlgeschlagen"
+
+#: rust/settings/src/setup/system.rs
+msgid "skipped"
+msgstr "übersprungen"
+
+#: rust/settings/src/setup/system.rs
+msgid "Finishing"
+msgstr "Wird abgeschlossen"
+
+#: rust/settings/src/setup/system.rs
+msgid "{done} of {total} MB"
+msgstr "{done} von {total} MB"
 
 #: rust/settings/src/sound.rs
 msgid "Built in"
@@ -2986,10 +3701,6 @@ msgstr "Symbol halten für Einstellungen"
 #: src/glassine-shell.c
 msgid "Wi-Fi…"
 msgstr "WLAN …"
-
-#: src/glassine-shell.c
-msgid "Wi-Fi"
-msgstr "WLAN"
 
 #: src/glassine-shell.c
 msgid " · managed"
