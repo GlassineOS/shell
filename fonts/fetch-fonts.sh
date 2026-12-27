@@ -15,7 +15,7 @@ mkdir -p "$FD"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 GF=https://raw.githubusercontent.com/google/fonts/0b58fb370093f9a9f4ff785d94405710b79de67c/ofl
 get() {   # url file sha256
-    if command -v curl >/dev/null; then curl -sfL -o "$T/$2" "$1"; else wget -q -O "$T/$2" "$1"; fi
+    if command -v curl >/dev/null; then curl -sfL --retry 5 --retry-delay 3 -o "$T/$2" "$1"; else wget -q -O "$T/$2" "$1"; fi
     echo "$3  $T/$2" | sha256sum -c - >/dev/null || { echo "fetch-fonts: bad checksum: $2" >&2; exit 1; }
 }
 get "$GF/ibmplexsans/IBMPlexSans%5Bwdth%2Cwght%5D.ttf" IBMPlexSans-VF.ttf 3b031aa4216174205bd8471f88a49b91f093169e9e87bd5262242bc5967fe2e3
