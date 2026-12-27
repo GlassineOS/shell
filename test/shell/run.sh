@@ -26,11 +26,18 @@ wayland-scanner client-header $X $G/wlr-virtual-pointer-unstable-v1-client-proto
     gcc -O2 -Wall -I$G -o $B/vptr $T/vptr.c $G/wlr-virtual-pointer-unstable-v1-protocol.c $(pkg-config --cflags --libs wayland-client) || exit 1
 cp /usr/bin/sway $B/sway             # the package has cap_sys_nice: no exec in a container
 # the panel daemon's control FIFO: the hints of glassine-swayd and the shell, and the shutdown
-# screen's hold; every read (all writes until the writers close) logged, "--" after each
+# screen's hold; every read logged, "--" after each
 mkfifo /run/glassine-epdd-desktop.ctl
 : > /out/epdd-ctl.log
-(while :; do c=$(cat /run/glassine-epdd-desktop.ctl); printf '%s\n--\n' "$c"; done) >> /out/epdd-ctl.log 2>/dev/null &
+# (open for writing too, as the panel daemon has it: never without a reader, so no hint is lost;
+# and opened here, before caps.sh moves the FIFO away for its own checks)
+exec 9<>/run/glassine-epdd-desktop.ctl
+python3 -c 'import os
+o = os.open("/out/epdd-ctl.log", os.O_WRONLY | os.O_APPEND)
+while True: os.write(o, os.read(9, 65536).rstrip(b"\n") + b"\n--\n")' 2>/out/epdd-ctl.err &
+exec 9>&-
 fail=0
+[ -n "${NOCAPS:-}" ] || sh $T/caps.sh || fail=1
 for o in $ORIENTS; do ORIENT=$o sh $T/session.sh || fail=1; done
 n=$(ls /out/shots/*.png 2>/dev/null | wc -l)
 [ $fail = 0 ] && echo "shell test: all checks passed, $n shots in out/shots" || echo "shell test: FAILED (see above), $n shots in out/shots"

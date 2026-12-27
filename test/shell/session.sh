@@ -13,6 +13,11 @@ mkdir -p $HOME/.local/share/applications $HOME/.config/glassine-shell $HOME/.con
 # the output's size (spec 012): a headless output reports none; the kept density of a panel
 # of 8.943 px/mm, whose Default factor is 2 (glassine-swayd keeps the config's scale 2)
 printf '8.943 HEADLESS-1\n' > $HOME/.config/glassine/output-density
+# a device with everything (spec 026): two light banks, Bluetooth, sound
+export GLASSINE_SYSFS=/tmp/sys-$O
+mkdir -p $GLASSINE_SYSFS/class/backlight/frontlight-a $GLASSINE_SYSFS/class/backlight/frontlight-b $GLASSINE_SYSFS/class/rfkill/rfkill0 $GLASSINE_SYSFS/class/sound/card0
+for b in a b; do echo 0 > $GLASSINE_SYSFS/class/backlight/frontlight-$b/brightness; done
+echo hci0 > $GLASSINE_SYSFS/class/rfkill/rfkill0/name; echo 0 > $GLASSINE_SYSFS/class/rfkill/rfkill0/soft
 HITS=$XDG_RUNTIME_DIR/hits VERBS=/out/verbs-$O.log L=/out/shell-$O.log
 mkdir -p $HITS; : > $VERBS
 fail=0
@@ -132,8 +137,10 @@ hib_on() {      # a stand-in glassine-hibernate and its swap file (deploy.conf's
     : > /tmp/hib-ud/media/glassine/swap/hibernate
 }
 rm -f /usr/sbin/glassine-hibernate
-tap bar qs; tap pop qs-power
-expect "Power without hibernation: 4 rows + 2 restart targets, no Hibernate" "$(nh pop pwr-act) $(nh pop pwr-act 1)" "6 0"
+tap bar qs
+expect "quick settings: two light sliders, the fluidity steps (Volume: no sound server here)" "$(nh pop qs-slider) $(nh pop qs-fluid)" "2 4"
+tap pop qs-power
+expect "Power without hibernation or a loader's requests: 4 rows, no Hibernate" "$(nh pop pwr-act) $(nh pop pwr-act 1)" "4 0"
 expect "Power: Restart and Restart fully (target 7) side by side" "$(nh pop pwr-act 2) $(nh pop pwr-act 7)" "1 1"
 key Escape; key Escape
 hib_on
@@ -148,7 +155,7 @@ cmp -s /tmp/cell-$O-held.ppm /tmp/cell-$O-open.ppm && ok "a held bar button look
 cmp -s /tmp/cell-$O-idle.ppm /tmp/cell-$O-held.ppm && bad "a held bar button shows the press" || ok "a held bar button shows the press"
 cmp -s /tmp/cell-$O-idle.ppm /tmp/cell-$O-left.ppm && ok "let go elsewhere, the bar button is as before" || bad "let go elsewhere, the bar button is as before"
 tap bar qs; tap pop qs-power; shot white-$O-power-hibernate
-expect "Power with hibernation set up: Hibernate (row 1) shown" "$(nh pop pwr-act) $(nh pop pwr-act 1)" "7 1"
+expect "Power with hibernation set up: Hibernate (row 1) shown" "$(nh pop pwr-act) $(nh pop pwr-act 1)" "5 1"
 key Escape; key Escape
 sed -i 's/^HIBERNATE_SIZE_MB=.*/HIBERNATE_SIZE_MB=0/' /etc/glassine/deploy.conf
 tap bar qs; tap pop qs-power

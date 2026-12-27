@@ -25,6 +25,15 @@ cp /usr/bin/sway $B/sway
 export GLASSINE_TEST_TIME=1768473000       # (timeshim: the wall clock stands still)
 fail=0
 
+# the device drawn here has everything the popups can show (spec 026), as the base drew it
+# always: two light banks, Bluetooth, sound, the panel daemon, every "Restart into"
+export GLASSINE_SYSFS=/tmp/sys
+mkdir -p $GLASSINE_SYSFS/class/backlight/frontlight-a $GLASSINE_SYSFS/class/backlight/frontlight-b $GLASSINE_SYSFS/class/rfkill/rfkill0 $GLASSINE_SYSFS/class/sound/card0
+for b in a b; do echo 0 > $GLASSINE_SYSFS/class/backlight/frontlight-$b/brightness; done
+echo hci0 > $GLASSINE_SYSFS/class/rfkill/rfkill0/name; echo 0 > $GLASSINE_SYSFS/class/rfkill/rfkill0/soft
+: > /run/glassine-epdd-desktop.ctl
+printf '#!/bin/sh\n[ "$1" = can-request ]\n' > /usr/sbin/glassine-loader-mark; chmod 755 /usr/sbin/glassine-loader-mark
+
 # the sleep pill and the start picture at the panel's Default (its adapter with the size in mm;
 # a program without spec 012 reads none of the mm keys)
 T=/tmp/pill; mkdir -p $T
@@ -142,7 +151,7 @@ moves() {
     [ "$t" = "placeholder Quiet: scale 1.2500" ] && echo "ok   ... and back: at 1.25 again" || { echo "FAIL ... and back: $t"; fail=1; }
     swaymsg -q '[app_id=glassine-placeholder] kill'
     swaymsg -q output HEADLESS-1 scale 1.6; sleep 2.5
-    seen "its output at another factor: the shell starts again" "the output now 877x1170 at 1.6000 (was 702x936 at 2.0000): restart"
+    seen "its output at another factor: the shell starts again" "the output now 877x1170 at 1.6000 (was 702x936 at 2.0000): restart\|the output's scale is now 1.6000 (was 2.0000): restart"
     seen "... and draws at it, for the new logical size" "output HEADLESS-1 1404x1872, logical 877x1170, factor 1.6000"
     grim -o HEADLESS-1 $O/shots/moves-2-factor1.6.png
     swaymsg -q output HEADLESS-1 unplug; sleep 2.5
