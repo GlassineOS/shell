@@ -40,7 +40,7 @@ pub fn parent(page: &str) -> Option<&'static str> {
 /// a page's name on the way back to it
 pub fn short(page: &str) -> Option<&'static str> {
     Some(match page {
-        "keyboard" => tr!("Keyboard"), "apps" => tr!("Apps"), "gestures" => tr!("Gestures"), "wifi" => "Wi-Fi", "bt" => "Bluetooth", "light" => tr!("Light"), "eink" => tr!("E-ink"),
+        "keyboard" => tr!("Keyboard"), "apps" => tr!("Apps"), "gestures" => tr!("Gestures"), "wifi" => tr!("Wi-Fi"), "bt" => "Bluetooth", "light" => tr!("Light"), "eink" => tr!("E-ink"),
         "time" => tr!("Date"), "time-zone" => tr!("Regions"), "appearance" => tr!("Appearance"), "pen" => tr!("Pen"), "accounts" => tr!("Accounts"), "account" => tr!("Account"),
         _ => return None,
     })
@@ -127,10 +127,10 @@ const SIG_TXT: [&str; 5] = ["", m!("Weak"), m!("Fair"), m!("Good"), m!("Excellen
 fn wifi(ui: &Ui, b: &mut Blocks) -> String {
     let w = &ui.be.wifi;
     let on = w.on;
-    add!(b, Toggle::new("Wi-Fi", if w.busy { tr!("Switching…") } else if on { tr!("Radio on") } else { tr!("Radio off") }, on, move |ui| ui.be.set_wifi(!on)));
+    add!(b, Toggle::new(tr!("Wi-Fi"), if w.busy { tr!("Switching…") } else if on { tr!("Radio on") } else { tr!("Radio off") }, on, move |ui| ui.be.set_wifi(!on)));
     if !on {
         add!(b, Note(tr!("Turn Wi-Fi on to scan for networks.").into()));
-        return "Wi-Fi".into();
+        return tr!("Wi-Fi").into();
     }
     add!(b, Head::new(tr!("Networks"), if w.scan_at.is_empty() { tr!("Scanning…").into() } else { tr!("Scanned at {time}, strongest first", time = w.scan_at) }));
     let mut nets: Vec<&Net> = w.nets.iter().collect();
@@ -144,7 +144,7 @@ fn wifi(ui: &Ui, b: &mut Blocks) -> String {
     if w.nets.is_empty() && !w.scan_at.is_empty() {
         add!(b, Note(tr!("No networks found. Tap Refresh to scan again.").into()));
     }
-    "Wi-Fi".into()
+    tr!("Wi-Fi").into()
 }
 
 fn wifi_net(ui: &Ui, b: &mut Blocks) -> String {

@@ -1940,7 +1940,7 @@ static void view_qs(Gc *g)
 
     /* toggles */
     const char *ti[4] = { "network-wireless-signal-excellent-symbolic", "bluetooth-symbolic", "audio-volume-muted-symbolic", "view-refresh-symbolic" };
-    const char *tl[4] = { st.wifi_busy ? "Wi-Fi…" : "Wi-Fi", st.bt_busy ? "Bluetooth…" : "Bluetooth", _("Mute"), _("Refresh") };
+    const char *tl[4] = { st.wifi_busy ? _("Wi-Fi…") : _("Wi-Fi"), st.bt_busy ? "Bluetooth…" : "Bluetooth", _("Mute"), _("Refresh") };
     int on[4] = { st.wifi, st.bt, st.mute, 0 }, ok[4] = { !st.wifi_busy, st.bt_ok && !st.bt_busy, st.vol_ok, 1 };
     const int ht[4] = { 1, st.bt_ok, st.sound, 1 }, nt = 2 + ht[1] + ht[2];
     /* four from edge to edge; fewer each in the middle of its share */

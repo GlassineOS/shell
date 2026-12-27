@@ -1,7 +1,6 @@
 # What the test language leaves as it is (languages.py): names of the sample data, products and
 # technical terms that are the same in every language. A line is a text; ~ begins a regular expression.
 ~\b\d+([.,:]\d+)*\s?(%|h|min|s|kB|MB|GB|mm|px|MHz|dpi)(?!\w)
-Wi-Fi
 Bluetooth
 Flatpak
 Flathub

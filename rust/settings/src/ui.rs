@@ -123,7 +123,7 @@ pub struct Ui {
 
 const TABS: &[(&str, &str, &str)] = &[
     ("eink", "contrast", m!("E-ink")), ("apps", "apps", m!("Apps")), ("power", "battery_5_bar", m!("Power")), ("appearance", "palette", m!("Appearance")),
-    ("pen", "draw", m!("Pen")), ("wifi", "wifi", "Wi-Fi"), ("sound", "volume_up", m!("Sound")), ("light", "light_mode", m!("Light")),
+    ("pen", "draw", m!("Pen")), ("wifi", "wifi", m!("Wi-Fi")), ("sound", "volume_up", m!("Sound")), ("light", "light_mode", m!("Light")),
     ("bt", "bluetooth", "Bluetooth"), ("accounts", "calendar_month", m!("Accounts")), ("keyboard", "keyboard", m!("Keyboard")),
     ("gestures", "swipe", m!("Gestures")), ("time", "schedule", m!("Date & time")), ("language", "translate", m!("Language")), ("storage", "hard_drive", m!("Storage")), ("about", "info", m!("About")),
 ];
