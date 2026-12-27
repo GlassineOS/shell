@@ -90,7 +90,7 @@ impl Setup {
     pub fn read_device(&mut self) {
         let conf = needs::conf().unwrap_or_default();
         let get = |k: &str| conf.get(k).filter(|v| !v.is_empty()).cloned();
-        self.packs = data::packs(&read(needs::packs_conf())).into_iter().filter(|p| p.offered).collect();
+        self.packs = data::packs(&read(needs::packs_conf())).into_iter().filter(|p| p.fits(crate::device::device().flatpak)).collect();
         let offered = |id: &str| self.packs.iter().any(|p| p.id == id);
         let s = &mut self.s;
         for f in [&mut s.query, &mut s.name, &mut s.user, &mut s.pw, &mut s.pw2, &mut s.wpw, &mut s.net] {
