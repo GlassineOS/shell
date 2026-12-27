@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["window", "settings", "root", "agents"]
+members = ["text", "window", "settings", "root", "agents"]
 
 [workspace.package]
 version = "0.1.0"

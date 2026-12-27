@@ -356,6 +356,8 @@ impl Packages {
         p
     }
 
+    /// what is installed is known
+    pub fn known(&self) -> bool { !self.inst.is_empty() }
     pub fn installed(&self, n: &str) -> bool { self.inst.contains_key(n) }
 
     pub fn info(&self, n: &str) -> Info {

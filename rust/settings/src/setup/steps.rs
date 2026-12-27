@@ -56,7 +56,7 @@ impl Pen<'_> {
             } else {
                 self.mid(en, &sf, x + w - 54.0, y + 27.0, k.soft, right());
             }
-            self.hit((x, y, w, 54.0), act(move |a| a.s.lang = code.into()));
+            self.hit((x, y, w, 54.0), act(move |a| { a.s.lang = code.into(); glassine_text::set(code) }));
             y += 58.0;
         }
         y += 10.0;

@@ -247,6 +247,7 @@ name = "glassine-agents"
 version = "0.1.0"
 dependencies = [
  "gio",
+ "glassine-text",
 ]
 
 [[package]]
@@ -262,6 +263,7 @@ version = "0.1.0"
 dependencies = [
  "cairo-rs",
  "gio",
+ "glassine-text",
  "glassine-ui",
  "glassine-window",
  "libc",
@@ -272,6 +274,10 @@ dependencies = [
  "serde_json",
  "toml_edit",
 ]
+
+[[package]]
+name = "glassine-text"
+version = "0.1.0"
 
 [[package]]
 name = "glassine-ui"

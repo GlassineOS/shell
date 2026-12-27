@@ -8,7 +8,7 @@
 //!   --demo                     sample data; nothing is read or written
 //!   --render OUT.png --step S  one step as a picture: --theme --size WxH | --px WxH --factor --density
 //!                              --ui-size --text --layout --packs A,B --joined SSID --big --scroll N
-mod data;
+pub mod data;
 mod draw;
 mod needs;
 mod steps;
@@ -405,11 +405,15 @@ fn render(a: &Args) -> Result<(), String> {
     }
     let s = ImageSurface::create(Format::Rgb24, w as i32, h as i32).map_err(|e| e.to_string())?;
     let mm = glassine_ui::mm_per_px(factor, density);
+    if a.has("--texts") {
+        crate::css::see();
+    }
     let d = picture(&mut p, &s, factor, mm).ok_or("the picture could not be drawn")?;
     if p.s.scroll > d.max_scroll {
         p.s.scroll = d.max_scroll;
         picture(&mut p, &s, factor, mm);
     }
+    crate::texts(a)?;
     let mut f = std::fs::File::create(a.opt("--render").unwrap_or("out.png")).map_err(|e| e.to_string())?;
     s.write_to_png(&mut f).map_err(|e| e.to_string())
 }

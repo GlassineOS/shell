@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+msgid ""
+msgstr ""
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: rootfs/usr/share/glassine/setup/packs.conf
+msgid "Web browser"
+msgstr ""
+
+#: rootfs/usr/share/glassine/setup/packs.conf
+msgid "Firefox ESR"
+msgstr ""
+
+#: rootfs/usr/share/glassine/setup/packs.conf
+msgid "App store"
+msgstr ""
+
+#: rootfs/usr/share/glassine/setup/packs.conf
+msgid "Browse and install Flatpak apps"
+msgstr ""
+
+#: rootfs/usr/share/glassine/setup/packs.conf
+msgid "News"
+msgstr ""
+
+#: rootfs/usr/share/glassine/setup/packs.conf
+msgid "A Reddit reader, tuned for e-ink"
+msgstr ""
+
+#: rootfs/usr/share/glassine/setup/packs.conf
+msgid "Containers"
+msgstr ""
+
+#: rootfs/usr/share/glassine/setup/packs.conf
+msgid "Run containers with Podman, under your own account"
+msgstr ""
+
+#: rootfs/usr/share/glassine/setup/packs.conf
+msgid "Development"
+msgstr ""
+
+#: rootfs/usr/share/glassine/setup/packs.conf
+msgid "Editors, debuggers and version control"
+msgstr ""
+
+#: rootfs/usr/share/glassine/setup/packs.conf
+msgid "Reading"
+msgstr ""
+
+#: rootfs/usr/share/glassine/setup/packs.conf
+msgid "Books, PDFs and comics, tuned for e-ink"
+msgstr ""
+
+#: rootfs/usr/share/glassine/setup/packs.conf
+msgid "Note-taking"
+msgstr ""
+
+#: rootfs/usr/share/glassine/setup/packs.conf
+msgid "Handwriting with pen pressure, and typed notes"
+msgstr ""
+
+#: rootfs/usr/share/glassine/setup/packs.conf
+msgid "Office"
+msgstr ""
+
+#: rootfs/usr/share/glassine/setup/packs.conf
+msgid "Documents, spreadsheets and slides"
+msgstr ""
+
+#: rootfs/usr/share/glassine/setup/packs.conf
+msgid "Writing"
+msgstr ""
+
+#: rootfs/usr/share/glassine/setup/packs.conf
+msgid "Distraction-free Markdown with grammar checks"
+msgstr ""
+
+#: rootfs/usr/share/glassine/setup/packs.conf
+msgid "Science & education"
+msgstr ""
+
+#: rootfs/usr/share/glassine/setup/packs.conf
+msgid "Sky charts, maps, flash cards, GIS"
+msgstr ""
+
+#: rootfs/usr/share/glassine/setup/packs.conf
+msgid "Sync & backup"
+msgstr ""
+
+#: rootfs/usr/share/glassine/setup/packs.conf
+msgid "Keep folders in step with your other devices"
+msgstr ""
+
+#: rootfs/usr/share/glassine/setup/packs.conf
+msgid "Android apps"
+msgstr ""
+
+#: rootfs/usr/share/glassine/setup/packs.conf
+msgid "Run Android apps in a window (Waydroid)"
+msgstr ""
+
+#: rootfs/usr/share/glassine/setup/packs.conf
+msgid "Games"
+msgstr ""
+
+#: rootfs/usr/share/glassine/setup/packs.conf
+msgid "Slow games that suit a slow screen"
+msgstr ""

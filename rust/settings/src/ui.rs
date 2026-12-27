@@ -124,7 +124,7 @@ const TABS: &[(&str, &str, &str)] = &[
     ("eink", "contrast", "E-ink"), ("apps", "apps", "Apps"), ("power", "battery_5_bar", "Power"), ("appearance", "palette", "Appearance"),
     ("pen", "draw", "Pen"), ("wifi", "wifi", "Wi-Fi"), ("sound", "volume_up", "Sound"), ("light", "light_mode", "Light"),
     ("bt", "bluetooth", "Bluetooth"), ("accounts", "calendar_month", "Accounts"), ("keyboard", "keyboard", "Keyboard"),
-    ("gestures", "swipe", "Gestures"), ("time", "schedule", "Date & time"), ("storage", "hard_drive", "Storage"), ("about", "info", "About"),
+    ("gestures", "swipe", "Gestures"), ("time", "schedule", "Date & time"), ("language", "translate", "Language"), ("storage", "hard_drive", "Storage"), ("about", "info", "About"),
 ];
 
 /// the tabs of what this device has

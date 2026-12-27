@@ -49,6 +49,7 @@ macro_rules! add { ($b:ident, $($x:expr),+ $(,)?) => {{ $($b.push(Box::new($x));
 
 pub mod accounts;
 mod appearance;
+mod language;
 mod apps;
 pub mod packages;
 mod system;
@@ -96,6 +97,7 @@ pub fn build(ui: &mut Ui, c: Option<&Ctx>) -> Page {
         "time" => time(ui, &mut b),
         "time-zone" => regions(ui, &mut b),
         "time-city" => cities(ui, &mut b),
+        "language" => language::language(ui, &mut b),
         "appearance" => appearance::appearance(ui, &mut b),
         "pen" => appearance::ink(ui, &mut b),
         "screen-size" => appearance::screen_size(ui, &mut b),

@@ -3174,11 +3174,11 @@ static char **launch_argv(const App *a, const char *arg)
 #define SETTINGS_ID "org.glassine.Settings"   /* its desktop entry's name = its app id; the window says glassine-settings */
 static const char *const SETTINGS_TABS[] = { /* TOPICS */
     "eink", "apps", "power", "appearance", "pen", "wifi", "sound", "light", "bt", "accounts", "keyboard", "gestures", "time",
-    "storage", "about", NULL };
+    "language", "storage", "about", NULL };
 static const char *const SETTINGS_SUBS[] = { /* START without TOPICS */
     "packages", "pkg-updates", "pkg-changes", "origins", "render-apps", "light-range", "time-zone", "bt-add", NULL };
 static const char *const SETTINGS_ALIAS[][2] = { /* START_ALIAS */
-    { "network", "wifi" }, { "bluetooth", "bt" }, { "display", "eink" }, { "clock", "time" },
+    { "network", "wifi" }, { "bluetooth", "bt" }, { "display", "eink" }, { "clock", "time" }, { "locale", "language" },
     { "updates", "pkg-updates" }, { NULL, NULL } };
 
 static int in_list(const char *const *l, const char *w, size_t n)
