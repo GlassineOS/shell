@@ -5,6 +5,7 @@
 use crate::backend::Backend;
 use crate::eink::{app_fluid, app_paint, CONF};
 use crate::sys::{exists, home, read, remove, replace, run, why, write};
+use glassine_text::tr;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// an app's icon by its categories, the first that fits
@@ -387,7 +388,7 @@ impl Backend {
         self.bg(move |post| {
             let (rc, _, err) = run(&["/usr/bin/glassine-app-render", &id, &v], 30);
             if rc != 0 {
-                post.error("Could not change the setting", if err.is_empty() { "glassine-app-render failed".into() } else { err });
+                post.error(tr!("Could not change the setting"), if err.is_empty() { tr!("glassine-app-render failed").into() } else { err });
             }
             post.send(|ui| ui.be.apps.read());
         });
@@ -415,7 +416,7 @@ impl Backend {
             crate::favourites::set(id, on)
         };
         let favs = favs.unwrap_or_else(|e| {
-            self.bg(move |post| post.error("Favourite not saved", e));
+            self.bg(move |post| post.error(tr!("Favourite not saved"), e));
             crate::favourites::read()
         });
         for a in &mut self.apps.all {

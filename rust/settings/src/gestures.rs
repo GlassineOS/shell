@@ -3,6 +3,7 @@
 //! session reads at each one.
 use crate::backend::Backend;
 use crate::sys::{home, read, replace, why};
+use glassine_text::m;
 use std::collections::BTreeMap;
 
 /// a gesture as its file names it ("3 up", "2 tap", "edge top") and what it does at first
@@ -33,8 +34,8 @@ pub const ACTIONS: [[&str; 3]; 22] = [
 
 /// a two-finger tap can also be a right click
 pub fn tap_actions() -> Vec<[&'static str; 3]> {
-    let mut l = vec![["right-click", "Right click", "Opens the menu an app shows on a mouse right click"]];
-    l.extend(ACTIONS.map(|a| if a[0] == "nothing" { [a[0], a[1], "The tap is ignored"] } else { a }));
+    let mut l = vec![["right-click", m!("Right click"), m!("Opens the menu an app shows on a mouse right click")]];
+    l.extend(ACTIONS.map(|a| if a[0] == "nothing" { [a[0], a[1], m!("The tap is ignored")] } else { a }));
     l
 }
 

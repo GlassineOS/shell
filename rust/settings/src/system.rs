@@ -3,6 +3,7 @@
 //! space, and what this machine is.
 use crate::backend::Backend;
 use crate::sys::{at, hhmm, home, read, run, AUTH_REFUSED, ROOT};
+use glassine_text::{m, number, tr, trn};
 use std::collections::HashMap;
 
 type Rec = HashMap<String, String>;
@@ -45,13 +46,13 @@ pub fn gb(b: f64) -> String {
     if b < 1e9 {
         return format!("{} MB", (b / 1e6).round_ties_even());
     }
-    let g = format!("{:.1}", b / 1e9);
-    format!("{} GB", g.strip_suffix(".0").unwrap_or(&g))
+    let g = number(b / 1e9, 1);
+    format!("{} GB", g.strip_suffix(".0").or(g.strip_suffix(",0")).unwrap_or(&g))
 }
 
 /// a download: "380 MB", "4.3 MB", "900 KB"
 pub fn size(n: f64) -> String {
-    if n < 1e6 { format!("{} KB", (n / 1e3).round_ties_even().max(1.0)) } else if n < 1e7 { format!("{:.1} MB", n / 1e6) } else { gb(n) }
+    if n < 1e6 { format!("{} KB", (n / 1e3).round_ties_even().max(1.0)) } else if n < 1e7 { format!("{} MB", number(n / 1e6, 1)) } else { gb(n) }
 }
 
 impl Update {
@@ -79,44 +80,45 @@ impl Update {
     pub fn status(&self, busy: &str) -> (String, String) {
         let say = |a: &str, b: String| (a.to_string(), b);
         if !busy.is_empty() {
-            return say(if busy == "check" { "Looking for an update…" } else { "Downloading the update…" }, "This can take a few minutes".into());
+            return say(if busy == "check" { tr!("Looking for an update…") } else { tr!("Downloading the update…") }, tr!("This can take a few minutes").into());
         }
-        let when = self.get("at").parse().ok().map_or(String::new(), |t| at(Some(t), if at(Some(t), "%F") == at(None, "%F") { "today at %H:%M" } else { "%-d %b at %H:%M" }));
-        let last = format!("Last checked {when}");
-        let size = |s: String| if s.is_empty() { s } else { format!(" · Download size {s}") };
+        let last = self.get("at").parse().ok().map_or(tr!("Last checked ").into(), |t| {
+            at(Some(t), if at(Some(t), "%F") == at(None, "%F") { tr!("Last checked today at %H:%M") } else { tr!("Last checked %-d %b at %H:%M") })
+        });
+        let size = |s: String| if s.is_empty() { s } else { format!(" · {}", tr!("Download size {size}", size = s)) };
         let (r, why) = (self.get("result"), self.get("reason"));
         match (r, why) {
-            ("", _) => say("Not checked yet", String::new()),
+            ("", _) => say(tr!("Not checked yet"), String::new()),
             // (applied since: nothing waits any more)
-            ("staged", _) if self.staged => say("The update is ready", last),
-            ("staged" | "up-to-date", _) => say("Your system is up to date", last),
+            ("staged", _) if self.staged => say(tr!("The update is ready"), last),
+            ("staged" | "up-to-date", _) => say(tr!("Your system is up to date"), last),
             _ if self.needs_room() => {
                 let short = self.short();
-                (if short.is_empty() { "This update needs more space".into() } else { format!("This update needs {short} more space") },
-                    format!("Remove files or apps you don’t need, then check again. Nothing was changed. {last}"))
+                (if short.is_empty() { tr!("This update needs more space").into() } else { tr!("This update needs {size} more space", size = short) },
+                    tr!("Remove files or apps you don’t need, then check again. Nothing was changed. {last}", last = last))
             }
-            ("available", _) => say("An update is available", last + &size(self.load())),
+            ("available", _) => say(tr!("An update is available"), last + &size(self.load())),
             ("waiting", _) => {
-                let what = match why { "metered" => "The connection is metered", "battery" => "The battery is low", "kernel" => "It waits for a newer kernel", _ => "Not now" };
+                let what = match why { "metered" => tr!("The connection is metered"), "battery" => tr!("The battery is low"), "kernel" => tr!("It waits for a newer kernel"), _ => tr!("Not now") };
                 // (for the kernel: it is here already)
-                say("The update is waiting", what.to_string() + &size(if why == "kernel" { String::new() } else { self.load() }))
+                say(tr!("The update is waiting"), what.to_string() + &size(if why == "kernel" { String::new() } else { self.load() }))
             }
-            ("unavailable", _) => say("No updates are published for this device yet", last),
-            ("skipped", "declined") => say("You chose not to install this update", format!("You can still download it. {last}")),
-            ("skipped", _) => say("The new version did not start", format!("The device went back to the one before. This update is not tried again. {last}")),
+            ("unavailable", _) => say(tr!("No updates are published for this device yet"), last),
+            ("skipped", "declined") => say(tr!("You chose not to install this update"), tr!("You can still download it. {last}", last = last)),
+            ("skipped", _) => say(tr!("The new version did not start"), tr!("The device went back to the one before. This update is not tried again. {last}", last = last)),
             ("failed", _) => {
                 let what = match why {
-                    "network" => "The update server could not be reached",
-                    "download" => "The update could not be downloaded",
-                    "stage" => "The update could not be prepared. Nothing was changed, and it is tried again later",
-                    "packages" => "Packages you added do not work with the new system yet. Nothing was changed, and it is tried again later",
-                    "signature" | "serial" | "wrong-channel" | "malformed" | "sha256" | "size" | "receive" => "The download was refused and not installed",
-                    "no-stream" => "This update has nothing to download yet",
-                    _ => "Something went wrong. Nothing was changed",
+                    "network" => tr!("The update server could not be reached"),
+                    "download" => tr!("The update could not be downloaded"),
+                    "stage" => tr!("The update could not be prepared. Nothing was changed, and it is tried again later"),
+                    "packages" => tr!("Packages you added do not work with the new system yet. Nothing was changed, and it is tried again later"),
+                    "signature" | "serial" | "wrong-channel" | "malformed" | "sha256" | "size" | "receive" => tr!("The download was refused and not installed"),
+                    "no-stream" => tr!("This update has nothing to download yet"),
+                    _ => tr!("Something went wrong. Nothing was changed"),
                 };
-                say(if matches!(why, "network" | "no-stream") { "The last check did not work" } else { "The update was not installed" }, format!("{what}. {last}"))
+                say(if matches!(why, "network" | "no-stream") { tr!("The last check did not work") } else { tr!("The update was not installed") }, format!("{what}. {last}"))
             }
-            _ => say("Not checked yet", String::new()),
+            _ => say(tr!("Not checked yet"), String::new()),
         }
     }
 
@@ -133,7 +135,7 @@ impl Update {
         let staged = get(&status, "staged");
         Some(Update {
             res: result.lines().filter_map(|l| l.split_once('=')).filter(|l| !l.0.trim().is_empty()).map(|(k, v)| (k.trim().into(), v.trim().into())).collect(),
-            version: get(&cur, "version"), since: date(&get(&cur, "created"), "%-d %b %Y").unwrap_or(get(&cur, "created")), staged: !staged.is_empty(),
+            version: get(&cur, "version"), since: date(&get(&cur, "created"), tr!("%-d %b %Y")).unwrap_or(get(&cur, "created")), staged: !staged.is_empty(),
             staged_version: by_id(&staged).map_or(String::new(), |d| get(d, "version")), soft: of("restart").first().is_some_and(|r| get(r, "restart") == "soft"),
             restore: in_state("previous").map(|r| Restore {
                 day: until(&get(r, "current_until"), &get(r, "created")), bytes: get(r, "own_kib").parse::<i64>().unwrap_or(0) as f64 * 1024.0,
@@ -147,15 +149,16 @@ impl Update {
 fn date(d: &str, format: &str) -> Option<String> {
     let mut p = d.get(..10)?.split('-').map(|n| n.parse::<i32>().ok());
     let (y, m, d) = (p.next()??, p.next()??, p.next()??);
-    pango::glib::DateTime::from_local(y, m, d, 12, 0, 0.0).ok()?.format(format).ok().map(String::from)
+    let noon = pango::glib::DateTime::from_local(y, m, d, 12, 0, 0.0).ok()?.to_unix();
+    Some(at(Some(noon), format))
 }
 
 /// the day an earlier system was in use last
 fn until(secs: &str, created: &str) -> String {
     let secs = secs.parse::<i64>().ok().filter(|s| *s != 0);
     let year = secs.map(|s| at(Some(s), "%Y")).or(created.get(..4).map(String::from)).unwrap_or_default();
-    let f = if year == at(None, "%Y") { "%-d %B" } else { "%-d %B %Y" };
-    secs.map(|s| at(Some(s), f)).or(date(created, f)).unwrap_or("the last update".into())
+    let f = if year == at(None, "%Y") { tr!("%-d %B") } else { tr!("%-d %B %Y") };
+    secs.map(|s| at(Some(s), f)).or(date(created, f)).unwrap_or_default()
 }
 
 impl System {
@@ -163,8 +166,8 @@ impl System {
         let kind = std::env::var("GLASSINE_DEMO_UPDATE").unwrap_or("current".into());
         let now: i64 = at(None, "%s").parse().unwrap_or(0) - 3 * 3600;
         let mut u = Update {
-            version: "2026.12.10".into(), since: "3 Dec 2026".into(), soft: true,
-            restore: Some(Restore { day: "10 December".into(), bytes: 3.2e9, pinned: false, usable: true }), ..Update::default()
+            version: "2026.12.10".into(), since: date("2026-12-03", tr!("%-d %b %Y")).unwrap_or_default(), soft: true,
+            restore: Some(Restore { day: date("2026-12-10", tr!("%-d %B")).unwrap_or_default(), bytes: 3.2e9, pinned: false, usable: true }), ..Update::default()
         };
         // (the tests' states)
         let res = match kind.as_str() {
@@ -186,10 +189,11 @@ impl System {
         }
         System {
             mode: match kind.as_str() { "off" => "off", "notify" => "notify", _ => "automatic" }.into(), update: (kind != "none").then_some(u), busy: "",
-            space: vec![("Userdata", 18.2e9, 52e9), ("System", 6.1e9, 8e9)], measured: "20:11".into(),
+            space: vec![(m!("Userdata"), 18.2e9, 52e9), (m!("System"), 6.1e9, 8e9)], measured: "20:11".into(),
             folders: Some([("Books", 4.1e9), ("Downloads", 2.7e9), (".cache", 1.9e9), ("Music", 1.2e9), ("Maps", 0.82e9)].map(|f| (f.0.into(), f.1)).to_vec()),
-            about: [("Model", "the device · 10.3″ e-ink"), ("Hostname", "glassine"), ("Kernel", "6.12.8-glassine"), ("Boot slot", "A"), ("Image", "glassine-ml 2026.09.28"),
-                ("Battery health", "94 %"), ("IP address", "192.168.1.47"), ("Uptime", "2 days, 4 h")].map(|a| (a.0, a.1.into())).to_vec(),
+            about: [(m!("Model"), "the device · 10.3″ e-ink"), (m!("Hostname"), "glassine"), (m!("Kernel"), "6.12.8-glassine"), (m!("Boot slot"), "A"), (m!("Image"), "glassine-ml 2026.09.28"),
+                (m!("Battery health"), "94 %"), (m!("IP address"), "192.168.1.47")].map(|a| (a.0, a.1.into())).into_iter()
+                .chain([(m!("Uptime"), trn!(2, "{n} day, {h} h", "{n} days, {h} h", h = 4))]).collect(),
         }
     }
 
@@ -230,7 +234,7 @@ fn model_of(names: [String; 2]) -> String {
 fn uptime() -> String {
     let up = read("/proc/uptime").split('.').next().and_then(|u| u.parse::<i64>().ok()).unwrap_or(0);
     let (d, h) = (up / 86400, up % 86400 / 3600);
-    if d > 0 { format!("{d} day{}, {h} h", if d == 1 { "" } else { "s" }) } else { format!("{h} h {} min", up % 3600 / 60) }
+    if d > 0 { trn!(d, "{n} day, {h} h", "{n} days, {h} h", h = h) } else { tr!("{h} h {min} min", h = h, min = up % 3600 / 60) }
 }
 
 impl Backend {
@@ -239,9 +243,9 @@ impl Backend {
         let ip = self.wifi.conn.clone().map(|c| self.net_info(&c).ip).unwrap_or_default();
         let slot = read("/proc/cmdline").split("androidboot.slot_suffix=_").nth(1).and_then(|s| s.chars().next()).map(|c| c.to_uppercase().to_string());
         self.system.about = vec![
-            ("Model", model()), ("Hostname", dash(read("/proc/sys/kernel/hostname"))), ("Kernel", dash(read("/proc/sys/kernel/osrelease"))),
-            ("Boot slot", dash(slot.unwrap_or_default())), ("Image", dash(read("/etc/glassine-ml-id"))),
-            ("Battery health", dash(self.power.battery.as_ref().map_or(String::new(), |b| b.health.clone()))), ("IP address", dash(ip)), ("Uptime", uptime()),
+            (m!("Model"), model()), (m!("Hostname"), dash(read("/proc/sys/kernel/hostname"))), (m!("Kernel"), dash(read("/proc/sys/kernel/osrelease"))),
+            (m!("Boot slot"), dash(slot.unwrap_or_default())), (m!("Image"), dash(read("/etc/glassine-ml-id"))),
+            (m!("Battery health"), dash(self.power.battery.as_ref().map_or(String::new(), |b| b.health.clone()))), (m!("IP address"), dash(ip)), (m!("Uptime"), uptime()),
         ];
     }
 
@@ -256,7 +260,7 @@ impl Backend {
 
     pub fn measure(&mut self) {
         let h = home();
-        self.system.space = [("Userdata", h.as_str()), ("System", "/")].iter().filter_map(|(n, p)| space(p).map(|s| (*n, s.0, s.1))).collect();
+        self.system.space = [(m!("Userdata"), h.as_str()), (m!("System"), "/")].iter().filter_map(|(n, p)| space(p).map(|s| (*n, s.0, s.1))).collect();
         self.system.folders = None;
         self.bg(move |post| {
             let all: Vec<String> = std::fs::read_dir(&h).into_iter().flatten().flatten().filter_map(|e| e.path().to_str().map(String::from)).collect();
@@ -291,9 +295,9 @@ impl Backend {
                 match rc {
                     // the result's file says what happened; the page shows it
                     0 | 5 | 7 | 8 | 10 | 11 => {}
-                    AUTH_REFUSED => ui.ask_admin("To update the system", move |ui| ui.be.update(what)),
-                    6 => ui.error("System update".into(), "An update is already running. Try again in a few minutes.".into()),
-                    _ => ui.error("System update".into(), if err.is_empty() { "The update could not be started.".into() } else { err }),
+                    AUTH_REFUSED => ui.ask_admin(tr!("To update the system"), move |ui| ui.be.update(what)),
+                    6 => ui.error(tr!("System update").into(), tr!("An update is already running. Try again in a few minutes.").into()),
+                    _ => ui.error(tr!("System update").into(), if err.is_empty() { tr!("The update could not be started.").into() } else { err }),
                 }
             });
         });
@@ -318,7 +322,7 @@ impl Backend {
     /// not the prepared update: it is offered again only when asked for
     pub fn drop_update(&mut self) {
         if !self.demo {
-            return self.system_verb("update-drop", "System update", "To keep the update off", "The update could not be removed.", Backend::read_updates);
+            return self.system_verb("update-drop", tr!("System update"), tr!("To keep the update off"), tr!("The update could not be removed."), Backend::read_updates);
         }
         if let Some(u) = &mut self.system.update {
             u.staged = false;
@@ -335,13 +339,13 @@ impl Backend {
 
     pub fn restore_back(&mut self) {
         if !self.demo {
-            self.system_verb("restore-back", "Restore point", "To change the restore point", "That did not work. Nothing was changed.", Backend::restart);
+            self.system_verb("restore-back", tr!("Restore point"), tr!("To change the restore point"), tr!("That did not work. Nothing was changed."), Backend::restart);
         }
     }
 
     pub fn restore_remove(&mut self) {
         if !self.demo {
-            return self.system_verb("restore-remove", "Restore point", "To change the restore point", "That did not work. Nothing was changed.", |b| { b.read_updates(); b.measure() });
+            return self.system_verb("restore-remove", tr!("Restore point"), tr!("To change the restore point"), tr!("That did not work. Nothing was changed."), |b| { b.read_updates(); b.measure() });
         }
         if let Some(u) = &mut self.system.update {
             u.restore = None;

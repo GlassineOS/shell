@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
 """languages.py PROGRAM TOPIC[,TOPIC...]: (specs/028-languages) the pages' states (pages.py) in the test
-language, in which every translated text stands between ‹ and ›: what is not between them is a name (NAMES),
+language, in which every translated text stands between ⟦ and ⟧: what is not between them is a name (NAMES),
 or is reported. Then in German: no text may be cut off that is not cut in English.
 SHARD=I/N does every Nth state only."""
 import json
@@ -37,8 +37,8 @@ def texts(lang, st, z):
 
 def bare(t):
     """what of it is neither translated nor a name"""
-    while re.search("‹[^‹›]*›", t):
-        t = re.sub("‹[^‹›]*›", " ", t)
+    while re.search("⟦[^⟦⟧]*⟧", t):
+        t = re.sub("⟦[^⟦⟧]*⟧", " ", t)
     t = NAME.sub(" ", t)
     return t if re.search(r"[^\W\d_]{2}", t) else ""
 

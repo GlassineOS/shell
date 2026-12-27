@@ -109,7 +109,1977 @@ msgstr "Spiele"
 msgid "Slow games that suit a slow screen"
 msgstr "Ruhige Spiele für einen ruhigen Bildschirm"
 
-#: rust/settings/src/pages/language.rs
+#: rust/settings/src/apps.rs rust/settings/src/backend.rs rust/settings/src/bt.rs
+msgid "Could not change the setting"
+msgstr ""
+
+#: rust/settings/src/apps.rs
+msgid "glassine-app-render failed"
+msgstr ""
+
+#: rust/settings/src/apps.rs
+msgid "Favourite not saved"
+msgstr ""
+
+#: rust/settings/src/backend.rs
+msgid "To change this setting"
+msgstr ""
+
+#: rust/settings/src/backend.rs
+msgid "{program} failed"
+msgstr ""
+
+#: rust/settings/src/blocks.rs
+msgid "Sure?"
+msgstr ""
+
+#: rust/settings/src/blocks.rs
+msgctxt "switch"
+msgid "On"
+msgstr ""
+
+#: rust/settings/src/blocks.rs
+msgctxt "switch"
+msgid "Off"
+msgstr ""
+
+#: rust/settings/src/blocks.rs
+msgid "{label} sure?"
+msgstr ""
+
+#: rust/settings/src/blocks.rs
+msgid "{label} on"
+msgstr ""
+
+#: rust/settings/src/blocks.rs
+msgid "{label} off"
+msgstr ""
+
+#: rust/settings/src/blocks.rs
+msgid "No dithering"
+msgstr ""
+
+#: rust/settings/src/blocks.rs
+msgid "{pattern} dithering"
+msgstr ""
+
+#: rust/settings/src/blocks.rs rust/settings/src/draw.rs
+msgid "Page {n} of {of}"
+msgstr ""
+
+#: rust/settings/src/blocks.rs
+msgid "A bank card · {width} mm"
+msgstr ""
+
+#: rust/settings/src/blocks.rs
+msgid "{n} cm"
+msgstr ""
+
+#: rust/settings/src/blocks.rs
+msgid "Shorter"
+msgstr ""
+
+#: rust/settings/src/blocks.rs
+msgid "Longer"
+msgstr ""
+
+#: rust/settings/src/blocks.rs src/glassine-shell.c
+msgid "Upright"
+msgstr "Aufrecht"
+
+#: rust/settings/src/blocks.rs src/glassine-shell.c
+msgid "Turned right"
+msgstr "Nach rechts gedreht"
+
+#: rust/settings/src/blocks.rs src/glassine-shell.c
+msgid "Upside down"
+msgstr "Auf dem Kopf"
+
+#: rust/settings/src/blocks.rs src/glassine-shell.c
+msgid "Turned left"
+msgstr "Nach links gedreht"
+
+#: rust/settings/src/blocks.rs
+msgid "Top at the top"
+msgstr ""
+
+#: rust/settings/src/blocks.rs
+msgid "Top at the right"
+msgstr ""
+
+#: rust/settings/src/blocks.rs
+msgid "Top at the bottom"
+msgstr ""
+
+#: rust/settings/src/blocks.rs
+msgid "Top at the left"
+msgstr ""
+
+#: rust/settings/src/blocks.rs rust/settings/src/pages/appearance.rs rust/settings/src/pages/apps.rs src/glassine-shell.c
+msgid "Auto"
+msgstr "Auto"
+
+#: rust/settings/src/blocks.rs rust/settings/src/pages/appearance.rs src/glassine-shell.c
+msgid "Locked"
+msgstr "Fest"
+
+#: rust/settings/src/blocks.rs rust/settings/src/pages.rs
+msgid "Now"
+msgstr ""
+
+#: rust/settings/src/blocks.rs
+msgid "Bright paper, crisp ink, nothing in the way"
+msgstr ""
+
+#: rust/settings/src/blocks.rs
+msgid "Serif type and fine rules, set like a good magazine"
+msgstr ""
+
+#: rust/settings/src/blocks.rs
+msgid "Cloth, cardstock and Garamond from the writing desk"
+msgstr ""
+
+#: rust/settings/src/blocks.rs
+msgid "Pencil outlines, a felt marker and washi tape"
+msgstr ""
+
+#: rust/settings/src/blocks.rs
+msgid "In use"
+msgstr ""
+
+#: rust/settings/src/blocks.rs
+msgid "Tap to use"
+msgstr ""
+
+#: rust/settings/src/blocks.rs rust/settings/src/pages/apps.rs
+msgid "Reset"
+msgstr ""
+
+#: rust/settings/src/bt.rs rust/settings/src/pages.rs rust/settings/src/ui.rs
+msgid "Keyboard"
+msgstr ""
+
+#: rust/settings/src/bt.rs
+msgid "Mouse"
+msgstr ""
+
+#: rust/settings/src/bt.rs rust/settings/src/pages.rs rust/settings/src/pages/appearance.rs rust/settings/src/pen.rs rust/settings/src/ui.rs
+msgid "Pen"
+msgstr ""
+
+#: rust/settings/src/bt.rs
+msgid "Game controller"
+msgstr ""
+
+#: rust/settings/src/bt.rs
+msgid "Headset"
+msgstr ""
+
+#: rust/settings/src/bt.rs
+msgid "Headphones"
+msgstr ""
+
+#: rust/settings/src/bt.rs rust/settings/src/sound.rs
+msgid "Speaker"
+msgstr ""
+
+#: rust/settings/src/bt.rs
+msgid "Phone"
+msgstr ""
+
+#: rust/settings/src/bt.rs
+msgid "Computer"
+msgstr ""
+
+#: rust/settings/src/bt.rs rust/settings/src/pages.rs rust/settings/src/pages/system.rs
+msgid "Device"
+msgstr ""
+
+#: rust/settings/src/bt.rs
+msgid "Could not connect"
+msgstr ""
+
+#: rust/settings/src/bt.rs
+msgid "Could not disconnect"
+msgstr ""
+
+#: rust/settings/src/bt.rs
+msgid "Could not forget the device"
+msgstr ""
+
+#: rust/settings/src/bt.rs rust/settings/src/ui.rs
+msgid "Forget {name}?"
+msgstr ""
+
+#: rust/settings/src/bt.rs
+msgid "The device is unpaired. Pair it again from Add device to use it."
+msgstr ""
+
+#: rust/settings/src/bt.rs rust/settings/src/pages/appearance.rs rust/settings/src/ui.rs
+msgid "Forget"
+msgstr ""
+
+#: rust/settings/src/bt.rs
+msgid "Pairing with {name}"
+msgstr ""
+
+#: rust/settings/src/bt.rs
+msgid "Waiting for the device…"
+msgstr ""
+
+#: rust/settings/src/bt.rs
+msgid "Pair with {name}?"
+msgstr ""
+
+#: rust/settings/src/bt.rs
+msgid "Type this code on the keyboard, then press Enter."
+msgstr ""
+
+#: rust/settings/src/bt.rs
+msgid "Check that the device shows the same code."
+msgstr ""
+
+#: rust/settings/src/bt.rs rust/settings/src/pages.rs
+msgid "Pair"
+msgstr ""
+
+#: rust/settings/src/bt.rs
+msgid "Pair with the device?"
+msgstr ""
+
+#: rust/settings/src/bt.rs
+msgid "Pairing failed"
+msgstr ""
+
+#: rust/settings/src/clock.rs
+msgid "Africa"
+msgstr ""
+
+#: rust/settings/src/clock.rs
+msgid "America"
+msgstr ""
+
+#: rust/settings/src/clock.rs
+msgid "Antarctica"
+msgstr ""
+
+#: rust/settings/src/clock.rs
+msgid "Asia"
+msgstr ""
+
+#: rust/settings/src/clock.rs
+msgid "Atlantic"
+msgstr ""
+
+#: rust/settings/src/clock.rs
+msgid "Australia"
+msgstr ""
+
+#: rust/settings/src/clock.rs
+msgid "Europe"
+msgstr ""
+
+#: rust/settings/src/clock.rs
+msgid "Indian"
+msgstr ""
+
+#: rust/settings/src/clock.rs
+msgid "Pacific"
+msgstr ""
+
+#: rust/settings/src/clock.rs
+msgid "today at 19:02"
+msgstr ""
+
+#: rust/settings/src/clock.rs
+msgid "%-d %b at %H:%M"
+msgstr ""
+
+#: rust/settings/src/clock.rs
+msgid "{time} am"
+msgstr ""
+
+#: rust/settings/src/clock.rs
+msgid "{time} pm"
+msgstr ""
+
+#: rust/settings/src/clock.rs
+msgid "Could not save the setting"
+msgstr ""
+
+#: rust/settings/src/display.rs
+msgid "Smaller"
+msgstr ""
+
+#: rust/settings/src/display.rs
+msgid "Small"
+msgstr ""
+
+#: rust/settings/src/display.rs
+msgid "Default"
+msgstr ""
+
+#: rust/settings/src/display.rs
+msgid "Large"
+msgstr ""
+
+#: rust/settings/src/display.rs
+msgid "not measured"
+msgstr ""
+
+#: rust/settings/src/display.rs
+msgid "{density} px per mm, reported"
+msgstr ""
+
+#: rust/settings/src/display.rs
+msgid "{density} px per mm, measured"
+msgstr ""
+
+#: rust/settings/src/display.rs
+msgid "not measured · drawn at one pixel per design pixel"
+msgstr ""
+
+#: rust/settings/src/display.rs
+msgid "Not measured · drawn at one pixel per design pixel"
+msgstr ""
+
+#: rust/settings/src/display.rs
+msgid "Settings is here"
+msgstr ""
+
+#: rust/settings/src/display.rs
+msgid "Built-in panel"
+msgstr ""
+
+#: rust/settings/src/display.rs
+msgid "The font couldn’t be kept: {why}"
+msgstr ""
+
+#: rust/settings/src/display.rs
+msgid "The size couldn’t be kept: {why}"
+msgstr ""
+
+#: rust/settings/src/display.rs rust/settings/src/pages/appearance.rs
+msgid "Screen size"
+msgstr ""
+
+#: rust/settings/src/display.rs
+msgid "Interface size"
+msgstr ""
+
+#: rust/settings/src/display.rs
+msgid "Text size"
+msgstr ""
+
+#: rust/settings/src/display.rs rust/settings/src/pages/appearance.rs
+msgid "Font"
+msgstr ""
+
+#: rust/settings/src/draw.rs
+msgid "+{n} more"
+msgstr ""
+
+#: rust/settings/src/draw.rs
+msgid "Back"
+msgstr ""
+
+#: rust/settings/src/draw.rs src/glassine-shell.c
+msgid "Refresh"
+msgstr "Auffrischen"
+
+#: rust/settings/src/draw.rs
+msgid "More · {page}"
+msgstr ""
+
+#: rust/settings/src/favourites.rs
+msgid "Home's layout file can't be read ({why}); not changing it"
+msgstr ""
+
+#: rust/settings/src/favourites.rs
+msgid "Home's layout file was written by a newer Home (version {version}); not changing it"
+msgstr ""
+
+#: rust/settings/src/favourites.rs
+msgid "Home's layout file has no version; not changing it"
+msgstr ""
+
+#: rust/settings/src/favourites.rs
+msgid "Home's layout file has a favourites that is not a list of apps; not changing it"
+msgstr ""
+
+#: rust/settings/src/favourites.rs
+msgid "no document"
+msgstr ""
+
+#: rust/settings/src/favourites.rs
+msgid "no folder"
+msgstr ""
+
+#: rust/settings/src/gestures.rs
+msgid "Right click"
+msgstr ""
+
+#: rust/settings/src/gestures.rs
+msgid "Opens the menu an app shows on a mouse right click"
+msgstr ""
+
+#: rust/settings/src/gestures.rs
+msgid "The tap is ignored"
+msgstr ""
+
+#: rust/settings/src/main.rs
+msgid "To change packages"
+msgstr ""
+
+#: rust/settings/src/main.rs rust/settings/src/ui.rs
+msgid "That isn’t an administrator’s password."
+msgstr ""
+
+#: rust/settings/src/main.rs rust/settings/src/wifi.rs
+msgid "Could not connect to {name}"
+msgstr ""
+
+#: rust/settings/src/main.rs
+msgid "Settings"
+msgstr ""
+
+#: rust/settings/src/pages.rs rust/settings/src/pages/apps.rs rust/settings/src/pages/language.rs rust/settings/src/ui.rs
+msgid "Apps"
+msgstr "Apps"
+
+#: rust/settings/src/pages.rs rust/settings/src/pages/system.rs rust/settings/src/ui.rs
+msgid "Gestures"
+msgstr ""
+
+#: rust/settings/src/pages.rs rust/settings/src/ui.rs
+msgid "Light"
+msgstr ""
+
+#: rust/settings/src/pages.rs rust/settings/src/pages/apps.rs rust/settings/src/ui.rs
+msgid "E-ink"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Date"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Regions"
+msgstr ""
+
+#: rust/settings/src/pages.rs rust/settings/src/pages/appearance.rs rust/settings/src/ui.rs
+msgid "Appearance"
+msgstr ""
+
+#: rust/settings/src/pages.rs rust/settings/src/ui.rs
+msgid "Accounts"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Account"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Weak"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Fair"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Good"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Excellent"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Switching…"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Radio on"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Radio off"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Turn Wi-Fi on to scan for networks."
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Networks"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Scanning…"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Scanned at {time}, strongest first"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Connected"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Saved"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Secured"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgctxt "network"
+msgid "Open"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "No networks found. Tap Refresh to scan again."
+msgstr ""
+
+#: rust/settings/src/pages.rs rust/settings/src/pages/apps.rs
+msgid "Status"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Connection"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Saved, not connected"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Security"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Signal"
+msgstr ""
+
+#: rust/settings/src/pages.rs rust/settings/src/system.rs
+msgid "IP address"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "MAC address"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Connect automatically"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "When this network is in range"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Connect"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Forget network"
+msgstr ""
+
+#: rust/settings/src/pages.rs rust/settings/src/pages/appearance.rs
+msgid "Type here"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Show password"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Secured network"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "The network refused the saved login, or none is saved. Connect stores the new one."
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "The network refused the saved password, or none is saved. Connect stores the new one."
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "User name"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Password"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Administrator password"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Checking…"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Continue"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Enter an administrator’s password. It stays valid for 5 minutes."
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Visible as “{name}”"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Adapter off"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Paired devices"
+msgstr ""
+
+#: rust/settings/src/pages.rs rust/settings/src/sound.rs
+msgid "Not connected"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Disconnect"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "No paired devices."
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Add device"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Type"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Address"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Battery"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "When the device is turned on"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Forget device"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Nearby"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Scanned at {time}"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Put the device in pairing mode, then tap Refresh if it is missing."
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "No devices found. Put the device in pairing mode, then tap Refresh."
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "No sound output (PipeWire is not running)."
+msgstr ""
+
+#: rust/settings/src/pages.rs src/glassine-shell.c
+msgid "Volume"
+msgstr "Lautstärke"
+
+#: rust/settings/src/pages.rs src/glassine-shell.c
+msgid "Mute"
+msgstr "Stumm"
+
+#: rust/settings/src/pages.rs
+msgid "Silences all output"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Output"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "No outputs found."
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Input"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Microphone"
+msgstr ""
+
+#: rust/settings/src/pages.rs rust/settings/src/ui.rs
+msgid "Sound"
+msgstr ""
+
+#: rust/settings/src/pages.rs src/glassine-shell.c
+msgid "Front light"
+msgstr "Beleuchtung"
+
+#: rust/settings/src/pages.rs src/glassine-shell.c
+msgid "Brightness"
+msgstr "Helligkeit"
+
+#: rust/settings/src/pages.rs
+msgid "Managed light"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Managed brightness & warmth"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Follows the time of day"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Set by hand"
+msgstr ""
+
+#: rust/settings/src/pages.rs src/glassine-shell.c
+msgid "Warmth"
+msgstr "Wärme"
+
+#: rust/settings/src/pages.rs
+msgid "Night since {time}"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Night until {time}"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Day"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Morning, brightening"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Evening, dimming"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Today"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Shifts the schedule up or down"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Schedule {percent} %"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Follows the sun in {city}"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "No location for this time zone"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Schedule"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Range & schedule"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Brightness {brightness} · warmth {warmth}"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "At night"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Lowest, after dark"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "By day"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Highest, at midday"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Coolest, at midday"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Warmest, after dark"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Day runs from sunrise ({rise}) to sunset ({set}) in {zone}, with a 90-minute fade at each end."
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "The time zone {zone} has no location, so day runs from {rise} to {set}, with a 90-minute fade at each end."
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Power saver"
+msgstr ""
+
+#: rust/settings/src/pages.rs rust/settings/src/pages/apps.rs src/glassine-shell.c
+msgid "Balanced"
+msgstr "Ausgewogen"
+
+#: rust/settings/src/pages.rs
+msgid "Performance"
+msgstr ""
+
+#: rust/settings/src/pages.rs src/glassine-shell.c
+msgid "Sleep"
+msgstr "Standby"
+
+#: rust/settings/src/pages.rs
+msgid "The page stays on screen, a press wakes it"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Nothing"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "The key is ignored"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgctxt "time"
+msgid "Never"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "1 week"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "{n} day"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "{n} days"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "{n} h"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "{n} min"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Health {percent}"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Read at {time}"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "No battery found."
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Power mode"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Slower memory, no touch boost. Least drain, heavy apps may stutter"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Memory follows the processor: fast when used, slow while reading"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Memory always at full speed. Fastest, drains quickest"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Profile"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "This system image has no memory-speed control, so it always runs at full speed."
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Buttons & cover"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Power key"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "A short press"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Sleep when the cover closes"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Timers"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Sleep after"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Without a touch or key press"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "1 min"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "2 min"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "5 min"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "10 min"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "15 min"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "30 min"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "1 h"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Wi-Fi off after"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "While asleep"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "At once"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Hibernate after"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "While asleep on battery"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "When the device has slept on battery this long, it saves your session and turns off. The power key resumes it."
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Power & sleep"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "When online"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Last synced {time}"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Clock"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Time zone"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "24-hour clock"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Network time"
+msgstr ""
+
+#: rust/settings/src/pages.rs rust/settings/src/ui.rs
+msgid "Date & time"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Region"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "Current: {city}"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "{n} city"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "{n} cities"
+msgstr ""
+
+#: rust/settings/src/pages.rs
+msgid "City"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Theme"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "The screen refreshes once on change"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Applies to the top bar, popups and GTK apps. The screen refreshes once."
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "The theme applies to the top bar, popups and every GTK app."
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "The whole desktop in your own handwriting. Autograph grows with what you write"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "The theme’s own, or Autograph, your handwriting as a font"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Text font"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "The theme’s own"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs src/glassine-shell.c
+msgid "Rotation"
+msgstr "Drehung"
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Auto-rotate"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Follows the sensor. Tap an orientation to lock it"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Locked. The T marks the top of the screen"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs src/glassine-shell.c
+msgid "Windows"
+msgstr "Fenster"
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Open apps on their own screen"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "An app opened from the drawer gets a new screen"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "An app opened from the drawer joins the current screen (up to 4 windows)"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "The default ink of the pen"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "For handwriting"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Not measured"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "{density} pixels per mm"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "text {percent} %"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Size and text"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Display"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Interface size · {name}"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Text {text} mm · buttons {button} mm"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Text size · every display"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Apps that are already open may follow the new size only when they next start."
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Firm"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "A crisp edge with a little fade"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Medium"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "The edge fades over half the line"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Soft"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Mostly fade: a spray-like line"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Broad"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "A wide, flat nib: the line along it is a fifth as thick"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "A flat nib: a third"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Round"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "A nearly round nib: little contrast"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "A hard, round line, thinner when you press lightly"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "A fine point that swells and fades out, as a brush's hairs touch and leave the paper"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "A grainy line with a soft, speckled edge"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "A flat nib: thick across it, thin along it"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "The ink for apps that set no pen of their own, from the next stroke on."
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Kind"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Width"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "The line at full pressure"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Softness"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Density"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "How much of the line is ink: the rest is grain"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Nib"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Angle"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "The nib’s slope on the page, from horizontal, rising to the right"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Try it here"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgctxt "pen try-out"
+msgid "Clear"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Ruler"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Measured"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Hold a bank card against the screen at the line’s left end, or a ruler at its 0, and make the line as long as the card’s long edge."
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Hold a ruler against the screen at the line’s 0 and make the line as long as {length} cm on it."
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Settings is on another display. Move it to {display} to measure there, or type the number."
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Pixels per millimetre"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Keep"
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Type a number from 1 to 100, like 3.78."
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "About {ppi} pixels per inch. Handwriting uses it on this display."
+msgstr ""
+
+#: rust/settings/src/pages/appearance.rs
+msgid "Until it is measured, handwriting assumes a typical size here."
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs src/glassine-shell.c
+msgid "Fluid"
+msgstr "Flüssig"
+
+#: rust/settings/src/pages/apps.rs src/glassine-shell.c
+msgid "Clear"
+msgstr "Klar"
+
+#: rust/settings/src/pages/apps.rs src/glassine-shell.c
+msgid "Calm"
+msgstr "Ruhig"
+
+#: rust/settings/src/pages/apps.rs
+msgid "Off"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Bayer"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Blue"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Dizzy"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Luminance"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Luma"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Predict"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Early"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "After read"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "GPU"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "GPU, short jobs"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "GPU, chunked"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "CPU"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Normal"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Pages"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Moving"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Always"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Automatic"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Notify only"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Changes apply the next time the app starts. Apps started from a terminal keep the default."
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "How motion is drawn: up to 21 firmer updates a second. A fainter trail behind moving content"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "How motion is drawn: up to 10 full updates a second. Crisp, but scrolling moves in steps"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "How motion is drawn: in full quality, one refresh at a time. Slow, but never faint"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "How motion is drawn: up to 42 light updates a second. Smoothest scrolling and video"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Images show in flat greys, with visible banding"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Regular grid pattern; steady while things move"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Fine, even grain; best for photos"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Diffused grain; sharpest detail, may shimmer in motion"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "The graphics chip, never chunked, even when chunking is on for all apps"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "The graphics chip in small chunks: the panel keeps up beside a heavy game, the app runs a little slower"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "The processor: about one core while the app draws"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "The graphics chip, as the desktop"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Motion"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Scrolling, video, games"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Fluidity"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Dithering"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "For images and video"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Pattern"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Dots follow scrolling"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Dizzy: moved content keeps its dots instead of new ones (experimental)"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Anti-ghosting on"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Anti-ghosting off"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "After {time} idle"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgctxt "panel"
+msgid "Refresh"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Idle before full refresh"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Clears ghosting after typing stops"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Wait for animations to settle"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Paints a short transition once, not its first frame"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Also with the keyboard up"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Letters you type appear a little later"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Soft refresh"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Changes settle into their greys without a black flash; faint traces can stay a little longer"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Anti-ghosting"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Predicts and cancels the ghosting fast paints leave"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Rail hammer"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Black and white get a little extra drive when they land: less ghosting while scrolling"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Advanced"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Colours to grey"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "The old formula: strong colours turn dark"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Colours keep their lightness: green stays light, blue dark"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Mouse pointer"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Shows the pointer of a mouse or touchpad on the panel (the pen and touch hide it)"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Full CPU speed while scrolling"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "The CPU stays at its top clock while a scroll glides on: a little smoother (24 instead of 22 fps), more power"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Next frame"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Sway draws the next frame as soon as one arrives"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Sway draws after the panel took its frame. Less GPU contention"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Sway draws so its frame lands just before the panel needs it"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Rendering"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Panel on the GPU"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Graphics chip draws the panel; less CPU"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Tap again to restart. No apps open"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Tap again to restart. Closes {apps}"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "On the CPU since a GPU crash at {time}. Back on the GPU after a reboot"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Apps use the graphics chip. Restarts the desktop"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Desktop on the GPU"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Apps' drawing"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "{n} app not on the plain GPU"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "{n} apps not on the plain GPU"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "All on the GPU"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Drawing"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Core"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Runs the tablet"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "With the system"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "can’t be removed"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs rust/settings/src/pages/system.rs rust/settings/src/system.rs
+msgid "System"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Comes with GlassineOS"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "updates with the system"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Package"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Added by you from Packages or a pack"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Packages › Updates"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "updates packages › updates"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "From Software (Flathub)"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "In Software"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "updates in software"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Inside Android apps (Waydroid)"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "In Android"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "updates in android"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "App sources"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "{n} app has an update. Update them in your app store"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "{n} apps have an update. Update them in your app store"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Nothing installs by itself; the apps with an update are listed here"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Flatpak apps stay as they are until you update them"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Flatpak apps for everyone update on their own, about once a day while online"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Packages"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Alpine packages, also software without a store page"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Flatpak updates"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Where apps come from"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Customised"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "All apps"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "{n} installed"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Follows the defaults"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "{n} setting changed"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "{n} settings changed"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Newer than the system"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "No apps found."
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Default is {value}"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Follows the default: {value}"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Own fluidity off"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Own fluidity on · {value}"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Own dithering off"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Own dithering on · {value}"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Own fluidity"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Own dithering"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Content"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "For readers. A new page is not motion: one full-quality refresh, a full flash every 6th page. Only real scrolling uses Fluidity"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "For games and video. Every change is motion, even slow ones with no finger down. Sharpens once the app pauses"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "What counts as motion: scrolling, dragging and fast changes. Everything else gets one full-quality refresh"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Fluidity says how motion is drawn. Content says what counts as motion."
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "With Calm, motion is drawn in full quality anyway, so Moving changes little."
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "This app has been removed."
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Own rendering"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Draws with"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Window"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Opens"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Its windows open over the whole screen, the top bar too; its dialogs stay as they are"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Its windows open in a tile of the screen, under the top bar"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Tiled"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Immersive"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Own freezing"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Background"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Freeze in background"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Keeps running on other screens"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Frozen as soon as its screen is hidden. Thawed when you return"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Frozen when idle on another screen, but not while it plays audio"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Home"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Favourite"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Listed under Favourite apps on Home"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Reset to defaults"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Clear every setting for this app"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "removed"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Source"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Comes from"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "App id"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Pack"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs rust/settings/src/pages/system.rs
+msgid "Updates"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Remove {name}"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Removed"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Shows what goes with it before anything changes"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs rust/settings/src/pages/system.rs
+msgid "Remove"
+msgstr ""
+
+#: rust/settings/src/pages/apps.rs
+msgid "Runs the tablet; can’t be removed"
+msgstr ""
+
+#: rust/settings/src/pages/language.rs rust/settings/src/ui.rs
 msgid "Language"
 msgstr "Sprache"
 
@@ -132,10 +2102,6 @@ msgstr "Neu starten"
 #: rust/settings/src/pages/language.rs
 msgid "As the language"
 msgstr "Wie die Sprache"
-
-#: rust/settings/src/pages/language.rs
-msgid "Apps"
-msgstr "Apps"
 
 #: rust/settings/src/pages/language.rs
 msgid "Formats"
@@ -164,6 +2130,334 @@ msgstr "Laden"
 #: rust/settings/src/pages/language.rs
 msgid "The language was set by hand to one this list doesn’t have."
 msgstr "Die Sprache wurde von Hand auf eine gesetzt, die hier nicht aufgeführt ist."
+
+#: rust/settings/src/pages/system.rs
+msgid "Two-finger tap"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Both fingers down and up together"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Two fingers · tap"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Three fingers"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Swipe up"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Three fingers · up"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Swipe down"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Three fingers · down"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Swipe left"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Three fingers · left"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Swipe right"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Three fingers · right"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Four fingers"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Four fingers · up"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Four fingers · down"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Four fingers · left"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Four fingers · right"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Edges"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "One finger from the edge of the screen inward"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Top edge"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Bottom edge"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Left edge"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Right edge"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Space"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Measuring…"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Measured at {time}"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "{used} used of {all}"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "From the last update"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "From {day}"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs rust/settings/src/system.rs
+msgid "Restore point"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "The system, your added packages and settings as they were then. Your files are not part of it."
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Go back to the last update"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Go back to {day}"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Packages and system settings you changed since then are undone. Your files stay as they are now."
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Go back"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "The next update makes a new one"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Frees {room}. The next update makes a new one"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Remove it"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Largest folders in /home"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Measuring the folders…"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs rust/settings/src/ui.rs
+msgid "Storage"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs rust/settings/src/system.rs
+msgid "System update"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Installed"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Update ready"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Update ready ({version})"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Restart to install it. The apps close and the system starts again."
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Restart to install it. The device restarts."
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Restart to update"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs rust/settings/src/system.rs
+msgid "Not now"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Removes the prepared update. You can get it again later"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Don't install"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Check now"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "An old restore point was removed to make room. Your files and apps were not touched."
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Make room"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "See what takes the space"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Download and prepare it"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "It installs the next time you restart"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Download"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "The system looks for an update and tells you. Nothing downloads until you ask"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "The system never looks by itself. You can check here"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "The system looks for an update by itself and prepares it. It installs the next time you restart"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs rust/settings/src/ui.rs
+msgid "About"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Go back to the last update?"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "The device restarts with the system, your added packages and settings as they were on the last update. What you changed since then is undone. Your files stay as they are now."
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Go back to {day}?"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "The device restarts with the system, your added packages and settings as they were on {day}. What you changed since then is undone. Your files stay as they are now."
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Go back and restart"
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "You can’t go back to the last update after that. Your files, apps and settings are not touched."
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "You can’t go back to {day} after that. Your files, apps and settings are not touched."
+msgstr ""
+
+#: rust/settings/src/pages/system.rs
+msgid "Remove the restore point?"
+msgstr ""
+
+#: rust/settings/src/pen.rs
+msgid "Brush"
+msgstr ""
+
+#: rust/settings/src/pen.rs
+msgid "Charcoal"
+msgstr ""
+
+#: rust/settings/src/pen.rs
+msgid "Calligraphy"
+msgstr ""
+
+#: rust/settings/src/power.rs
+msgid "Unknown"
+msgstr ""
+
+#: rust/settings/src/power.rs
+msgid "Charging"
+msgstr ""
+
+#: rust/settings/src/power.rs
+msgid "Discharging"
+msgstr ""
+
+#: rust/settings/src/power.rs
+msgid "Not charging"
+msgstr ""
+
+#: rust/settings/src/power.rs
+msgid "Full"
+msgstr ""
+
+#: rust/settings/src/power.rs
+msgid "about {n} h left"
+msgstr ""
+
+#: rust/settings/src/power.rs
+msgid "about {n} min left"
+msgstr ""
+
+#: rust/settings/src/sound.rs
+msgid "Built in"
+msgstr ""
+
+#: rust/settings/src/sys.rs
+msgid "{program} did not answer in time."
+msgstr ""
 
 #: rust/settings/src/sys.rs
 msgid "Mon"
@@ -313,6 +2607,250 @@ msgstr "Dez."
 msgid "December"
 msgstr "Dezember"
 
+#: rust/settings/src/sys.rs
+msgid "{path} is empty: not editing it (restore it first)"
+msgstr ""
+
+#: rust/settings/src/sys.rs
+msgid "{path}: the edit would drop every global and the '*' line: refused"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "Looking for an update…"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "Downloading the update…"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "This can take a few minutes"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "Last checked "
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "Last checked today at %H:%M"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "Last checked %-d %b at %H:%M"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "Download size {size}"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "Not checked yet"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "The update is ready"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "Your system is up to date"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "This update needs more space"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "This update needs {size} more space"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "Remove files or apps you don’t need, then check again. Nothing was changed. {last}"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "An update is available"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "The connection is metered"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "The battery is low"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "It waits for a newer kernel"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "The update is waiting"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "No updates are published for this device yet"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "You chose not to install this update"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "You can still download it. {last}"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "The new version did not start"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "The device went back to the one before. This update is not tried again. {last}"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "The update server could not be reached"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "The update could not be downloaded"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "The update could not be prepared. Nothing was changed, and it is tried again later"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "Packages you added do not work with the new system yet. Nothing was changed, and it is tried again later"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "The download was refused and not installed"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "This update has nothing to download yet"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "Something went wrong. Nothing was changed"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "The last check did not work"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "The update was not installed"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "%-d %b %Y"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "%-d %B"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "%-d %B %Y"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "Userdata"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "Model"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "Hostname"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "Kernel"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "Boot slot"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "Image"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "Battery health"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "Uptime"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "{n} day, {h} h"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "{n} days, {h} h"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "{h} h {min} min"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "To update the system"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "An update is already running. Try again in a few minutes."
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "The update could not be started."
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "To keep the update off"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "The update could not be removed."
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "To change the restore point"
+msgstr ""
+
+#: rust/settings/src/system.rs
+msgid "That did not work. Nothing was changed."
+msgstr ""
+
+#: rust/settings/src/ui.rs src/glassine-shell.c
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: rust/settings/src/ui.rs
+msgid "Power"
+msgstr ""
+
+#: rust/settings/src/ui.rs
+msgid "OK"
+msgstr ""
+
+#: rust/settings/src/ui.rs
+msgid "The password couldn’t be checked. Try again, or restart the device."
+msgstr ""
+
+#: rust/settings/src/ui.rs
+msgid "The saved password is removed. You will need it again to reconnect."
+msgstr ""
+
+#: rust/settings/src/wifi.rs
+msgid "NetworkManager gave no reason."
+msgstr ""
+
 #: src/glassine-shell.c
 msgid "Quick settings"
 msgstr "Schnelleinstellungen"
@@ -332,10 +2870,6 @@ msgstr "Krimskrams"
 #: src/glassine-shell.c
 msgid "Overview"
 msgstr "Übersicht"
-
-#: src/glassine-shell.c
-msgid "Windows"
-msgstr "Fenster"
 
 #: src/glassine-shell.c
 msgid "The spread"
@@ -360,26 +2894,6 @@ msgstr "Die Post"
 #: src/glassine-shell.c
 msgid "Little notes"
 msgstr "Kleine Zettel"
-
-#: src/glassine-shell.c
-msgid "Fluid"
-msgstr "Flüssig"
-
-#: src/glassine-shell.c
-msgid "Balanced"
-msgstr "Ausgewogen"
-
-#: src/glassine-shell.c
-msgid "Clear"
-msgstr "Klar"
-
-#: src/glassine-shell.c
-msgid "Calm"
-msgstr "Ruhig"
-
-#: src/glassine-shell.c
-msgid "Sleep"
-msgstr "Standby"
 
 #: src/glassine-shell.c
 msgid "Keeps the page on screen, wakes in a second"
@@ -434,22 +2948,6 @@ msgid "Starts the hardware and the system again"
 msgstr "Startet Hardware und System neu"
 
 #: src/glassine-shell.c
-msgid "Upright"
-msgstr "Aufrecht"
-
-#: src/glassine-shell.c
-msgid "Turned right"
-msgstr "Nach rechts gedreht"
-
-#: src/glassine-shell.c
-msgid "Upside down"
-msgstr "Auf dem Kopf"
-
-#: src/glassine-shell.c
-msgid "Turned left"
-msgstr "Nach links gedreht"
-
-#: src/glassine-shell.c
 msgid "Opening network settings…"
 msgstr "Netzwerkeinstellungen werden geöffnet …"
 
@@ -470,18 +2968,6 @@ msgid "Opening light settings…"
 msgstr "Lichteinstellungen werden geöffnet …"
 
 #: src/glassine-shell.c
-msgid "Auto"
-msgstr "Auto"
-
-#: src/glassine-shell.c
-msgid "Locked"
-msgstr "Fest"
-
-#: src/glassine-shell.c
-msgid "Rotation"
-msgstr "Drehung"
-
-#: src/glassine-shell.c
 msgid "E-ink fluidity"
 msgstr "E-Ink-Bewegung"
 
@@ -496,30 +2982,6 @@ msgstr "Einstellungen werden geöffnet …"
 #: src/glassine-shell.c
 msgid "Hold an icon for its settings"
 msgstr "Symbol halten für Einstellungen"
-
-#: src/glassine-shell.c
-msgid "Mute"
-msgstr "Stumm"
-
-#: src/glassine-shell.c
-msgid "Refresh"
-msgstr "Auffrischen"
-
-#: src/glassine-shell.c
-msgid "Brightness"
-msgstr "Helligkeit"
-
-#: src/glassine-shell.c
-msgid "Front light"
-msgstr "Beleuchtung"
-
-#: src/glassine-shell.c
-msgid "Warmth"
-msgstr "Wärme"
-
-#: src/glassine-shell.c
-msgid "Volume"
-msgstr "Lautstärke"
 
 #: src/glassine-shell.c
 msgid " · managed"
@@ -629,10 +3091,6 @@ msgstr "Ein/Aus"
 #: src/glassine-shell.c
 msgid "Restart into"
 msgstr "Neu starten in"
-
-#: src/glassine-shell.c
-msgid "Cancel"
-msgstr "Abbrechen"
 
 #: src/glassine-shell.c
 msgid "Minimized · tap to bring back"

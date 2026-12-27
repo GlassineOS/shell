@@ -13,6 +13,7 @@ expect() { if [ "$2" = "$3" ]; then echo "ok   language: $1"; else echo "FAIL la
 soon() { for _ in $(seq 75); do got=$(eval "$3"); [ "$got" = "$2" ] && break; sleep 0.2; done; expect "$1" "$got" "$2"; }
 sh_() { $B/glassine-shell "$@"; sleep 1; }
 speak() { printf 'export LANG=%s\n' "$1" > $GLASSINE_LOCALE_FILE; [ -z "${2:-}" ] || printf 'export LC_TIME=%s\n' "$2" >> $GLASSINE_LOCALE_FILE; }
+pic() { grim -t ppm -g "0,60 702x876" /tmp/lang-$1.ppm; }      # (below the bar with its clock)
 same() { if cmp -s "$1" "$2"; then echo same; else echo other; fi; }
 python3 /r/tools/i18n compile $GLASSINE_LOCALEDIR || exit 1
 # (the German names before the plain ones, and another language's after them)
@@ -28,22 +29,23 @@ sleep 2
 swaymsg -q 'exec foot -a calc sleep 600'; sleep 1
 title() { grep -o 'overview: screen 1: .*' $L | tail -1 | cut -d' ' -f4-; }
 sh_ toggle overview; soon "an app's plain name in English" "Calculator" 'echo "$(title)"'; sh_ close
-sh_ toggle power; grim -t ppm /tmp/lang-en.ppm
+sh_ toggle power; pic en
 speak de_DE.UTF-8 en_GB.UTF-8; $B/glassine-shell locale
-soon "an open popup follows at once" "other" 'grim -t ppm /tmp/lang-de.ppm; same /tmp/lang-en.ppm /tmp/lang-de.ppm'
+soon "an open popup follows at once" "other" 'pic de; same /tmp/lang-en.ppm /tmp/lang-de.ppm'
 grim /out/shots/german-power.png; sh_ close
 for v in quick notices overview; do sh_ toggle $v; grim /out/shots/german-$v.png; sh_ close; done
 soon "an app's German name" "Rechner" 'echo "$(title)"'
 rm -f /tmp/lang.env; $B/glassine-shell launch calc
 soon "an app started now has the language and the formats" "LANG=de_DE.UTF-8 LC_TIME=en_GB.UTF-8" 'grep -E "^(LANG|LC_TIME)=" /tmp/lang.env 2>/dev/null | sort | tr "\n" " " | sed "s/ $//"'
 swaymsg -q kill; sleep 1
-speak en_GB.UTF-8; sh_ locale; sh_ toggle power
-soon "back in English as before" "same" 'grim -t ppm /tmp/lang-en2.ppm; same /tmp/lang-en.ppm /tmp/lang-en2.ppm'
+sh_ toggle power; pic de
+speak en_GB.UTF-8; $B/glassine-shell locale
+soon "back in English" "other" 'pic en; same /tmp/lang-de.ppm /tmp/lang-en.ppm'
 sh_ close
 # a language without a catalogue, and a damaged one: English, nothing breaks
 speak fr_FR.UTF-8; sh_ locale; sh_ toggle overview; soon "no French catalogue: apps' French names only" "Calculatrice" 'echo "$(title)"'; sh_ close
 head -c 900 $GLASSINE_LOCALEDIR/de/LC_MESSAGES/glassine-shell.mo > /tmp/cut.mo; cp /tmp/cut.mo $GLASSINE_LOCALEDIR/de/LC_MESSAGES/glassine-shell.mo
 speak de_DE.UTF-8; sh_ locale; sh_ toggle power
-soon "a damaged catalogue: English" "same" 'grim -t ppm /tmp/lang-cut.ppm; same /tmp/lang-en.ppm /tmp/lang-cut.ppm'
+soon "a damaged catalogue: English" "same" 'pic cut; same /tmp/lang-en.ppm /tmp/lang-cut.ppm'
 kill $SWAYPID; sleep 0.5
 exit $fail

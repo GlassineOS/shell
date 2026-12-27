@@ -6,12 +6,13 @@ use crate::backend::Backend;
 use crate::css::{color, Rgba};
 use crate::eink::CONF;
 use cairo::{Antialias, Context, Filter, Format, ImageSurface, SurfacePattern};
+use glassine_text::{m, number, tr};
 use std::f64::consts::{PI, TAU};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind { Pen, Brush, Charcoal, Calligraphy }
 
-pub const KINDS: [(Kind, &str, &str); 4] = [(Kind::Pen, "pen", "Pen"), (Kind::Brush, "brush", "Brush"), (Kind::Charcoal, "charcoal", "Charcoal"), (Kind::Calligraphy, "calligraphy", "Calligraphy")];
+pub const KINDS: [(Kind, &str, &str); 4] = [(Kind::Pen, "pen", m!("Pen")), (Kind::Brush, "brush", m!("Brush")), (Kind::Charcoal, "charcoal", m!("Charcoal")), (Kind::Calligraphy, "calligraphy", m!("Calligraphy"))];
 
 /// one of its numbers
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,8 +50,8 @@ impl Pen {
         p
     }
 
-    pub fn word(&self) -> &'static str { KINDS.iter().find(|k| k.0 == self.kind).map_or("", |k| k.2) }
-    pub fn summary(&self) -> String { format!("{} · {:.1} mm", self.word(), self.width) }
+    pub fn word(&self) -> &'static str { tr(KINDS.iter().find(|k| k.0 == self.kind).map_or("", |k| k.2)) }
+    pub fn summary(&self) -> String { format!("{} · {} mm", self.word(), number(self.width, 1)) }
 }
 
 impl Backend {

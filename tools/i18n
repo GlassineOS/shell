@@ -4,7 +4,7 @@
   tools/i18n update         brings po/*.po up to the source: new texts empty, texts no longer used removed
   tools/i18n check          fails when a catalogue lacks a text, has one too many, or changes a placeholder
   tools/i18n compile DIR    writes DIR/LANG/LC_MESSAGES/glassine-shell.mo
-  tools/i18n mark DIR       the test language "zz": every text between ‹ and ›
+  tools/i18n mark DIR       the test language "zz": every text between ⟦ and ⟧
 The texts are what stands in m!() tr!() trc!() trn!() of rust/ (text/src/lib.rs says what each is),
 in _() N_() C_() P_() of src/ (src/i18n.h), and the names and descriptions in setup/packs.conf."""
 import glob
@@ -153,7 +153,7 @@ def main():
         for p in pos:
             compile_("%s/%s/LC_MESSAGES/glassine-shell.mo" % (sys.argv[2], os.path.basename(p)[:-3]), read(p)[1])
     elif what == "mark":
-        compile_(sys.argv[2] + "/zz/LC_MESSAGES/glassine-shell.mo", {k: "‹%s›" % k.rpartition("\4")[2] for k in source()})
+        compile_(sys.argv[2] + "/zz/LC_MESSAGES/glassine-shell.mo", {k: "⟦%s⟧" % k.rpartition("\4")[2] for k in source()})
     elif what == "update":
         found = source()
         for p in pos:
