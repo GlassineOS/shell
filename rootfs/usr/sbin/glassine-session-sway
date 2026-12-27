@@ -45,9 +45,11 @@ SWAY=/usr/bin/sway-glassine
 # the display the session draws on (/etc/glassine/display.conf, written by the device's
 # stage, spec 016): kind=epd (also without the file) = an e-ink panel through
 # glassine-epdd-desktop; kind=drm = a display the kernel drives (a PC): no panel daemon,
-# sway on its own DRM output
+# sway on its own DRM output; kind=epd with panel=kernel = an e-ink panel the kernel drives:
+# the same without a panel daemon, but drawn in software
 DKIND=$(sed -n 's/^kind=//p' /etc/glassine/display.conf 2>/dev/null | tail -n 1)
-DRM=; [ "$DKIND" = drm ] && DRM=1
+PANEL=$(sed -n 's/^panel=//p' /etc/glassine/display.conf 2>/dev/null | tail -n 1)
+DRM=; { [ "$DKIND" = drm ] || [ "$PANEL" = kernel ]; } && DRM=1
 EPID= SEPID= SPID= BGPID= SL=
 alive() { local s; { read -r s < /proc/$1/stat; } 2>/dev/null || return 1; s=${s##*) }; [ "${s%% *}" != Z ]; }
 END_TENTHS=20           # cleanup: sway, seatd, epdd, bgprio end within 2 s, else KILL
@@ -258,7 +260,7 @@ if [ -z "$DRM" ]; then
     $EPDD >/var/log/glassine-epdd-desktop.log 2>&1 &
     EPID=$!
 else
-    echo "glassine-session-sway: $(date) display kind drm: no panel daemon"
+    echo "glassine-session-sway: $(date) display kind ${DKIND:-epd}${PANEL:+, panel $PANEL}: no panel daemon"
 fi
 rm -f /run/seatd.sock
 seatd -g video >/var/log/seatd.log 2>&1 &
@@ -341,7 +343,7 @@ fi
 REN=pixman
 [ -e /etc/glassine/sway-gpu ] && [ ! -e $FALLBACK ] && REN=gles2
 # a PC's display: the GPU renders unless a GLES sway died this boot (then pixman, as below)
-[ -n "$DRM" ] && [ ! -e $FALLBACK ] && REN=gles2
+[ "$DKIND" = drm ] && [ ! -e $FALLBACK ] && REN=gles2
 # Chromium (Flatpaks, e.g. io.github.ungoogled_software.ungoogled_chromium):
 # its launcher only reads the user's own ~/.var/app/ID/config/chromium-flags.conf.
 # Ours (a first line "# glassine...": GLASSINE_CHROMIUM_MARK or an older default) follows the renderer at every start: on a
