@@ -1,6 +1,6 @@
 #!/bin/sh
 # Settings and the first-run setup (rust/, specs/025-rust-settings): built, then used as a person does.
-# test.sh [pages|flow|hand|bt|acc|start|setup|helpers|sizes|theme|pim|words|fraction|measure ...] (all without an argument; measure runs alone, after the others)
+# test.sh [pages|flow|hand|bt|acc|start|setup|helpers|sizes|theme|pim|words|tools|fraction|measure ...] (all without an argument; measure runs alone, after the others)
 #   pages    every page and state at 13 windows in greys, four in colour (EVERY=1: each in all four voices); and every step of the setup
 #   flow     taps and keys, with sample data and a stand-in nmcli
 #   hand     writing in the pen's area, and copying
@@ -13,6 +13,7 @@
 #   theme    glassine-theme-apply, and the setup's packs
 #   pim      the Accounts page against the real calendar service and test servers (test/accounts)
 #   words    the word suggestions, with this repository's glassine-predict
+#   tools    the assistant's settings tools (glassine-settings tools)
 #   fraction a window on an output of a fractional scale
 #   measure  time to the first picture and memory, on a tablet's and a reader's screen
 # Everything is kept in rust/target/test; the pictures of the windows in its live/.
@@ -21,7 +22,7 @@ D=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$D/../.." && pwd)
 N=$REPO/rust/target/test
 UI=$(sh "$REPO/test/ui.sh")
-WHAT=${*:-pages flow hand bt acc start setup helpers sizes theme pim words fraction measure}
+WHAT=${*:-pages flow hand bt acc start setup helpers sizes theme pim words tools fraction measure}
 mkdir -p "$N/home/.local/share/fonts" "$N/home/.local/share/icons" "$N/live"
 IMG=$(docker build -q "$D")
 [ -d "$N/ui" ] && [ "$(git -C "$N/ui" rev-parse HEAD)" = "$(git -C "$UI" rev-parse HEAD)" ] || { rm -rf "$N/ui"; cp -r "$UI" "$N/ui"; }
@@ -75,6 +76,7 @@ case " $WHAT " in *" pim "*|*" words "*)
     [ -n "$d" ] || exit 1 ;;
 esac
 case " $WHAT " in *" words "*) in_ "python3 /src/test/settings/words.py /src/rust/$d" > "$N/words.log" 2>&1 & words=$! ;; esac
+case " $WHAT " in *" tools "*) AS=0 in_ "python3 /src/test/settings/tools.py $P /src/rootfs/usr/share/glassine/tools/org.glassine.Settings.json" > "$N/tools.log" 2>&1 & tools=$! ;; esac
 case " $WHAT " in *" fraction "*) in_ "python3 /src/test/settings/live.py /s/live $P fraction 1872x1400 1.6" > "$N/fraction.log" 2>&1 & fraction=$! ;; esac
 case " $WHAT " in *" pim "*)
     { sh "$REPO/test/accounts/test.sh" "$REPO/rust/$d" "$REPO/rust/target/release/glassine-settings"; } > "$N/pim.log" 2>&1 & pim=$! ;;
@@ -101,6 +103,7 @@ esac
 [ -z "${setup:-}" ] || { wait "$setup" || fail=1; cat "$N/setup.log"; }
 [ -z "${start:-}" ] || { wait "$start" || fail=1; cat "$N/start.log"; }
 [ -z "${words:-}" ] || { wait "$words" || fail=1; cat "$N/words.log"; }
+[ -z "${tools:-}" ] || { wait "$tools" || fail=1; cat "$N/tools.log"; }
 [ -z "${fraction:-}" ] || { wait "$fraction" || fail=1; cat "$N/fraction.log"; }
 [ -z "${pim:-}" ] || { wait "$pim" || fail=1; cat "$N/pim.log"; }
 [ -z "${helpers:-}" ] || { wait "$helpers" || fail=1; cat "$N/helpers.log"; }

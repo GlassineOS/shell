@@ -36,6 +36,21 @@ fn run(args: &[&str], timeout: u64) -> (i32, String, String) { crate::sys::run(&
 
 fn out(args: &[&str]) -> String { run(args, 20).1 }
 
+/// the radio: on or off; None: NetworkManager doesn't say
+pub fn radio(timeout: u64) -> Option<bool> {
+    let (rc, o, _) = run(&["radio", "wifi"], timeout);
+    match o.trim() { "enabled" if rc == 0 => Some(true), "disabled" if rc == 0 => Some(false), _ => None }
+}
+
+/// turns the radio on or off; did NetworkManager take it?
+pub fn switch(on: bool, timeout: u64) -> bool { run(&["radio", "wifi", if on { "on" } else { "off" }], timeout).0 == 0 }
+
+/// the network it is on, without looking for others; None: NetworkManager doesn't say
+pub fn connected(timeout: u64) -> Option<Option<String>> {
+    let (rc, o, _) = run(&["-t", "-f", "IN-USE,SSID", "dev", "wifi", "list", "--rescan", "no"], timeout);
+    (rc == 0).then(|| o.lines().map(terse).find(|f| f.len() > 1 && f[0] == "*" && !f[1].is_empty()).map(|f| f[1].clone()))
+}
+
 /// one `nmcli -t` line: ':' separates, '\:' is a colon
 fn terse(l: &str) -> Vec<String> {
     let (mut f, mut it) = (vec![String::new()], l.chars());
@@ -51,7 +66,7 @@ fn terse(l: &str) -> Vec<String> {
 }
 
 fn read_wifi(rescan: bool) -> Wifi {
-    let mut w = Wifi { on: out(&["radio", "wifi"]).trim() == "enabled", ..Wifi::default() };
+    let mut w = Wifi { on: radio(20) == Some(true), ..Wifi::default() };
     for l in out(&["-t", "-f", "DEVICE,TYPE", "dev"]).lines() {
         if let [dev, ty, ..] = &terse(l)[..] {
             if ty == "wifi" { w.dev = dev.clone() }
@@ -157,7 +172,7 @@ impl Backend {
         }
         self.wifi.busy = true;
         self.bg(move |post| {
-            run(&["radio", "wifi", if on { "on" } else { "off" }], 20);
+            switch(on, 20);
             if on {
                 std::thread::sleep(Duration::from_secs(2));
             }

@@ -26,13 +26,13 @@ pub struct Light {
     /// today's sunrise and sunset in hours, and are they this place's
     pub sun: (f64, f64),
     pub located: bool,
-    /// the sample's time of day
-    demo_hour: Option<f64>,
+    /// a time of day that stays: the sample's, or a tool's during its call
+    fixed_hour: Option<f64>,
 }
 
 impl Default for Light {
     fn default() -> Light {
-        Light { managed: false, b: Level { now: 0, min: 20, max: 80, off: 0 }, w: Level { now: 50, min: 10, max: 90, off: 0 }, sun: (7.0, 19.0), located: false, demo_hour: None }
+        Light { managed: false, b: Level { now: 0, min: 20, max: 80, off: 0 }, w: Level { now: 50, min: 10, max: 90, off: 0 }, sun: (7.0, 19.0), located: false, fixed_hour: None }
     }
 }
 
@@ -60,39 +60,52 @@ fn is_at(dir: &Path) -> i32 {
     (28.0 * if even(dir) { v } else { v.sqrt() }).round() as i32
 }
 
+/// the saved brightness; nothing saved yet: what it is at
+fn saved() -> i32 {
+    match &device().lamp { Lamp::One(dir) if CONF.get("light_br").is_none() => is_at(dir), _ => CONF.int("light_br", 0) }
+}
+
+/// percent as a saved step, of `max`
+fn step(v: i32, max: i32) -> i32 { (v as f64 * max as f64 / 100.0).round_ties_even() as i32 }
+
 fn ten(v: i32, max: i32) -> i32 { if max == 0 { 0 } else { (v as f64 * 100.0 / max as f64 / 10.0).round_ties_even() as i32 * 10 } }
 
 fn half_up(v: f64) -> i32 { (v + 0.5).floor() as i32 }
 
-fn write(br: i32, ct: i32) {
-    let w = match &device().lamp {
+/// what each light gets for a saved brightness and warmth
+fn values(br: i32, ct: i32) -> Vec<(&'static Path, i32)> {
+    match &device().lamp {
         Lamp::Banks(warm, cool) => {
             let ct = ct.clamp(0, 24);
             let total = if br <= 0 { 0 } else if br >= 28 { 255 } else { 1 + 254 * br * br / (28 * 28) };
-            vec![(warm, total * ct / 24), (cool, total * (24 - ct) / 24)]
+            vec![(warm.as_path(), total * ct / 24), (cool, total * (24 - ct) / 24)]
         }
         Lamp::BrCt(dir_br, dir_ct) => vec![(dir_ct, ct), (dir_br, br)],
         Lamp::One(dir) => vec![(dir, own_step(br, number(dir, "max_brightness").unwrap_or(1), even(dir)))],
         Lamp::None => vec![],
-    };
-    for (dir, v) in w {
+    }
+}
+
+fn write(br: i32, ct: i32) {
+    for (dir, v) in values(br, ct) {
         if let Ok(mut f) = std::fs::OpenOptions::new().write(true).open(dir.join("brightness")) {
             let _ = std::io::Write::write_all(&mut f, format!("{v}\n").as_bytes());
         }
     }
 }
 
+/// did the lights take it?
+fn lit(br: i32, ct: i32) -> bool { values(br, ct).iter().all(|(dir, v)| number(dir, "brightness") == Some(*v)) }
+
 impl Light {
     pub fn sample() -> Light {
-        let mut l = Light { managed: true, sun: (7.3, 18.95), located: true, demo_hour: Some(20.0 + 11.0 / 60.0), ..Light::default() };
+        let mut l = Light { managed: true, sun: (7.3, 18.95), located: true, fixed_hour: Some(20.0 + 11.0 / 60.0), ..Light::default() };
         (l.b.now, l.w.now) = (60, 100);
         l
     }
 
     pub fn read(&mut self) {
-        let lamp = &device().lamp;
-        // nothing saved yet: what it is at
-        let br = match lamp { Lamp::One(dir) if CONF.get("light_br").is_none() => is_at(dir), _ => CONF.int("light_br", 0) };
+        let (lamp, br) = (&device().lamp, saved());
         (self.b.now, self.w.now) = (ten(br, steps(Of::Light)), ten(CONF.int("light_ct", 12), steps(Of::Warm)));
         // (glassine-powerd follows the sun with two colours only)
         self.managed = lamp.warm() && !matches!(CONF.get("light_managed").as_deref(), None | Some("" | "0"));
@@ -111,7 +124,7 @@ impl Light {
     }
 
     pub fn hour(&self) -> f64 {
-        self.demo_hour.unwrap_or_else(|| {
+        self.fixed_hour.unwrap_or_else(|| {
             let t = crate::sys::at(None, "%H %M %S");
             t.split(' ').zip([1.0, 60.0, 3600.0]).map(|(v, d)| v.parse::<f64>().unwrap_or(0.0) / d).sum()
         })
@@ -138,6 +151,36 @@ impl Light {
         ((b + self.b.off).clamp(0, 100).max(FLOOR), (w + self.w.off).clamp(0, 100))
     }
 
+    /// the time of day stays what it is now
+    pub fn hold(&mut self) { self.fixed_hour = Some(self.hour()) }
+
+    /// the lowest and the highest brightness it can be set to: by hand, or as a shift of the schedule
+    pub fn range(&self) -> (i32, i32) {
+        if !self.managed {
+            return (if device().selflit { FLOOR } else { 0 }, 100);
+        }
+        let b = self.planned(self.hour()).0;
+        let low = (b - 50).max(FLOOR);
+        (low, (b + 50).clamp(low, 100))
+    }
+
+    /// the brightness that is on, exactly (the slider shows steps of 10)
+    pub fn exact(&self) -> i32 {
+        let (now, max) = (self.current().0, steps(Of::Light));
+        if self.managed || step(now, max) == saved() { now } else { ((saved() as f64 * 100.0 / max as f64).round() as i32).max(self.range().0) }
+    }
+
+    /// `v` as this light can be set to it: above 0 is on
+    pub fn reachable(&self, v: i32) -> i32 {
+        let (low, high) = self.range();
+        let max = steps(Of::Light);
+        let v = if !self.managed && v > 0 && step(v, max) == 0 { (100 + max - 1) / max } else { v };
+        v.clamp(low, high)
+    }
+
+    /// is this the brightness it has?
+    pub fn is(&self, v: i32) -> bool { if self.managed { v == self.current().0 } else { step(v, steps(Of::Light)) == saved() } }
+
     pub fn level(&mut self, of: Of) -> &mut Level { if of == Of::Light { &mut self.b } else { &mut self.w } }
 }
 
@@ -153,12 +196,26 @@ impl Backend {
         // a screen that shines by itself can't be read with its light off
         let v = if of == Of::Light && device().selflit { v.max(FLOOR) } else { v };
         self.light.level(of).now = v;
-        let to = |v: i32, of| (v as f64 * steps(of) as f64 / 100.0).round_ties_even() as i32;
         if !self.demo {
-            let (br, ct) = (to(self.light.b.now, Of::Light), to(self.light.w.now, Of::Warm));
+            let (br, ct) = (step(self.light.b.now, steps(Of::Light)), step(self.light.w.now, steps(Of::Warm)));
             write(br, ct);
             let kv = [("light_br", br.to_string()), ("light_ct", ct.to_string())];
             self.keep(&CONF, if device().lamp.warm() { &kv } else { &kv[..1] });
+        }
+    }
+
+    /// The brightness to exactly `v`, by hand or as a shift of the schedule: is it kept, and on?
+    pub fn set_brightness(&mut self, v: i32) -> bool {
+        if self.light.managed {
+            let off = (v - self.light.planned(self.light.hour()).0).clamp(-50, 50);
+            self.set_shift(Of::Light, off);
+            let (b, w) = self.light.current();
+            let at = |v: i32, of| half_up((v * steps(of)) as f64 / 100.0);
+            b == v && CONF.int("light_b_off", 0) == off && lit(at(b, Of::Light), at(w, Of::Warm))
+        } else {
+            self.set_light(Of::Light, v);
+            let (br, ct) = (step(self.light.b.now, steps(Of::Light)), step(self.light.w.now, steps(Of::Warm)));
+            CONF.int("light_br", -1) == br && lit(br, ct)
         }
     }
 

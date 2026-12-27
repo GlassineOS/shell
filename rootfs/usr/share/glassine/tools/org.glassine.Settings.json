@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "id": "org.glassine.Settings",
+  "name": "Settings",
+  "description": "Screen light, text size, Wi-Fi and how the device is doing",
+  "command": [
+    "/usr/bin/glassine-settings", "tools"
+  ],
+  "tools": [
+    {
+      "name": "device_status",
+      "title": "Check the device",
+      "description": "Battery, screen light, text size and Wi-Fi now.",
+      "changes": false,
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "set_light",
+      "title": "Set the screen light",
+      "description": "Set the screen light to a level.",
+      "changes": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "percent": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "0 is off"
+          }
+        },
+        "required": [
+          "percent"
+        ]
+      }
+    },
+    {
+      "name": "light_brighter",
+      "title": "Brighter screen light",
+      "description": "Make the screen light brighter.",
+      "changes": true,
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "light_darker",
+      "title": "Darker screen light",
+      "description": "Make the screen light darker.",
+      "changes": true,
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "light_off",
+      "title": "Turn the screen light off",
+      "description": "Turn the screen light off.",
+      "changes": true,
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "text_bigger",
+      "title": "Bigger text",
+      "description": "Make the text bigger.",
+      "changes": true,
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "text_smaller",
+      "title": "Smaller text",
+      "description": "Make the text smaller.",
+      "changes": true,
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "wifi_on",
+      "title": "Turn Wi-Fi on",
+      "description": "Turn Wi-Fi on.",
+      "changes": true,
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "wifi_off",
+      "title": "Turn Wi-Fi off",
+      "description": "Turn Wi-Fi off.",
+      "changes": true,
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  ]
+}

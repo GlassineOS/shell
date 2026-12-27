@@ -8,6 +8,7 @@
 //!                                              Python Settings: --page --theme --size WxH | --px WxH
 //!                                              --factor --density --text --pp --pw --user --ask --eap --pick --auth-err
 //!                                              --sheet forget-net|forget-dev|pair|error
+//!   glassine-settings tools                    one call of an assistant's tool, JSON in and out (tools.rs)
 //!   glassine-setup, or: glassine-settings setup   the first-run setup (setup.rs)
 mod accounts;
 mod apps;
@@ -37,6 +38,7 @@ mod start;
 mod sys;
 mod system;
 mod theme;
+mod tools;
 mod typing;
 #[cfg(test)]
 mod tests;
@@ -291,6 +293,9 @@ fn main() {
         return;
     }
     glassine_ui::init();
+    if a.0.first().is_some_and(|s| s == "tools") {
+        return tools::main();
+    }
     let theme = a.opt("--theme").map(String::from).or_else(start::theme).unwrap_or("white".into());
     let mut ui = Ui::new(Backend::new(a.has("--demo")), &theme);
     let r = if a.has("--render") {

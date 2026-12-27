@@ -73,7 +73,7 @@ impl Device {
 
 static DEVICE: OnceLock<Device> = OnceLock::new();
 
-fn sysfs() -> PathBuf { std::env::var("GLASSINE_SYSFS").ok().filter(|d| !d.is_empty()).unwrap_or("/sys".into()).into() }
+pub fn sysfs() -> PathBuf { std::env::var("GLASSINE_SYSFS").ok().filter(|d| !d.is_empty()).unwrap_or("/sys".into()).into() }
 fn display_conf() -> String { read(std::env::var("GLASSINE_DISPLAY_CONF").unwrap_or("/etc/glassine/display.conf".into())) }
 
 pub fn device() -> &'static Device { DEVICE.get_or_init(|| Device::find(&sysfs(), &display_conf())) }
