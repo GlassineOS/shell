@@ -96,7 +96,9 @@ them.
 - **FR-014**: The new programs are on a branch, and in no published package, until every page, the
   setup and the helpers of FR-013 are done.
 - **FR-015**: The switch is one release for all device targets; it removes the Python Settings and
-  setup in the same change.
+  setup in the same change. No other program loses what it reads or sets through them:
+  where the assistant's settings tools are part of the system, a Rust program with the same path
+  and contract replaces their Python one in that change.
 - **FR-016**: Before it, the owner has used the new programs on the tablet and agreed.
 - **FR-017**: While the port is under way, corrections go into the Python version and are carried
   over; the list of what is still to carry over is empty at the switch.
