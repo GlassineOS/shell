@@ -5,97 +5,102 @@ use crate::apps::{App, From};
 use crate::blocks::*;
 use crate::packages::{Op, Then};
 use crate::ui::Ui;
+use glassine_text::{m, number, tr, trc, trn};
 
-const FLUID: &[(&str, &str)] = &[("fluid", "Fluid"), ("balanced", "Balanced"), ("clear", "Clear"), ("calm", "Calm")];
-const DITHER: &[(&str, &str)] = &[("off", "Off"), ("bayer", "Bayer"), ("blue", "Blue"), ("dizzy", "Dizzy")];
-const GREY: &[(&str, &str)] = &[("luminance", "Luminance"), ("luma", "Luma")];
-const AHEAD: &[(&str, &str)] = &[("predict", "Predict"), ("run", "Early"), ("off", "After read")];
-const RENDER: &[(&str, &str)] = &[("gpu", "GPU"), ("short", "GPU, short jobs"), ("l3", "GPU, chunked"), ("cpu", "CPU")];
-const CONTENT: &[(&str, &str)] = &[("normal", "Normal"), ("pages", "Pages"), ("moving", "Moving")];
-const FREEZE: &[(&str, &str)] = &[("off", "Off"), ("auto", "Auto"), ("always", "Always")];
-pub const UPDATES: &[(&str, &str)] = &[("automatic", "Automatic"), ("notify", "Notify only"), ("off", "Off")];
-const RENDER_NOTE: &str = "Changes apply the next time the app starts. Apps started from a terminal keep the default.";
+const FLUID: &[(&str, &str)] = &[("fluid", m!("Fluid")), ("balanced", m!("Balanced")), ("clear", m!("Clear")), ("calm", m!("Calm"))];
+const DITHER: &[(&str, &str)] = &[("off", m!("Off")), ("bayer", m!("Bayer")), ("blue", m!("Blue")), ("dizzy", m!("Dizzy"))];
+const GREY: &[(&str, &str)] = &[("luminance", m!("Luminance")), ("luma", m!("Luma"))];
+const AHEAD: &[(&str, &str)] = &[("predict", m!("Predict")), ("run", m!("Early")), ("off", m!("After read"))];
+const RENDER: &[(&str, &str)] = &[("gpu", m!("GPU")), ("short", m!("GPU, short jobs")), ("l3", m!("GPU, chunked")), ("cpu", m!("CPU"))];
+const CONTENT: &[(&str, &str)] = &[("normal", m!("Normal")), ("pages", m!("Pages")), ("moving", m!("Moving"))];
+const FREEZE: &[(&str, &str)] = &[("off", m!("Off")), ("auto", m!("Auto")), ("always", m!("Always"))];
+pub const UPDATES: &[(&str, &str)] = &[("automatic", m!("Automatic")), ("notify", m!("Notify only")), ("off", m!("Off"))];
+const RENDER_NOTE: &str = m!("Changes apply the next time the app starts. Apps started from a terminal keep the default.");
 
 fn name(o: &[(&'static str, &'static str)], v: &str) -> &'static str { o.iter().find(|o| o.0 == v).map_or("", |o| o.1) }
-fn own(o: &[(&str, &str)]) -> Vec<(String, String)> { o.iter().map(|o| (o.0.into(), o.1.into())).collect() }
+fn own(o: &[(&str, &'static str)]) -> Vec<(String, String)> { o.iter().map(|o| (o.0.into(), tr(o.1).into())).collect() }
 
 /// HOW motion is painted; an app's Content says WHAT is motion
 fn fluid_sub(v: &str) -> &'static str {
     match v {
-        "balanced" => "How motion is drawn: up to 21 firmer updates a second. A fainter trail behind moving content",
-        "clear" => "How motion is drawn: up to 10 full updates a second. Crisp, but scrolling moves in steps",
-        "calm" => "How motion is drawn: in full quality, one refresh at a time. Slow, but never faint",
-        _ => "How motion is drawn: up to 42 light updates a second. Smoothest scrolling and video",
+        "balanced" => tr!("How motion is drawn: up to 21 firmer updates a second. A fainter trail behind moving content"),
+        "clear" => tr!("How motion is drawn: up to 10 full updates a second. Crisp, but scrolling moves in steps"),
+        "calm" => tr!("How motion is drawn: in full quality, one refresh at a time. Slow, but never faint"),
+        _ => tr!("How motion is drawn: up to 42 light updates a second. Smoothest scrolling and video"),
     }
 }
 
 fn dither_sub(v: &str) -> &'static str {
     match v {
-        "off" => "Images show in flat greys, with visible banding",
-        "bayer" => "Regular grid pattern; steady while things move",
-        "blue" => "Fine, even grain; best for photos",
-        _ => "Diffused grain; sharpest detail, may shimmer in motion",
+        "off" => tr!("Images show in flat greys, with visible banding"),
+        "bayer" => tr!("Regular grid pattern; steady while things move"),
+        "blue" => tr!("Fine, even grain; best for photos"),
+        _ => tr!("Diffused grain; sharpest detail, may shimmer in motion"),
     }
 }
 
 fn render_sub(v: &str) -> &'static str {
     match v {
-        "short" => "The graphics chip, never chunked, even when chunking is on for all apps",
-        "l3" => "The graphics chip in small chunks: the panel keeps up beside a heavy game, the app runs a little slower",
-        "cpu" => "The processor: about one core while the app draws",
-        _ => "The graphics chip, as the desktop",
+        "short" => tr!("The graphics chip, never chunked, even when chunking is on for all apps"),
+        "l3" => tr!("The graphics chip in small chunks: the panel keeps up beside a heavy game, the app runs a little slower"),
+        "cpu" => tr!("The processor: about one core while the app draws"),
+        _ => tr!("The graphics chip, as the desktop"),
     }
 }
 
 /// a time, as %g has it: "800 ms", "1.5 s"
-fn ms(v: i32) -> String { if v >= 1000 { format!("{} s", v as f64 / 1000.0) } else { format!("{v} ms") } }
-fn steps(o: &[i32]) -> Vec<(i32, String)> { o.iter().map(|&v| (v, if v == 0 { "Off".into() } else { ms(v) })).collect() }
+fn ms(v: i32) -> String {
+    let digits = if v % 1000 == 0 { 0 } else if v % 100 == 0 { 1 } else if v % 10 == 0 { 2 } else { 3 };
+    if v >= 1000 { format!("{} s", number(v as f64 / 1000.0, digits)) } else { format!("{v} ms") }
+}
+fn steps(o: &[i32]) -> Vec<(i32, String)> { o.iter().map(|&v| (v, if v == 0 { tr!("Off").into() } else { ms(v) })).collect() }
 
 pub fn eink(ui: &Ui, b: &mut Blocks) -> String {
     let (e, apps) = (&ui.be.eink, &ui.be.apps.all);
-    add!(b, Head::new("Motion", "Scrolling, video, games"), Segments::new("Fluidity", fluid_sub(e.fluid), words(FLUID), e.fluid, |ui, v| ui.be.set_fluid(v)),
-        Head::new("Dithering", "For images and video"), Dither::new("Pattern", dither_sub(&e.dither), own(DITHER), e.dither.clone(), |ui, v| ui.be.set_dither(&v)));
+    add!(b, Head::new(tr!("Motion"), tr!("Scrolling, video, games")), Segments::new(tr!("Fluidity"), fluid_sub(e.fluid), words(FLUID), e.fluid, |ui, v| ui.be.set_fluid(v)),
+        Head::new(tr!("Dithering"), tr!("For images and video")), Dither::new(tr!("Pattern"), dither_sub(&e.dither), own(DITHER), e.dither.clone(), |ui, v| ui.be.set_dither(&v)));
     let on = e.reuse;
     if e.dither == "dizzy" || apps.iter().any(|a| a.dither.as_deref() == Some("dizzy")) {
-        add!(b, Toggle::new("Dots follow scrolling", "Dizzy: moved content keeps its dots instead of new ones (experimental)", on, move |ui| ui.be.set_reuse(!on)));
+        add!(b, Toggle::new(tr!("Dots follow scrolling"), tr!("Dizzy: moved content keeps its dots instead of new ones (experimental)"), on, move |ui| ui.be.set_reuse(!on)));
     }
     let (osk, soft, payback, hammer) = (e.debounce_osk, e.soft, e.payback, e.hammer);
-    add!(b, Head { summary: format!("After {} idle · Anti-ghosting {}", ms(e.idle), if payback { "on" } else { "off" }), ..Head::new("Refresh", "") },
-        Stepper::new("Idle before full refresh", "Clears ghosting after typing stops", steps(&[150, 250, 400, 600, 800, 1000, 1500, 2000]), e.idle, |ui, v| ui.be.set_idle(v)),
-        Stepper::new("Wait for animations to settle", "Paints a short transition once, not its first frame", steps(&[0, 40, 70, 100, 150]), e.debounce, |ui, v| ui.be.set_debounce(v)));
+    let ghosting = if payback { tr!("Anti-ghosting on") } else { tr!("Anti-ghosting off") };
+    add!(b, Head { summary: format!("{} · {ghosting}", tr!("After {time} idle", time = ms(e.idle))), ..Head::new(trc!("panel", "Refresh"), "") },
+        Stepper::new(tr!("Idle before full refresh"), tr!("Clears ghosting after typing stops"), steps(&[150, 250, 400, 600, 800, 1000, 1500, 2000]), e.idle, |ui, v| ui.be.set_idle(v)),
+        Stepper::new(tr!("Wait for animations to settle"), tr!("Paints a short transition once, not its first frame"), steps(&[0, 40, 70, 100, 150]), e.debounce, |ui, v| ui.be.set_debounce(v)));
     if e.debounce != 0 {
-        add!(b, Toggle::new("Also with the keyboard up", "Letters you type appear a little later", osk, move |ui| ui.be.set_debounce_osk(!osk)));
+        add!(b, Toggle::new(tr!("Also with the keyboard up"), tr!("Letters you type appear a little later"), osk, move |ui| ui.be.set_debounce_osk(!osk)));
     }
     let (pointer, boost, panel) = (e.pointer, e.boost, e.gpu_panel);
-    add!(b, Toggle::new("Soft refresh", "Changes settle into their greys without a black flash; faint traces can stay a little longer", soft, move |ui| ui.be.set_soft(!soft)),
-        Toggle::new("Anti-ghosting", "Predicts and cancels the ghosting fast paints leave", payback, move |ui| ui.be.set_payback(!payback)),
-        Toggle::new("Rail hammer", "Black and white get a little extra drive when they land: less ghosting while scrolling", hammer, move |ui| ui.be.set_hammer(!hammer)),
-        Head::new("Advanced", ""),
-        Segments::new("Colours to grey", if e.grey == "luma" { "The old formula: strong colours turn dark" } else { "Colours keep their lightness: green stays light, blue dark" },
+    add!(b, Toggle::new(tr!("Soft refresh"), tr!("Changes settle into their greys without a black flash; faint traces can stay a little longer"), soft, move |ui| ui.be.set_soft(!soft)),
+        Toggle::new(tr!("Anti-ghosting"), tr!("Predicts and cancels the ghosting fast paints leave"), payback, move |ui| ui.be.set_payback(!payback)),
+        Toggle::new(tr!("Rail hammer"), tr!("Black and white get a little extra drive when they land: less ghosting while scrolling"), hammer, move |ui| ui.be.set_hammer(!hammer)),
+        Head::new(tr!("Advanced"), ""),
+        Segments::new(tr!("Colours to grey"), if e.grey == "luma" { tr!("The old formula: strong colours turn dark") } else { tr!("Colours keep their lightness: green stays light, blue dark") },
             words(GREY), e.grey, |ui, v| ui.be.set_grey(v)),
-        Toggle::new("Mouse pointer", "Shows the pointer of a mouse or touchpad on the panel (the pen and touch hide it)", pointer, move |ui| ui.be.set_pointer(!pointer)),
-        Toggle::new("Full CPU speed while scrolling", "The CPU stays at its top clock while a scroll glides on: a little smoother (24 instead of 22 fps), more power",
+        Toggle::new(tr!("Mouse pointer"), tr!("Shows the pointer of a mouse or touchpad on the panel (the pen and touch hide it)"), pointer, move |ui| ui.be.set_pointer(!pointer)),
+        Toggle::new(tr!("Full CPU speed while scrolling"), tr!("The CPU stays at its top clock while a scroll glides on: a little smoother (24 instead of 22 fps), more power"),
             boost, move |ui| ui.be.set_boost(!boost)),
-        Segments::new("Next frame", match e.ahead.as_str() {
-            "run" => "Sway draws the next frame as soon as one arrives",
-            "off" => "Sway draws after the panel took its frame. Less GPU contention",
-            _ => "Sway draws so its frame lands just before the panel needs it",
+        Segments::new(tr!("Next frame"), match e.ahead.as_str() {
+            "run" => tr!("Sway draws the next frame as soon as one arrives"),
+            "off" => tr!("Sway draws after the panel took its frame. Less GPU contention"),
+            _ => tr!("Sway draws so its frame lands just before the panel needs it"),
         }, words(AHEAD), known(AHEAD, &e.ahead), |ui, v| ui.be.set_ahead(v)),
-        Head::new("Rendering", ""),
-        Toggle::new("Panel on the GPU", "Graphics chip draws the panel; less CPU", panel, move |ui| ui.be.set_gpu_panel(!panel)));
+        Head::new(tr!("Rendering"), ""),
+        Toggle::new(tr!("Panel on the GPU"), tr!("Graphics chip draws the panel; less CPU"), panel, move |ui| ui.be.set_gpu_panel(!panel)));
     let (armed, fell) = (e.armed(), !e.fallback.is_empty() && e.gpu_desk);
     let sub = if armed {
         let open: Vec<String> = e.closes.iter().map(|a| ui.be.apps.name(a)).collect();
-        "Tap again to restart. ".to_string() + &if open.is_empty() { "No apps open".into() } else { format!("Closes {}", open.join(", ")) }
+        if open.is_empty() { tr!("Tap again to restart. No apps open").into() } else { tr!("Tap again to restart. Closes {apps}", apps = open.join(", ")) }
     } else if fell {
-        format!("On the CPU since a GPU crash at {}. Back on the GPU after a reboot", e.fallback)
+        tr!("On the CPU since a GPU crash at {time}. Back on the GPU after a reboot", time = e.fallback)
     } else {
-        "Apps use the graphics chip. Restarts the desktop".into()
+        tr!("Apps use the graphics chip. Restarts the desktop").into()
     };
     let n = apps.iter().filter(|a| a.render != "gpu").count();
-    add!(b, Toggle { armed, sub_ink: !armed && fell, ..Toggle::new("Desktop on the GPU", sub, e.gpu_desk, |ui| ui.be.tap_gpu_desk()) },
-        Item::new("Apps' drawing", if n > 0 { format!("{n} app{} not on the plain GPU", if n == 1 { "" } else { "s" }) } else { "All on the GPU".into() }).goes("render-apps"));
-    "E-ink".into()
+    add!(b, Toggle { armed, sub_ink: !armed && fell, ..Toggle::new(tr!("Desktop on the GPU"), sub, e.gpu_desk, |ui| ui.be.tap_gpu_desk()) },
+        Item::new(tr!("Apps' drawing"), if n > 0 { trn!(n, "{n} app not on the plain GPU", "{n} apps not on the plain GPU") } else { tr!("All on the GPU").into() }).goes("render-apps"));
+    tr!("E-ink").into()
 }
 
 fn render(label: &str, a: &App) -> Segments {
@@ -104,14 +109,15 @@ fn render(label: &str, a: &App) -> Segments {
 }
 
 pub fn drawing(ui: &Ui, b: &mut Blocks) -> String {
-    add!(b, Note(RENDER_NOTE.into()));
+    add!(b, Note(tr(RENDER_NOTE).into()));
     for a in ui.be.apps.all.iter().filter(|a| a.desk) {
         add!(b, render(&a.name, a));
     }
-    "Drawing".into()
+    tr!("Drawing").into()
 }
 
-struct Source { label: &'static str, icon: &'static str, means: &'static str, updates: &'static str, removable: bool }
+/// how: its line's end in App sources
+struct Source { label: &'static str, icon: &'static str, means: &'static str, updates: &'static str, how: &'static str, removable: bool }
 
 const SOURCES: [From; 5] = [From::Core, From::System, From::Package, From::Flatpak, From::Android];
 
@@ -122,70 +128,70 @@ fn sources() -> Vec<Source> {
 }
 
 fn source(f: From) -> Source {
-    let s = |label, icon, means, updates| Source { label, icon, means, updates, removable: f != From::Core };
+    let s = |label, icon, means, updates, how| Source { label, icon, means, updates, how, removable: f != From::Core };
     match f {
-        From::Core => s("Core", "lock", "Runs the tablet", "With the system"),
-        From::System => s("System", "inventory_2", "Comes with GlassineOS", "With the system"),
-        From::Package => s("Package", "package_2", "Added by you from Packages or a pack", "Packages › Updates"),
-        From::Flatpak => s("Flatpak", "storefront", "From Software (Flathub)", "In Software"),
-        From::Android => s("Android", "android", "Inside Android apps (Waydroid)", "In Android"),
+        From::Core => s(m!("Core"), "lock", m!("Runs the tablet"), m!("With the system"), m!("can’t be removed")),
+        From::System => s(m!("System"), "inventory_2", m!("Comes with GlassineOS"), m!("With the system"), m!("updates with the system")),
+        From::Package => s(m!("Package"), "package_2", m!("Added by you from Packages or a pack"), m!("Packages › Updates"), m!("updates packages › updates")),
+        From::Flatpak => s("Flatpak", "storefront", m!("From Software (Flathub)"), m!("In Software"), m!("updates in software")),
+        From::Android => s("Android", "android", m!("Inside Android apps (Waydroid)"), m!("In Android"), m!("updates in android")),
     }
 }
 
 pub fn origins(b: &mut Blocks) -> String {
     for s in sources() {
-        let how = if s.removable { format!("updates {}", s.updates.to_lowercase()) } else { "can’t be removed".into() };
-        add!(b, Item::new(s.label, format!("{} · {how}", s.means)).icon(s.icon));
+        add!(b, Item::new(tr(s.label), format!("{} · {}", tr(s.means), tr(s.how))).icon(s.icon));
     }
-    "App sources".into()
+    tr!("App sources").into()
 }
 
 pub fn apps(ui: &mut Ui, b: &mut Blocks) -> String {
     let a = &ui.be.apps;
     let sub = match a.updates.as_str() {
-        "notify" if a.pending == 1 => "1 app has an update. Update them in your app store".into(),
-        "notify" if a.pending > 0 => format!("{} apps have an update. Update them in your app store", a.pending),
-        "notify" => "Nothing installs by itself; the apps with an update are listed here".into(),
-        "off" => "Flatpak apps stay as they are until you update them".into(),
-        _ => "Flatpak apps for everyone update on their own, about once a day while online".to_string(),
+        "notify" if a.pending > 0 => trn!(a.pending, "{n} app has an update. Update them in your app store", "{n} apps have an update. Update them in your app store"),
+        "notify" => tr!("Nothing installs by itself; the apps with an update are listed here").into(),
+        "off" => tr!("Flatpak apps stay as they are until you update them").into(),
+        _ => tr!("Flatpak apps for everyone update on their own, about once a day while online").to_string(),
     };
-    add!(b, Item { sum: Some("Packages".into()), ..Item::new("Packages", "Alpine packages, also software without a store page").icon("deployed_code").goes("packages") });
+    add!(b, Item { sum: Some(tr!("Packages").into()), ..Item::new(tr!("Packages"), tr!("Alpine packages, also software without a store page")).icon("deployed_code").goes("packages") });
     if crate::device::device().flatpak {
-        add!(b, Segments::new("Flatpak updates", sub, words(UPDATES), known(UPDATES, &a.updates), |ui, v| ui.be.set_updates(v)));
+        add!(b, Segments::new(tr!("Flatpak updates"), sub, words(UPDATES), known(UPDATES, &a.updates), |ui, v| ui.be.set_updates(v)));
     }
-    add!(b, Item::new("Where apps come from", sources().iter().map(|s| s.label).collect::<Vec<_>>().join(" · ")).icon("help").goes("origins"));
+    add!(b, Item::new(tr!("Where apps come from"), sources().iter().map(|s| tr(s.label)).collect::<Vec<_>>().join(" · ")).icon("help").goes("origins"));
     let shown: Vec<App> = a.all.iter().filter(|a| !a.removed).cloned().collect();
     let n = shown.len();
     let (custom, rest): (Vec<App>, Vec<App>) = shown.into_iter().partition(|a| a.changes() > 0);
-    for (l, head, aside) in [(custom, "Customised", String::new()), (rest, "All apps", format!("{n} installed"))] {
+    for (l, head, aside) in [(custom, tr!("Customised"), String::new()), (rest, tr!("All apps"), trn!(n, "{n} installed", "{n} installed"))] {
         if !l.is_empty() {
             add!(b, Head { list: true, ..Head::new(head, aside) });
         }
         for a in l {
             let org = ui.be.origin(&a);
             let s = source(org.from);
-            let mut sub = match a.changes() { 0 => "Follows the defaults".into(), 1 => "1 setting changed".into(), n => format!("{n} settings changed") };
+            let mut sub = match a.changes() { 0 => tr!("Follows the defaults").into(), n => trn!(n, "{n} setting changed", "{n} settings changed") };
             if ui.be.packages.newer.iter().any(|n| n.0 == org.id) {
-                sub = format!("Newer than the system · {sub}");
+                sub = format!("{} · {sub}", tr!("Newer than the system"));
             }
             if ui.view.cw < 380.0 {
-                sub = format!("{} · {sub}", s.label);
+                sub = format!("{} · {sub}", tr(s.label));
             }
             let id = a.id.clone();
-            add!(b, Item { frame: true, badge: Some((s.label, s.icon)), ..Item::new(a.name, sub).icon(a.icon).opens(move |ui| { ui.app = id.clone(); ui.go("app") }) });
+            add!(b, Item { frame: true, badge: Some((tr(s.label), s.icon)), ..Item::new(a.name, sub).icon(a.icon).opens(move |ui| { ui.app = id.clone(); ui.go("app") }) });
         }
     }
     if ui.be.apps.all.is_empty() {
-        add!(b, Note("No apps found.".into()));
+        add!(b, Note(tr!("No apps found.").into()));
     }
-    "Apps".into()
+    tr!("Apps").into()
 }
+
+fn follows(on: bool, value: &str) -> String { if on { tr!("Default is {value}", value = value) } else { tr!("Follows the default: {value}", value = value) } }
 
 /// An "Own ..." switch: on shows the control, still at the default; off puts the default back.
 fn own_switch(ui: &Ui, a: &App, label: &str, default: &str, key: &'static str, differs: bool, off: fn(&mut Ui, &str)) -> (bool, Toggle) {
     let k = (a.id.clone(), key);
     let on = differs || ui.own.contains(&k);
-    (on, Toggle::new(label, format!("{}{default}", if on { "Default is " } else { "Follows the default: " }), on, move |ui| {
+    (on, Toggle::new(label, follows(on, default), on, move |ui| {
         if on {
             ui.own.remove(&k);
             off(ui, &k.0);
@@ -200,41 +206,46 @@ fn app_eink(ui: &Ui, b: &mut Blocks, a: &App) {
     let id = || a.id.clone();
     let (gd, gf) = (ui.be.eink.dither.clone(), ui.be.eink.fluid);
     let (default, dither, gname) = (name(FLUID, gf), a.dither.as_deref(), name(DITHER, &gd));
-    let is = |v: Option<&str>| v.map_or("off".to_string(), |v| format!("on · {v}"));
-    add!(b, Head { as_row: format!("Own fluidity {} · Own dithering {}", is(a.fluid.map(|f| name(FLUID, f))), is(dither.map(|d| name(DITHER, d)))), ..Head::new("E-ink", "") });
+    let own_fluid = a.fluid.map_or(tr!("Own fluidity off").into(), |f| tr!("Own fluidity on · {value}", value = tr(name(FLUID, f))));
+    let own_dither = dither.map_or(tr!("Own dithering off").into(), |d| tr!("Own dithering on · {value}", value = tr(name(DITHER, d))));
+    add!(b, Head { as_row: format!("{own_fluid} · {own_dither}"), ..Head::new(tr!("E-ink"), "") });
     // on starts as a copy of the default
-    let follows = |on: bool, d: &str| format!("{}{d}", if on { "Default is " } else { "Follows the default: " });
     let (i, on) = (id(), a.fluid.is_some());
-    add!(b, Toggle::new("Own fluidity", follows(on, default), on, move |ui| ui.be.set_app_fluid(&i, (!on).then_some(gf))));
+    add!(b, Toggle::new(tr!("Own fluidity"), follows(on, tr(default)), on, move |ui| ui.be.set_app_fluid(&i, (!on).then_some(gf))));
     if let Some(f) = a.fluid {
         let i = id();
-        add!(b, Segments::new("Fluidity", fluid_sub(f), words(FLUID), f, move |ui, v| ui.be.set_app_fluid(&i, Some(v))));
+        add!(b, Segments::new(tr!("Fluidity"), fluid_sub(f), words(FLUID), f, move |ui, v| ui.be.set_app_fluid(&i, Some(v))));
     }
     // (where the default is off, a copy of it would change nothing)
     let (i, on) = (id(), dither.is_some());
-    add!(b, Toggle::new("Own dithering", follows(on, gname), on, move |ui| {
+    add!(b, Toggle::new(tr!("Own dithering"), follows(on, tr(gname)), on, move |ui| {
         let d = if gd == "off" { "blue" } else { gd.as_str() };
         ui.be.set_app_dither(&i, (!on).then_some(d));
     }));
     if let Some(d) = dither {
         let i = id();
-        add!(b, Dither::new("Pattern", dither_sub(d), own(DITHER), d.into(), move |ui, v| ui.be.set_app_dither(&i, Some(&v))));
+        add!(b, Dither::new(tr!("Pattern"), dither_sub(d), own(DITHER), d.into(), move |ui, v| ui.be.set_app_dither(&i, Some(&v))));
     }
     let i = id();
     let calm = a.fluid.unwrap_or(gf) == "calm" && a.content == "moving";
-    add!(b, Segments::new("Content", match a.content {
-        "pages" => "For readers. A new page is not motion: one full-quality refresh, a full flash every 6th page. Only real scrolling uses Fluidity",
-        "moving" => "For games and video. Every change is motion, even slow ones with no finger down. Sharpens once the app pauses",
-        _ => "What counts as motion: scrolling, dragging and fast changes. Everything else gets one full-quality refresh",
+    add!(b, Segments::new(tr!("Content"), match a.content {
+        "pages" => tr!("For readers. A new page is not motion: one full-quality refresh, a full flash every 6th page. Only real scrolling uses Fluidity"),
+        "moving" => tr!("For games and video. Every change is motion, even slow ones with no finger down. Sharpens once the app pauses"),
+        _ => tr!("What counts as motion: scrolling, dragging and fast changes. Everything else gets one full-quality refresh"),
     }, words(CONTENT), a.content, move |ui, v| ui.be.set_app_content(&i, v)),
-        Note("Fluidity says how motion is drawn. Content says what counts as motion.".to_string()
-            + if calm { " With Calm, motion is drawn in full quality anyway, so Moving changes little." } else { "" }));
+        Note({
+            let mut note = tr!("Fluidity says how motion is drawn. Content says what counts as motion.").to_string();
+            if calm {
+                note = note + " " + tr!("With Calm, motion is drawn in full quality anyway, so Moving changes little.");
+            }
+            note
+        }));
 }
 
 pub fn app(ui: &mut Ui, b: &mut Blocks) -> String {
     let Some(a) = ui.be.apps.get(&ui.app).cloned() else {
-        add!(b, Note("This app has been removed.".into()));
-        return "Apps".into();
+        add!(b, Note(tr!("This app has been removed.").into()));
+        return tr!("Apps").into();
     };
     let org = ui.be.origin(&a);
     let id = || a.id.clone();
@@ -244,55 +255,56 @@ pub fn app(ui: &mut Ui, b: &mut Blocks) -> String {
         app_eink(ui, b, &a);
     }
     if a.desk {
-        let (on, sw) = own_switch(ui, &a, "Own rendering", "GPU", "render", a.render != "gpu", |ui, id| ui.be.set_app_render(id, "gpu"));
+        let (on, sw) = own_switch(ui, &a, tr!("Own rendering"), tr!("GPU"), "render", a.render != "gpu", |ui, id| ui.be.set_app_render(id, "gpu"));
         if d.gpu {
-            add!(b, Head::new("Rendering", ""), sw);
+            add!(b, Head::new(tr!("Rendering"), ""), sw);
             if on {
-                add!(b, render("Draws with", &a));
+                add!(b, render(tr!("Draws with"), &a));
             }
-            add!(b, Note(RENDER_NOTE.into()));
+            add!(b, Note(tr(RENDER_NOTE).into()));
         }
         let (i, m) = (id(), a.immersive);
-        add!(b, Head::new("Window", ""),
-            Segments::new("Opens", if m { "Its windows open over the whole screen, the top bar too; its dialogs stay as they are" } else { "Its windows open in a tile of the screen, under the top bar" },
-                vec![(false, "Tiled".into()), (true, "Immersive".into())], m, move |ui, v| ui.be.set_app_mode(&i, v)));
+        add!(b, Head::new(tr!("Window"), ""),
+            Segments::new(tr!("Opens"), if m { tr!("Its windows open over the whole screen, the top bar too; its dialogs stay as they are") } else { tr!("Its windows open in a tile of the screen, under the top bar") },
+                vec![(false, tr!("Tiled").into()), (true, tr!("Immersive").into())], m, move |ui, v| ui.be.set_app_mode(&i, v)));
     }
     if !a.proc.is_empty() {
-        let (on, sw) = own_switch(ui, &a, "Own freezing", "Auto", "freeze", a.freeze != "auto", |ui, id| ui.be.set_app_freeze(id, "auto"));
-        add!(b, Head::new("Background", ""), sw);
+        let (on, sw) = own_switch(ui, &a, tr!("Own freezing"), tr!("Auto"), "freeze", a.freeze != "auto", |ui, id| ui.be.set_app_freeze(id, "auto"));
+        add!(b, Head::new(tr!("Background"), ""), sw);
         if on {
             let i = id();
-            add!(b, Segments::new("Freeze in background", match a.freeze.as_str() {
-                "off" => "Keeps running on other screens",
-                "always" => "Frozen as soon as its screen is hidden. Thawed when you return",
-                _ => "Frozen when idle on another screen, but not while it plays audio",
+            add!(b, Segments::new(tr!("Freeze in background"), match a.freeze.as_str() {
+                "off" => tr!("Keeps running on other screens"),
+                "always" => tr!("Frozen as soon as its screen is hidden. Thawed when you return"),
+                _ => tr!("Frozen when idle on another screen, but not while it plays audio"),
             }, words(FREEZE), known(FREEZE, &a.freeze), move |ui, v| ui.be.set_app_freeze(&i, v)));
         }
     }
     if a.desk {
         let (s, i, fav) = (source(org.from), id(), a.fav);
-        add!(b, Head::new("Home", ""), Toggle::new("Favourite", "Listed under Favourite apps on Home", fav, move |ui| ui.be.set_fav(&i, !fav)));
+        add!(b, Head::new(tr!("Home"), ""), Toggle::new(tr!("Favourite"), tr!("Listed under Favourite apps on Home"), fav, move |ui| ui.be.set_fav(&i, !fav)));
         let i = id();
-        add!(b, Item::new("Reset to defaults", "Clear every setting for this app").button_if("Reset", (a.changes() > 0 || fav).then(|| act(move |ui| {
+        add!(b, Item::new(tr!("Reset to defaults"), tr!("Clear every setting for this app")).button_if(tr!("Reset"), (a.changes() > 0 || fav).then(|| act(move |ui| {
             ui.be.reset_app(&i);
             if fav {
                 ui.be.set_fav(&i, false);
             }
             ui.own.retain(|k| k.0 != i);
         }))));
-        add!(b, Head { summary: format!("{} · {}{}", s.label, org.id, if a.removed { " · removed" } else { "" }), ..Head::new("Source", "") },
-            Kv::new("Comes from", format!("{} · {}", s.label, s.means)), Kv::new(if matches!(org.from, From::Flatpak | From::Android) { "App id" } else { "Package" }, org.id));
+        let removed = if a.removed { format!(" · {}", tr!("removed")) } else { String::new() };
+        add!(b, Head { summary: format!("{} · {}{removed}", tr(s.label), org.id), ..Head::new(tr!("Source"), "") },
+            Kv::new(tr!("Comes from"), format!("{} · {}", tr(s.label), tr(s.means))), Kv::new(if matches!(org.from, From::Flatpak | From::Android) { tr!("App id") } else { tr!("Package") }, org.id));
         if let Some(p) = org.pack {
-            add!(b, Kv::new("Pack", p));
+            add!(b, Kv::new(tr!("Pack"), p));
         }
-        add!(b, Kv::new("Updates", s.updates));
-        let label = format!("Remove {}", a.name);
+        add!(b, Kv::new(tr!("Updates"), tr(s.updates)));
+        let label = tr!("Remove {name}", name = a.name);
         if a.removed {
-            add!(b, Kv::new("Status", "Removed"));
+            add!(b, Kv::new(tr!("Status"), tr!("Removed")));
         } else if s.removable {
-            add!(b, packages::button(ui, label, "Shows what goes with it before anything changes", "Remove", packages::ask(Op::Uninstall, &a.id, Then::Nothing)));
+            add!(b, packages::button(ui, label, tr!("Shows what goes with it before anything changes"), tr!("Remove"), packages::ask(Op::Uninstall, &a.id, Then::Nothing)));
         } else {
-            add!(b, Item::new(label, "Runs the tablet; can’t be removed").button_if("Remove", None));
+            add!(b, Item::new(label, tr!("Runs the tablet; can’t be removed")).button_if(tr!("Remove"), None));
         }
     }
     a.name

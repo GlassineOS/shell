@@ -6,3 +6,20 @@ Bluetooth
 Flatpak
 Flathub
 GlassineOS
+# e-ink, apps, appearance, pen, gestures, system
+~^(Firefox ESR|KOReader|Terminal|Stellarium|Marble|Software|Notes|SAGA|Gnumeric|WordQuiz|Files|Calendar|Mail|Chess|OpenMW|Transit)$
+~^(Books|Downloads|\.cache|Music|Maps|koreader|glassine)$
+~· (foot|firefox|koreader|stellarium|gnumeric)$
+com.example.transit
+org.openmw.OpenMW
+Android
+Optoma HD146X
+the device · 10.3″ e-ink
+6.12.8-glassine
+glassine-ml 2026.09.28
+Autograph
+White
+Editorial
+Stationery
+Scrapbook
+~\b\d+\s?ms\b

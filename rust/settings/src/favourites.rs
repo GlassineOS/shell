@@ -3,6 +3,7 @@
 //! file of Home's. Settings changes that value only, holding Home's own lock, and leaves a file it
 //! can't read, or one of a newer Home, alone.
 use crate::sys::{home, why};
+use glassine_text::tr;
 use std::io::Write;
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
@@ -18,18 +19,17 @@ fn file() -> PathBuf {
 }
 
 fn parse(text: &str) -> Result<(DocumentMut, Vec<String>), String> {
-    let not = |why: String| format!("Home's layout file {why}; not changing it");
-    let d: DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| not(format!("can't be read ({})", e.message())))?;
+    let d: DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| tr!("Home's layout file can't be read ({why}); not changing it", why = e.message()))?;
     match d.get("version").and_then(|v| v.as_integer()) {
-        Some(v) if v > VERSION => return Err(not(format!("was written by a newer Home (version {v})"))),
+        Some(v) if v > VERSION => return Err(tr!("Home's layout file was written by a newer Home (version {version}); not changing it", version = v)),
         Some(1..) => {}
-        _ => return Err(not("has no version".into())),
+        _ => return Err(tr!("Home's layout file has no version; not changing it").into()),
     }
     let favs = match d.get("favourites") {
         None => Some(Vec::new()),
         Some(f) => f.as_array().and_then(|a| a.iter().map(|x| x.as_str().map(String::from)).collect()),
     };
-    favs.map(|f| (d, f)).ok_or_else(|| not("has a favourites that is not a list of apps".into()))
+    favs.map(|f| (d, f)).ok_or_else(|| tr!("Home's layout file has a favourites that is not a list of apps; not changing it").into())
 }
 
 /// the shell's list from before Home had one; Home takes it over once
@@ -51,7 +51,7 @@ fn change(text: Option<&str>, app: &str, on: bool) -> Result<(String, Vec<String
     let (mut d, mut favs) = match text {
         Some(t) => parse(t)?,
         // (version 1 has only this: Home lays the rest out)
-        None => ("version = 1\n".parse().map_err(|_| "no document")?, old()),
+        None => ("version = 1\n".parse().map_err(|_| tr!("no document"))?, old()),
     };
     favs.retain(|f| f != app);
     if on {
@@ -71,7 +71,7 @@ pub fn set(app: &str, on: bool) -> Result<Vec<String>, String> { set_in(&file(),
 
 fn set_in(path: &Path, app: &str, on: bool) -> Result<Vec<String>, String> {
     let io = |e: std::io::Error| format!("{}: {}", path.display(), why(&e));
-    let dir = path.parent().ok_or("no folder")?;
+    let dir = path.parent().ok_or(tr!("no folder"))?;
     std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir).map_err(io)?;
     let lock = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).mode(0o600).custom_flags(libc::O_NOFOLLOW)
         .open(path.with_extension("conf.lock")).map_err(io)?;
