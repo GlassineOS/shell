@@ -27,7 +27,7 @@ def prepare(prog):
     os.makedirs("/usr/share/glassine/setup", exist_ok=True)
     os.makedirs("/etc/glassine", exist_ok=True)
     subprocess.run(["cp", R + "/usr/share/glassine/setup/packs.conf", "/usr/share/glassine/setup/"], check=True)
-    subprocess.run(["install", "-m755", R + "/usr/sbin/glassine-setup-apply", "/usr/sbin/"], check=True)
+    subprocess.run(["install", "-m755", os.path.dirname(prog) + "/glassine-setup-apply", "/usr/sbin/"], check=True)
     script("/usr/bin/doas", '#!/bin/sh\n[ "$1" = -n ] && shift\nexec "$@"\n')
     script("/usr/bin/nmcli", NMCLI)
     script("/tmp/fake", '#!/bin/sh\necho "$@" >> /tmp/fake.log\n')

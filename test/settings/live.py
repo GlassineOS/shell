@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""live.py OUT PROGRAM measure|flow|hand|bt|acc|start|setup|fraction WxH SCALE: both Settings in a headless sway.
+"""live.py OUT PROGRAM measure|flow|hand|bt|acc|start|setup|fraction WxH SCALE: Settings in a headless sway.
 measure: time from start to the first picture, pictures drawn while starting, memory with the page open.
-flow: the same taps and keys in both, a screenshot after each step, compared.
-hand: the Rust one alone: writing in the pen's area, and copying.
-bt: the Rust one on a small reader's light and radio, pairing with bluez.py's devices.
-acc: the Rust one adds an account of pim.py's, typed with im.c's input method and with keys.
-start: the Rust one's command line: page names, one window at a time, coming forward; and following the theme.
+flow: taps and keys, a screenshot after each step.
+hand: writing in the pen's area, and copying.
+bt: a small reader's light and radio, pairing with bluez.py's devices.
+acc: an account is added, at pim.py's, typed with im.c's input method and with keys.
+start: the command line: page names, one window at a time, coming forward; and following the theme.
 setup: the first-run setup, from nothing to the desktop account (first_run.py)."""
 import json
 import os
@@ -24,8 +24,8 @@ os.makedirs(run, mode=0o700, exist_ok=True)
 for f in os.listdir(run):
     if f.startswith(("wayland", "sway")):
         os.unlink(run + "/" + f)
-PY, RS = ["python3", "/src/rootfs/usr/bin/glassine-settings"], [prog]
-env = dict(os.environ, WLR_BACKENDS="headless", WLR_RENDERER="pixman", WLR_LIBINPUT_NO_DEVICES="1", PYTHONPYCACHEPREFIX=out + "/pyc")
+RS = [prog]
+env = dict(os.environ, WLR_BACKENDS="headless", WLR_RENDERER="pixman", WLR_LIBINPUT_NO_DEVICES="1")
 conf = run + "/config"
 open(conf, "w").write("output HEADLESS-1 mode %s scale %s\ndefault_border none\noutput * bg #ffffff solid_color\n" % (mode, scale))
 sway = subprocess.Popen(["sway", "-c", conf], env=env, stdout=subprocess.DEVNULL, stderr=open(run + "/sway.log", "w"))
@@ -81,7 +81,7 @@ def memory(cmd):
 res = {}
 try:
     if what == "measure":
-        for name, cmd in (("python", PY + ["--demo"]), ("rust", RS + ["--demo"])):
+        for name, cmd in (("settings", RS + ["--demo"]),):
             page = cmd[:-1] + ["wifi", cmd[-1]]
             start_time(page)                                    # fills the caches
             t = [start_time(page) for _ in range(5)]
@@ -403,50 +403,44 @@ try:
         real = [("open", None), ("known", lambda: tap(200, 262)), ("back", lambda: tap(80, 58)), ("new", lambda: tap(200, 410)), ("typed", lambda: keys("sample sample")),
                 ("enter", lambda: keys("-k", "Return"))]
         bad = 0
-        env["PATH"] = "/src/test/rust-settings/bin:" + env["PATH"]
+        env["PATH"] = "/src/test/settings/bin:" + env["PATH"]
         # a device with everything: the Rust one has no tab for what isn't there
         for f, v in (("backlight/onyx_bl_br/brightness", 0), ("rfkill/rfkill0/name", "hci0")):
             os.makedirs(os.path.dirname(run + "/sys/class/" + f), exist_ok=True)
             open(run + "/sys/class/" + f, "w").write("%s\n" % v)
         env["GLASSINE_SYSFS"] = run + "/sys"
         for back, steps in (("demo", demo), ("nmcli", real)):
-            shots = {}
-            if back == "nmcli":                                 # the scan's minute is on the page: the same for both
-                time.sleep(max(0, 60 - time.time() % 60) if time.time() % 60 > 30 else 0)
-            for name, cmd in (("py", PY), ("rs", RS)):
-                # a keyboard that stays: wtype's own comes and goes with each call
-                kbd = subprocess.Popen(["wtype", "-s", "90000", "-k", "Escape"], env=env)
-                log = "%s/nmcli-%s.log" % (run, name)
-                open(log, "w").close()
-                p = subprocess.Popen(cmd + ["wifi"] + (["--demo"] if back == "demo" else []), env=dict(env, NMCLI_LOG=log),
-                                     stderr=open("%s/%s-%s.err" % (out, back, name), "w"), stdout=subprocess.DEVNULL)
-                time.sleep(2.2)
-                for st, fn in steps:
-                    if fn:
-                        fn()
-                        time.sleep(.7 if back == "demo" else 1.3)
-                    f = "%s/%s-%s-%s.png" % (out, back, st, name)
-                    subprocess.run(["grim", f], env=env, check=True)
-                    shots[st, name] = f
-                stop(kbd)
-                for _ in range(3):                              # the keyboard goes away with its key down
-                    keys("-P", "BackSpace")
-                    time.sleep(.15)
-                if p.poll() is not None:
-                    bad += 1
-                    print("FAIL %s %s: it ended when a keyboard went away" % (back, name))
-                stop(p)
+            # a keyboard that stays: wtype's own comes and goes with each call
+            kbd = subprocess.Popen(["wtype", "-s", "90000", "-k", "Escape"], env=env)
+            log = run + "/nmcli.log"
+            open(log, "w").close()
+            p = subprocess.Popen(RS + ["wifi"] + (["--demo"] if back == "demo" else []), env=dict(env, NMCLI_LOG=log),
+                                 stderr=open("%s/%s.err" % (out, back), "w"), stdout=subprocess.DEVNULL)
+            time.sleep(2.2)
             last = None
-            for st, _ in steps:
-                a, b = (np.frombuffer(cairo.ImageSurface.create_from_png(shots[st, n]).get_data(), np.uint8).astype(int) for n in ("py", "rs"))
-                d = np.abs(a - b)
-                n, still = int((d > 0).sum()), last is not None and (last.shape == b.shape) and not (last != b).any()
-                last = b
-                bad += n > 0 or still
-                print("%s %s %s: %d values differ, by up to %d%s" % ("FAIL" if n or still else "ok  ", back, st, n, d.max(), "; the step changed nothing" if still else ""))
-        l = [sorted(open("%s/nmcli-%s.log" % (run, n)).read().splitlines()) for n in ("py", "rs")]
-        print("ok   the same nmcli calls (%d)" % len(l[0]) if l[0] == l[1] else "FAIL nmcli calls:\n%s\n%s" % tuple(l))
-        sys.exit(1 if bad or l[0] != l[1] else 0)
+            for st, fn in steps:
+                if fn:
+                    fn()
+                    time.sleep(.7 if back == "demo" else 1.3)
+                f = "%s/%s-%s.png" % (out, back, st)
+                subprocess.run(["grim", f], env=env, check=True)
+                now = np.frombuffer(cairo.ImageSurface.create_from_png(f).get_data(), np.uint8).copy()
+                still = last is not None and not (last != now).any()
+                last = now
+                bad += still
+                print("%s %s %s: the page %s" % ("FAIL" if still else "ok  ", back, st, "stays as it was" if still else "follows"))
+            stop(kbd)
+            for _ in range(3):                              # the keyboard goes away with its key down
+                keys("-P", "BackSpace")
+                time.sleep(.15)
+            if p.poll() is not None:
+                bad += 1
+                print("FAIL %s: it ended when a keyboard went away" % back)
+            stop(p)
+        did = [l for l in open(log).read().splitlines() if l.startswith("dev wifi connect")]
+        good = did == ["dev wifi connect Grüße aus dem Café password sample sample"]
+        print("%s nmcli is asked to connect once, with the password typed: %s" % ("ok  " if good else "FAIL", did))
+        sys.exit(1 if bad or not good else 0)
 finally:
     if what not in ("measure", "fraction"):
         ptr.kill()

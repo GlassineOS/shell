@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! For the tests: Settings used by hand. A page is drawn, a text on it is found and tapped where it
-//! is, as the window does it. `drive` is the same for a test in another language (test/rust-settings/real_pim.py).
+//! is, as the window does it. `drive` is the same for a test in another language (test/accounts/accounts.py).
 use crate::backend::Backend;
 use crate::blocks::{Hit, Rect, Tap};
 use crate::ui::Ui;
@@ -88,7 +88,7 @@ impl Finger {
 
 /// One command a line from stdin, the page after it as a line of JSON on stdout.
 #[test]
-#[ignore = "run by test/rust-settings/real_pim.py"]
+#[ignore = "run by test/accounts/accounts.py"]
 fn drive() {
     let mut f = Finger::on(false);
     for line in std::io::stdin().lines() {

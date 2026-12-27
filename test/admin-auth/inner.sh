@@ -8,8 +8,7 @@ echo 'kid:kidpass' | chpasswd -c sha512; echo 'anna:annapass' | chpasswd -c sha5
 passwd -l ben >/dev/null 2>&1
 mkdir -p /usr/lib/glassine /usr/share/zoneinfo/Europe /tmp/stub; : > /usr/share/zoneinfo/Europe/Berlin
 cp $O/usr/lib/glassine/admin-auth.sh /usr/lib/glassine/
-cp $O/usr/sbin/glassine-checkpass $O/usr/sbin/glassine-settings-root $O/usr/sbin/glassine-power-root /usr/sbin/
-[ ! -e /b/glassine-checkpass ] || cp /b/glassine-checkpass /usr/sbin/
+cp /b/glassine-checkpass $O/usr/sbin/glassine-settings-root $O/usr/sbin/glassine-power-root /usr/sbin/
 chmod +x /usr/sbin/glassine-checkpass /usr/sbin/glassine-settings-root /usr/sbin/glassine-power-root
 printf '#!/bin/sh\necho "$*" >> /tmp/ran\n' > /usr/sbin/glassine; chmod +x /usr/sbin/glassine
 for b in glassine-slot glassine-reboot-clean flatpak; do cp /usr/sbin/glassine /usr/sbin/$b; done

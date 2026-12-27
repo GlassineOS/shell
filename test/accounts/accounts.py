@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""The Accounts page (spec 014) of the Rust Settings against the real account service: GlassineOS/pim's
+"""The Accounts page (spec 014) against the real account service: GlassineOS/pim's
 daemon on this session bus and its test calendar servers (Radicale behind an HTTPS front) on 127.0.0.1.
 A person's taps and typing go into the program's own test driver (rust/settings/src/finger.rs), which
 draws each page, finds a text on it and taps there; at the end the program itself is run.
-    python3 real_pim.py DRIVER PROGRAM PIM OUT PART      (in real_pim.sh's container, inside a session bus)
+    python3 accounts.py DRIVER PROGRAM PIM OUT PART      (in test.sh's container, inside a session bus)
 PART: account | versions | flow | gone. Exit 1 on a failed check."""
 import json
 import os
@@ -15,6 +15,7 @@ import time
 
 DRIVER, PROGRAM, PIM, OUT, PART = sys.argv[1:6]
 sys.path[:0] = [PIM + "/src", PIM + "/test"]
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../settings"))
 import driver  # noqa: E402
 from driver import pump  # noqa: E402
 from gi.repository import Gio, GLib  # noqa: E402

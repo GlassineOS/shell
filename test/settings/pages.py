@@ -1,30 +1,24 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""compare.py OUT PROGRAM TOPIC[,TOPIC...] VOICE...: draws the pages of the topics (or single pictures, or "all") with the
-Python Settings and with the Rust one (PROGRAM), at the same sizes, and compares every pixel and what
---markers says of the layout. One line
-per picture that differs, and OUT keeps both of them. SHARD=I/N does every Nth picture only. The colour scheme has the same shapes as the
-greys, so it gets fewer windows."""
+"""pages.py PROGRAM TOPIC[,TOPIC...] VOICE...: draws the pages of the topics (or single pictures, "all", or
+"setup": the first-run setup's steps) in every state, at every window size. Each has to come out at its
+size with something on it; a page also says how it was laid out, with rows on it.
+SHARD=I/N does every Nth picture only; EVERY=1 every page at every size in every voice."""
 import json
 import os
 import subprocess
 import sys
+import tempfile
 
 import cairo
 import numpy as np
 
-sys.dont_write_bytecode = True
 os.environ["GLASSINE_KEYS_CONF"] = "/src/rootfs/usr/share/glassine/sway/keys.conf"
-sys.path[:0] = ["/src/rootfs/usr/lib/glassine"]
-out, prog, topics, voices = sys.argv[1], sys.argv[2], sys.argv[3].split(","), sys.argv[4:]
-# the first-run setup is a topic by itself, not in "all": it needs GTK 3 where Settings needs 4
+prog, topics, voices = sys.argv[1], sys.argv[2].split(","), sys.argv[3:]
+# the setup is a topic by itself, not in "all"
 SETUP = topics[0].startswith("setup")
-if SETUP:
-    from setup import app, backend  # noqa: E402
-else:
-    from settings import app, backend  # noqa: E402
 prog = [prog, "setup"] if SETUP else [prog]
-os.makedirs(out, exist_ok=True)
+out = tempfile.mkdtemp()
 P = lambda *a: ["--page", *a]  # noqa: E731
 STATES = {
     "wifi": {
@@ -115,74 +109,40 @@ if os.environ.get("GLASSINE_UI_SCHEME") == "paper":
     SIZES = [SIZES[i] for i in ((0, 4, 6, 8) if SETUP else (0, 5, 10, 12))]
 
 
-def pixels(path):
-    s = cairo.ImageSurface.create_from_png(path)
-    a = np.frombuffer(s.get_data(), np.uint8).reshape(s.get_height(), s.get_stride())[:, :s.get_width() * 4]
-    return a.reshape(s.get_height(), s.get_width(), 4)[:, :, :3].astype(int)
-
-
-def small(n, most):
-    return n <= 1 or n <= 50 and most <= 16 or n <= 200 and most <= 5      # (one: a speck of charcoal)
-
-
-def layout(p, r):
-    """the first thing the two reports of a page's layout differ in, or None"""
-    a, b = (json.load(open(f)) for f in (p, r))
-    os.unlink(p)
-    os.unlink(r)
-    near = lambda x, y: abs(x - y) < .02 if isinstance(x, (int, float)) and isinstance(y, (int, float)) else x == y  # noqa: E731
-    rows, mine = a.pop("widgets"), b.pop("widgets")
-    if len(rows) != len(mine):
-        return "%s and %s" % ([w["kind"] for w in rows], [w["kind"] for w in mine])
-    return next(("%s %s: %r and %r" % (w.get("kind", "page"), k, w[k], m.get(k)) for w, m in [(a, b), *zip(rows, mine)] for k in w if not near(w[k], m.get(k))), None)
-
-
-def one(job):
-    """draws both: (voice, the line to print or None, is it more than a rounding step)"""
-    v, st, z = job
+def one(v, st, z):
+    """what is wrong with that picture, or None"""
     args = [a for a in chosen[st] if a[:1] != "@"] + z + ["--theme", v]
-    env = dict(a[1:].split("=", 1) for a in chosen[st] if a[:1] == "@")
-    for k in ("GLASSINE_DEMO_DOTS", "GLASSINE_DEMO_KB", "GLASSINE_DEMO_UPDATE", "GLASSINE_DEMO_SCREEN", "GLASSINE_SETUP_DEMO_NEEDS"):
-        os.environ.pop(k, None)
-    os.environ.update(env)
-    name = "%s-%s-%s" % (v, st, "-".join(x for x in z if x[0] != "-"))
-    p, r = ("%s/%s-%s.png" % (out, name, w) for w in ("py", "rs"))
-    m = [f[:-3] + "json" for f in (p, r)]
-    mark = lambda f: [] if SETUP else ["--markers", f]  # noqa: E731
-    bad = None
-    for _ in range(2):                          # (twice: the clock can go on between the two)
-        app.render(["--render", p] + mark(m[0]) + args, backend.Demo())
-        subprocess.run(prog + ["--demo", "--render", r] + mark(m[1]) + args, check=True)
-        said = None if SETUP else layout(*m)
-        if said:
-            bad = v, "LAYOUT %s: %s" % (name, said), True
-            continue
-        x, y = pixels(p), pixels(r)
-        if x.shape != y.shape:
-            return v, "DIFF %s: %s and %s" % (name, x.shape, y.shape), True
-        d = np.abs(x - y).max(axis=2)
-        n, most = int((d > 0).sum()), int(d.max())
-        if n == 0:
-            os.unlink(p)
-            os.unlink(r)
-            return v, None, False
-        bad = None
-        if small(n, most):                      # an edge drawn a fraction of a pixel off: not to be seen
-            break
-    if bad:
-        return bad
-    ys, xs = np.nonzero(d)
-    return v, "DIFF %s: %d px, by up to %d, in %s" % (name, n, most, [int(a) for a in (xs.min(), ys.min(), xs.max(), ys.max())]), not small(n, most)
+    env = dict(os.environ, **dict(a[1:].split("=", 1) for a in chosen[st] if a[:1] == "@"))
+    to = out + "/p.png"
+    r = subprocess.run(prog + ["--demo", "--render", to] + ([] if SETUP else ["--markers", out + "/m.json"]) + args, env=env, capture_output=True, text=True)
+    if r.returncode or r.stderr:
+        return "status %d %s" % (r.returncode, r.stderr[-300:])
+    s = cairo.ImageSurface.create_from_png(to)
+    o = dict(zip(z[::2], z[1::2]))
+    f = float(o["--factor"])
+    w, h = (int(x) for x in o["--px"].split("x")) if "--px" in o else (int(int(x) * f) for x in o["--size"].split("x"))
+    if (s.get_width(), s.get_height()) != (w, h):
+        return "%dx%d" % (s.get_width(), s.get_height())
+    a = np.frombuffer(s.get_data(), np.uint8).reshape(h, s.get_stride())[:, :w * 4].reshape(h, w, 4)[:, :, :3]
+    ink = float((a.max(axis=2) < 128).mean())
+    if not .002 < ink < .9:
+        return "%.4f of it is dark" % ink
+    if not SETUP:
+        with open(out + "/m.json") as f:
+            m = json.load(f)
+        if not m["widgets"] and not m["sheet"]:
+            return "no row"
 
 
-same, of, fail = {}, {}, 0
+fail = 0
 i, n = map(int, os.environ.get("SHARD", "0/1").split("/"))
-for v, line, bad in map(one, [(v, st, z) for st in chosen for z in SIZES for v in voices][i::n]):
-    of[v] = of.get(v, 0) + 1
-    same[v] = same.get(v, 0) + (line is None)
-    fail += bad
-    if line:
-        print("REAL" if bad else "tiny", line, flush=True)
-for v in voices:
-    print("%s: %d of %d pictures the same" % (v, same.get(v, 0), of.get(v, 0)))
+# (each page at each size once, the voices by turns; EVERY=1: in every voice)
+jobs = [(v, st, z) for a, st in enumerate(chosen) for b, z in enumerate(SIZES) for c, v in enumerate(voices)
+        if os.environ.get("EVERY") or (a + b) % len(voices) == c][i::n]
+for j in jobs:
+    bad = one(*j)
+    if bad:
+        fail += 1
+        print("FAIL %s %s %s: %s" % (j[0], j[1], " ".join(j[2]), bad), flush=True)
+print("%s %s: %d pictures" % ("FAIL" if fail else "ok  ", topics[0], len(jobs)))
 sys.exit(1 if fail else 0)

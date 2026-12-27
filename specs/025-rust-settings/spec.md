@@ -2,7 +2,7 @@
 
 **Feature Branch**: `rust-settings`
 **Created**: 2026-12-26
-**Status**: Draft
+**Status**: Implemented
 **Input**: The owner approved "an atomic switch across all device targets": Settings and the
 first-run setup become Rust programs without GTK and Python, and every device changes in the same
 release.
@@ -96,9 +96,9 @@ them.
 - **FR-014**: The new programs are on a branch, and in no published package, until every page, the
   setup and the helpers of FR-013 are done.
 - **FR-015**: The switch is one release for all device targets; it removes the Python Settings and
-  setup in the same change. No other program loses what it reads or sets through them:
-  where the assistant's settings tools are part of the system, a Rust program with the same path
-  and contract replaces their Python one in that change.
+  setup in the same change. No other program loses what it reads or sets through them. The
+  assistant's settings tools are not part of the system at the switch; they are built on these
+  programs' code.
 - **FR-016**: Before it, the owner has used the new programs on the tablet and agreed.
 - **FR-017**: While the port is under way, corrections go into the Python version and are carried
   over; the list of what is still to carry over is empty at the switch.
@@ -131,6 +131,16 @@ them.
 - **SC-004**: The reader's image has no GTK and no Python that this repository asks for.
 - **SC-005**: At the switch, every check of today's Settings and setup tests passes against the
   new programs or is named as dropped.
+
+### Dropped checks
+
+- That a status change redraws one row only: the window library sends the display only what
+  differs between two pictures (tested there).
+- That each text style is drawn at its size, and that the greys and the colours are the theme's:
+  GlassineOS/ui's tests. Before the switch every page was compared with the Python one's picture.
+- That GTK's own scaling of text (`GDK_DPI_SCALE`) is kept out, and that the points GTK merges
+  between two frames are kept: there is no GTK.
+- That the password check works without `crypt` in Python's library: there is no Python.
 
 If SC-001 or SC-002 is not met by the trial, the owner decides whether the port goes on.
 
