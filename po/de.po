@@ -6063,6 +6063,10 @@ msgid "Moving %s · switching screens is paused"
 msgstr "%s wird verschoben · Bildschirmwechsel pausiert"
 
 #: src/glassine-shell.c
+msgid "Arrows place %s · ‹ › another screen"
+msgstr "Pfeile legen %s ab · ‹ › anderer Bildschirm"
+
+#: src/glassine-shell.c
 msgid "Tap an arrow to put %s on that side of an app · its own actions sit around it · tap another app to pick it instead"
 msgstr "Pfeil antippen, um %s auf diese Seite einer App zu legen · eigene Aktionen ringsum · andere App antippen, um sie zu wählen"
 
@@ -6081,6 +6085,10 @@ msgstr "%d Fenster"
 #: src/glassine-shell.c
 msgid "%d windows"
 msgstr "%d Fenster"
+
+#: src/glassine-shell.c
+msgid "Tap a screen to open it, an app to move it"
+msgstr "Bildschirm antippen: öffnen · App: verschieben"
 
 #: src/glassine-shell.c
 msgid "Tap a screen to go to it · tap an app to move it, make it immersive or close it · arrows reorder screens"

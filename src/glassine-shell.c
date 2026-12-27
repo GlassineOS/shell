@@ -270,6 +270,10 @@ static const char *act_name(int a)
     switch (a) {
     case A_BAR_HOME: return "home";
     case A_BAR_OV: return "screen";
+    case A_BAR_NOTIF: return "notices";
+    case A_BAR_KBD: return "kbd";
+    case A_BAR_REFRESH: return "refresh";
+    case A_BAR_CHG: return "changes";
     case A_BAR_CLOSE: return "close";
     case A_BAR_QS: return "qs";
     case A_QS_PWR: return "qs-power";
@@ -1094,12 +1098,14 @@ static void read_status(void)
 {
     if (st.chg_pid && kill(st.chg_pid, 0) < 0 && errno == ESRCH) { st.chg_pid = 0; st.chg_label[0] = 0; }
     /* battery */
-    DIR *d = opendir("/sys/class/power_supply");
+    char ps[300];
+    snprintf(ps, sizeof ps, "%s/class/power_supply", sysfs());
+    DIR *d = opendir(ps);
     struct dirent *e;
     st.batt = -1;
     while (d && (e = readdir(d))) {
-        char p[300], t[32] = "";
-        snprintf(p, sizeof p, "/sys/class/power_supply/%s/type", e->d_name);
+        char p[640], t[32] = "";
+        snprintf(p, sizeof p, "%s/%s/type", ps, e->d_name);
         FILE *f = fopen(p, "r");
         if (!f) continue;
         if (fgets(t, sizeof t, f)) t[strcspn(t, "\n")] = 0;
@@ -1107,14 +1113,14 @@ static void read_status(void)
         if (strcmp(t, "Battery")) continue;
         /* a peripheral's (a gamepad's): not this device's, and its reads ask it over
          * Bluetooth and block until it answers or the kernel gives up (seconds) */
-        snprintf(p, sizeof p, "/sys/class/power_supply/%s/scope", e->d_name);
+        snprintf(p, sizeof p, "%s/%s/scope", ps, e->d_name);
         f = fopen(p, "r");
         t[0] = 0;
         if (f) { if (fgets(t, sizeof t, f)) t[strcspn(t, "\n")] = 0; fclose(f); }
         if (!strcmp(t, "Device")) continue;
-        snprintf(p, sizeof p, "/sys/class/power_supply/%s/capacity", e->d_name);
+        snprintf(p, sizeof p, "%s/%s/capacity", ps, e->d_name);
         st.batt = read_int(p, -1);
-        snprintf(p, sizeof p, "/sys/class/power_supply/%s/status", e->d_name);
+        snprintf(p, sizeof p, "%s/%s/status", ps, e->d_name);
         f = fopen(p, "r");
         st.charging = 0;
         if (f) { if (fgets(t, sizeof t, f)) st.charging = !strncmp(t, "Charging", 8) || !strncmp(t, "Full", 4); fclose(f); }
@@ -1531,6 +1537,42 @@ static const Client *bar_focused(void)
     return NULL;
 }
 
+/* the bar's spacing, and the close one a narrow bar takes (spec 029) */
+typedef struct { double m, bw, sw, gap, pair, cpad, spad; } BarGeo;
+static const BarGeo BAR_WIDE = { 10, 42, 38, 6, 2, 8, 10 }, BAR_TIGHT = { 4, 36, 34, 3, 0, 4, 6 };
+/* what a narrow bar gives up, one more at each level (spec 029): the first four so that the
+ * close button and a few letters of the title fit, the rest only for the close button */
+enum { BF_ALL, BF_PCT, BF_TIGHT, BF_ICONS, BF_REFRESH, BF_CHG, BF_WIFI, BF_BATT };
+static const TFont BAR_CHG_FONT = { "IBM Plex Mono", 500, 0, 12 };
+static const TFont BAR_CNT_FONT = { "IBM Plex Mono", 600, 0, 11 };   /* the design: the counter is Plex Mono in every theme */
+
+/* the width the bar needs at level lv without the title and the close button, napps icons
+ * on the screen button (fw: its frame) */
+static double bar_need(Gc *g, int lv, double fw, int napps)
+{
+    const BarGeo *a = lv >= BF_TIGHT ? &BAR_TIGHT : &BAR_WIDE;
+    double w = 2 * a->m + 2 * a->bw + 2 * a->gap;                  /* Home, quick settings */
+    w += 2 * a->spad + fw + (napps ? 8 + napps * 20 + (napps - 1) * 5 : 0) + a->gap;
+    if (lv < BF_REFRESH) w += a->sw + a->pair;
+    w += a->sw + a->gap;                                           /* the keyboard */
+    if (st.batt >= 0 && lv < BF_BATT) {
+        char pct[8];
+        snprintf(pct, sizeof pct, "%d%%", st.batt);
+        w += 26 + a->gap + (lv < BF_PCT ? ui_text_w(g, &T->numFont, pct, NULL) + 5 : 0);
+    }
+    if (lv < BF_WIFI) w += 24 + a->gap;
+    if (st.chg_label[0])
+        w += 9 + 20 + 9 + (lv < BF_CHG ? 6 + ui_text_w(g, &BAR_CHG_FONT, st.chg_label, NULL) : 0) + a->gap;
+    double cnt = 0;
+    if (nnotes) {
+        char c[8];
+        snprintf(c, sizeof c, nnotes > 99 ? "99+" : "%d", nnotes);
+        cnt = ui_text_w(g, &BAR_CNT_FONT, c, NULL) + 8;
+        cnt = 6 + (cnt < 18 ? 18 : cnt);
+    }
+    return w + 2 * a->cpad + ui_text_w(g, &T->numFont, st.clock, NULL) + cnt + a->gap;
+}
+
 static void view_bar(Gc *g)
 {
     double H = BH, cy = H / 2;
@@ -1544,36 +1586,62 @@ static void view_bar(Gc *g)
         ui_hline(g, 6, H - 5 - .75, LW - 12, 1.5, T->stitchColor, 1);
     }
     col fg;
-    double x = 10;
-    /* Home (spec 001 FR-001): pressed while Home is shown */
-    plate(g, x, cy - 18, 42, 36, bar_on(A_BAR_HOME, st.home_vis != 0), &fg);
-    ui_icon(g, "go-home-symbolic", 24, x + 21, cy, fg);
-    hit(x, 0, 42, H, A_BAR_HOME, 0, 0);
-    x += 42 + 6;
+    /* the screen button's number, frame and apps */
+    int hole = st.home_vis && st.hole > 0;
+    long num = hole ? st.hole : curdesk + 1, total = ndesk > num ? ndesk : num;
+    Rc R[MAXRC];
+    int n = hole ? 0 : scr_rects(curdesk, R, 1);
+    char lab[24];
+    snprintf(lab, sizeof lab, "%ld/%ld", num, total);
+    TFont nf = ui_font_px(&T->numFont, 13);
+    double nh, lw = ui_text_w(g, &nf, lab, &nh), fw = 6 + lw + 6 + 3, FH = 26;
+    /* what this width holds: room for the close button is kept whether a window has the
+     * focus or not, so the bar does not rearrange with the focus */
+    TFont tf = ui_font_px(&T->nameFont, 14);
+    double tmin = ui_text_w(g, &tf, "Abc…", NULL);
+    int lv = BF_ALL;
+    while (lv < BF_REFRESH && bar_need(g, lv, fw, lv < BF_ICONS ? n : 0) + tmin + 10 +
+           (lv >= BF_TIGHT ? BAR_TIGHT : BAR_WIDE).bw > LW) lv++;
+    while (lv < BF_BATT && bar_need(g, lv, fw, 0) + (lv >= BF_TIGHT ? BAR_TIGHT : BAR_WIDE).bw > LW) lv++;
+    const BarGeo *a = lv >= BF_TIGHT ? &BAR_TIGHT : &BAR_WIDE;
+    const double bw_ = a->bw, sw = a->sw;
 
-    double xr = LW - 10;
-    xr -= 42;
-    plate(g, xr, cy - 18, 42, 36, bar_on(A_BAR_QS, st.view == V_QS), &fg);
-    ui_icon(g, "preferences-system-symbolic", 22, xr + 21, cy, fg);
-    hit(xr, 0, 42, H, A_BAR_QS, 0, 0);
-    xr -= 6 + 38;
+    double x = a->m;
+    /* Home (spec 001 FR-001): pressed while Home is shown */
+    plate(g, x, cy - 18, bw_, 36, bar_on(A_BAR_HOME, st.home_vis != 0), &fg);
+    ui_icon(g, "go-home-symbolic", 24, x + bw_ / 2, cy, fg);
+    hit(x, 0, bw_, H, A_BAR_HOME, 0, 0);
+    x += bw_ + a->gap;
+
+    double xr = LW - a->m;
+    xr -= bw_;
+    plate(g, xr, cy - 18, bw_, 36, bar_on(A_BAR_QS, st.view == V_QS), &fg);
+    ui_icon(g, "preferences-system-symbolic", 22, xr + bw_ / 2, cy, fg);
+    hit(xr, 0, bw_, H, A_BAR_QS, 0, 0);
+    if (lv < BF_REFRESH) {              /* (quick settings have Refresh too) */
+        xr -= a->gap + sw;
+        fg = T->barFg;
+        if (bar_on(A_BAR_REFRESH, 0)) plate(g, xr, cy - 18, sw, 36, 1, &fg);
+        ui_icon(g, "view-refresh-symbolic", 22, xr + sw / 2, cy, fg);
+        hit(xr, 0, sw, H, A_BAR_REFRESH, 0, 0);
+        xr -= a->pair + sw;
+    } else
+        xr -= a->gap + sw;
     fg = T->barFg;
-    if (bar_on(A_BAR_REFRESH, 0)) plate(g, xr, cy - 18, 38, 36, 1, &fg);
-    ui_icon(g, "view-refresh-symbolic", 22, xr + 19, cy, fg);
-    hit(xr, 0, 38, H, A_BAR_REFRESH, 0, 0);
-    xr -= 2 + 38;
-    fg = T->barFg;
-    if (bar_on(A_BAR_KBD, 0)) plate(g, xr, cy - 18, 38, 36, 1, &fg);
-    ui_icon(g, "input-keyboard-symbolic", 22, xr + 19, cy, fg);
-    hit(xr, 0, 38, H, A_BAR_KBD, 0, 0);
-    xr -= 6;
-    if (st.batt >= 0) {
-        char pct[8];
-        snprintf(pct, sizeof pct, "%d%%", st.batt);
-        double th, tw = ui_text_w(g, &T->numFont, pct, &th);
-        xr -= tw;
-        ui_text(g, &T->numFont, pct, xr, cy - th / 2, 0, 0, T->barFg, NULL);
-        xr -= 5 + 26;
+    if (bar_on(A_BAR_KBD, 0)) plate(g, xr, cy - 18, sw, 36, 1, &fg);
+    ui_icon(g, "input-keyboard-symbolic", 22, xr + sw / 2, cy, fg);
+    hit(xr, 0, sw, H, A_BAR_KBD, 0, 0);
+    xr -= a->gap;
+    if (st.batt >= 0 && lv < BF_BATT) {
+        if (lv < BF_PCT) {
+            char pct[8];
+            snprintf(pct, sizeof pct, "%d%%", st.batt);
+            double th, tw = ui_text_w(g, &T->numFont, pct, &th);
+            xr -= tw;
+            ui_text(g, &T->numFont, pct, xr, cy - th / 2, 0, 0, T->barFg, NULL);
+            xr -= 5;
+        }
+        xr -= 26;
         if (g->paint) {
             ui_stroke_rrect(g, xr, cy - 6, 24, 12, 2, 1.5, T->barFg, 0);
             ui_fill_rect(g, xr + 3, cy - 3, 18 * st.batt / 100.0, 6, T->barFg);
@@ -1590,47 +1658,49 @@ static void view_bar(Gc *g)
                 cairo_fill(cr);
             }
         }
-        xr -= 6;
+        xr -= a->gap;
     }
-    xr -= 24;
-    ui_icon(g, wifi_icon(), 20, xr + 12, cy, T->barFg);
-    xr -= 6;
+    if (lv < BF_WIFI) {
+        xr -= 24;
+        ui_icon(g, wifi_icon(), 20, xr + 12, cy, T->barFg);
+        xr -= a->gap;
+    }
     /* a system change runs (shell.change-running): its step count, in a dashed
      * outline; the tap opens Packages */
     if (st.chg_label[0]) {
-        TFont cf = { "IBM Plex Mono", 500, 0, 12 };
-        double ch, cw = ui_text_w(g, &cf, st.chg_label, &ch), w = 9 + 20 + 6 + cw + 9;
+        TFont cf = BAR_CHG_FONT;
+        double ch, cw = ui_text_w(g, &cf, st.chg_label, &ch), w = 9 + 20 + (lv < BF_CHG ? 6 + cw : 0) + 9;
         xr -= w;
         ui_stroke_rrect(g, xr + .75, cy - 18 + .75, w - 1.5, 34.5, T->plateOff.r[0], 1.5, T->barFg, 1);
         ui_icon(g, "package-x-generic-symbolic", 20, xr + 9 + 10, cy, T->barFg);
-        ui_text(g, &cf, st.chg_label, xr + 9 + 20 + 6, cy - ch / 2, 0, 0, T->barFg, NULL);
+        if (lv < BF_CHG) ui_text(g, &cf, st.chg_label, xr + 9 + 20 + 6, cy - ch / 2, 0, 0, T->barFg, NULL);
         hit(xr, 0, w, H, A_BAR_CHG, 0, 0);
-        xr -= 6;
+        xr -= a->gap;
     }
     /* the clock + the notification counter: a plate, the notices open from it */
     double th, tw = ui_text_w(g, &T->numFont, st.clock, &th);
     char cnt[8] = "";
-    TFont bf = { "IBM Plex Mono", 600, 0, 11 };   /* the design: the counter is Plex Mono in every theme */
+    TFont bf = BAR_CNT_FONT;
     double bw = 0, bh;
     if (nnotes) {
         snprintf(cnt, sizeof cnt, nnotes > 99 ? "99+" : "%d", nnotes);
         bw = ui_text_w(g, &bf, cnt, &bh) + 8;
         if (bw < 18) bw = 18;
     }
-    double nw = 8 + tw + (nnotes ? 6 + bw : 0) + 8;
+    double nw = a->cpad + tw + (nnotes ? 6 + bw : 0) + a->cpad;
     xr -= nw;
     const int non = bar_on(A_BAR_NOTIF, st.view == V_NOTIF);
     plate(g, xr, cy - 18, nw, 36, non, &fg);
-    ui_text(g, &T->numFont, st.clock, xr + 8, cy - th / 2, 0, 0, fg, NULL);
+    ui_text(g, &T->numFont, st.clock, xr + a->cpad, cy - th / 2, 0, 0, fg, NULL);
     if (nnotes) {
         /* inverted pill: the plate's ink, cut out in the bar's (or the on plate's) ground */
         col cut = non ? (T->plateOn.bg ? T->plateOn.bg : T->screenBg) : T->barBg;
-        double px = xr + 8 + tw + 6;
+        double px = xr + a->cpad + tw + 6;
         ui_rrect(g, px, cy - 9, bw, 18, 9, fg);
         ui_text(g, &bf, cnt, px + bw / 2, cy - bh / 2, 1, 0, cut, NULL);
     }
     hit(xr, 0, nw, H, A_BAR_NOTIF, 0, 0);
-    xr -= 6;
+    xr -= a->gap;
 
     /* the screen button (FR-002..004), left after Home and as wide as it shows: "n/N"
      * in a small screen frame with a thick top edge, then its apps' icons in reading
@@ -1638,20 +1708,16 @@ static void view_bar(Gc *g)
      * the focused window, and opens Overview (pressed while it is open). */
     double room = xr - x;
     if (room > 40) {
-        int hole = st.home_vis && st.hole > 0;
-        long num = hole ? st.hole : curdesk + 1, cnt = ndesk > num ? ndesk : num;
-        Rc R[MAXRC];
-        int n = hole ? 0 : scr_rects(curdesk, R, 1);
-        char lab[24];
-        snprintf(lab, sizeof lab, "%ld/%ld", num, cnt);
-        TFont nf = ui_font_px(&T->numFont, 13);
-        double nh, nw = ui_text_w(g, &nf, lab, &nh), fw = 6 + nw + 6 + 3, FH = 26;
-        int fit = (int)((room - 10 - fw - 10 - 8 + 5) / 25);   /* the icons that fit */
+        /* the icons that fit beside the close button, and a few letters of the title
+         * where both can be had */
+        double base = room - 2 * a->spad - fw - 8 + 5 - a->gap - bw_;
+        int fit = (int)((base - tmin - 10) / 25);
+        if (lv < BF_ICONS && fit < n) fit = n;  /* (as measured: they all fit) */
         if (fit < 0) fit = 0;
         if (n > fit) n = fit;
-        double pw = 10 + fw + (n ? 8 + n * 20 + (n - 1) * 5 : 0) + 10;
+        double pw = a->spad + fw + (n ? 8 + n * 20 + (n - 1) * 5 : 0) + a->spad;
         plate(g, x, cy - 18, pw, 36, bar_on(A_BAR_WS, st.view == V_WS), &fg);
-        double sx = x + 10;
+        double sx = x + a->spad;
         screen_frame(g, sx, cy - FH / 2, fw, FH, fg);
         ui_text(g, &nf, lab, sx + fw / 2, cy - FH / 2 + 5 + (FH - 5 - 1.5 - nh) / 2, 1, 0, fg, NULL);
         sx += fw + 8;
@@ -1660,25 +1726,24 @@ static void view_bar(Gc *g)
             sx += 25;
         }
         hit(x, 0, pw, H, A_BAR_OV, 0, 0);
-        x += pw + 6;
+        x += pw + a->gap;
     }
 
     /* the focused window's title and its close button (FR-005): not with Home shown,
      * Overview open, or no focused window on this screen */
     const Client *fc = bar_focused();
-    if (fc && xr - x >= 42) {
-        double cxr = xr - 42;           /* the close button, right of the title, its own plate */
-        plate(g, cxr, cy - 18, 42, 36, bar_on(A_BAR_CLOSE, 0), &fg);
-        ui_icon(g, "window-close-symbolic", 22, cxr + 21, cy, fg);
-        hit(cxr, 0, 42, H, A_BAR_CLOSE, 0, fc->w);
+    if (fc && xr - x >= bw_) {
+        double cxr = xr - bw_;          /* the close button, right of the title, its own plate */
+        plate(g, cxr, cy - 18, bw_, 36, bar_on(A_BAR_CLOSE, 0), &fg);
+        ui_icon(g, "window-close-symbolic", 22, cxr + bw_ / 2, cy, fg);
+        hit(cxr, 0, bw_, H, A_BAR_CLOSE, 0, fc->w);
         double tw = cxr - 10 - x;       /* 10 px clear of the close button */
         char t[160];
         be_title(fc->w, t, sizeof t);
         if (!t[0]) snprintf(t, sizeof t, "%s", fc->name);
-        TFont tf = ui_font_px(&T->nameFont, 14);
         double th;
         ui_text_w(g, &tf, "Abcdef", &th);
-        if (t[0] && tw >= ui_text_w(g, &tf, "Abc…", NULL))
+        if (t[0] && tw >= tmin)
             ui_text(g, &tf, t, x + 4, cy - th / 2, 0, tw - 4, T->barFg, NULL);
     }
 }
@@ -2170,9 +2235,10 @@ static void view_power(Gc *g)
  * down; sway's scratchpad): a row of chips under the workspaces, a tap
  * brings one back to this workspace.
  * paint 0: the height only */
-static double ws_minimized(Gc *g, double x, double y, double w, col fg, int paint)
+/* from: the first chip drawn; maxh: rows end there (0: all); next: the first chip left out */
+static double ws_minimized(Gc *g, double x, double y, double w, col fg, int paint, int from, double maxh, int *next)
 {
-    int n = 0;
+    int n = 0, j = 0;
     for (int k = 0; k < ncl; k++) n += cl[k].desk < 0;
     if (!n) return 0;
     const double CH = 44, GAP = 10;
@@ -2182,10 +2248,14 @@ static double ws_minimized(Gc *g, double x, double y, double w, col fg, int pain
     double cx = x, cy = y + lh + 10;
     for (int k = 0; k < ncl; k++) {
         if (cl[k].desk >= 0) continue;
+        if (j++ < from) continue;
         double nh, nw = ui_text_w(g, &T->folderFont, cl[k].name, &nh);
         if (nw > w - 60) nw = w - 60;
         double cw = 12 + (cl[k].icon[0] ? 26 : 0) + nw + 14;
-        if (cx > x && cx + cw > x + w) { cx = x; cy += CH + GAP; }
+        if (cx > x && cx + cw > x + w) {
+            if (maxh > 0 && cy + 2 * CH + GAP > y + maxh) { j--; break; }
+            cx = x; cy += CH + GAP;
+        }
         if (paint) {
             ui_stroke_rrect(g, cx, cy, cw, CH, CH / 2, 1.5, fg, 0);
             double ix = 0;
@@ -2195,6 +2265,7 @@ static double ws_minimized(Gc *g, double x, double y, double w, col fg, int pain
         }
         cx += cw + GAP;
     }
+    if (next) *next = j;
     return cy + CH - y;
 }
 
@@ -2227,12 +2298,17 @@ static void ov_title(const Rc *R, int n, char *out, size_t len)
     if (!n) snprintf(out, len, "%s", _("Empty"));
 }
 
+/* as the last drawing had them: screens a page (4; 1 where four do not fit, spec 029),
+ * and the pages of minimized apps after the screens' */
+static int ov_per = 4, ov_minpages;
+
 static int ov_pages(int *npages, int *page)
 {
-    int np = ((int)ndesk + 3) / 4, p;
+    int ns = ((int)ndesk + ov_per - 1) / ov_per, np, p;
     const Client *m = st.mv ? client(st.mv) : NULL;
-    if (np < 1) np = 1;
-    p = st.ov_page >= 0 ? st.ov_page : (int)((m ? m->desk : curdesk) >= 0 ? (m ? m->desk : curdesk) / 4 : 0);
+    if (ns < 1) ns = 1;
+    np = ns + ov_minpages;
+    p = st.ov_page >= 0 ? st.ov_page : (int)((m ? m->desk : curdesk) >= 0 ? (m ? m->desk : curdesk) / ov_per : 0);
     if (p > np - 1) p = np - 1;
     *npages = np; *page = p;
     return p;
@@ -2415,6 +2491,44 @@ static void view_ov(Gc *g)
     const double X = 8, Y = BH + 8, W = LW - 16, H = LH - BH - 16, PX = 14, CW = W - 2 * PX;
     if (st.mv && !client(st.mv)) st.mv = 0;     /* it closed meanwhile */
     const Client *mc = st.mv ? client(st.mv) : NULL;
+    /* what there is for the grid, and how many screens fit it. The header, the grid, the
+     * minimized apps, the hint. */
+    double rowh = 52, th, dh, hh;
+    double tw = ui_text_w(g, &T->headFont, tr(T->oTitle), &th);
+    TFont hf = ui_font_px(&T->dateFont, 13);
+    ui_text_w(g, &hf, "Ag", &hh);
+    const double CG = 14, RG = 12, RAIL = 48, RGAP = 6, ACTS = 48;
+    const double top = Y + 10 + rowh + 6 + T->headRuleW + 10, bottom = Y + H - 10 - hh - 10;
+    double mall = ws_minimized(g, 0, 0, CW, T->ink, 0, 0, 0, NULL), nh;
+    ui_text_w(g, &T->appNameFont, "Ag", &nh);
+    double titleH = nh > 20 ? nh : 20;
+    double asp = warea[3] > 0 ? (double)warea[2] / warea[3] : .75;
+    /* four: each preview must hold two 48 px apps one above the other and, while moving,
+     * three controls side by side. Else one screen a page (spec 029) */
+    double qw = (CW - CG) / 2 - 2 * (RAIL + RGAP);
+    double qh = (bottom - top - (mall ? mall + 10 : 0) - RG) / 2 - titleH - 6 - 6 - ACTS;
+    if (qw / asp < qh) qh = qw / asp; else qw = qh * asp;
+    const int one = qw < 3 * RAIL || qh < 2 * RAIL;
+    ov_per = one ? 1 : 4;
+    /* one a page and the minimized apps need more than a row: pages of their own */
+    double mrow = 0;
+    if (mall) {
+        double lh;
+        ui_text_w(g, &T->lbl, "Ag", &lh);
+        mrow = lh + 10 + 44;
+    }
+    const int mapart = one && mall > mrow + .5;
+    int mfrom[16] = { 0 }, nmin = 0;
+    ov_minpages = 0;
+    if (mapart && !mc) {
+        for (int k = 0; k < ncl; k++) nmin += cl[k].desk < 0;
+        for (int from = 0; from < nmin && ov_minpages < 15; ) {
+            int next = from;
+            ws_minimized(g, 0, 0, CW, T->ink, 0, from, bottom - top, &next);
+            from = next > from ? next : from + 1;
+            mfrom[++ov_minpages] = from;
+        }
+    }
     int np, page;
     ov_pages(&np, &page);
     int nwin = 0;
@@ -2422,20 +2536,20 @@ static void view_ov(Gc *g)
     char sub[200], hint[300], pl[16];
     if (mc) {
         snprintf(sub, sizeof sub, _("Moving %s · switching screens is paused"), mc->name);
-        snprintf(hint, sizeof hint, _("Tap an arrow to put %s on that side of an app · its own actions sit around it · "
-                 "tap another app to pick it instead"), mc->name);
+        if (one) snprintf(hint, sizeof hint, _("Arrows place %s · ‹ › another screen"), mc->name);
+        else snprintf(hint, sizeof hint, _("Tap an arrow to put %s on that side of an app · its own actions sit around it · "
+                      "tap another app to pick it instead"), mc->name);
     } else {
         int o = snprintf(sub, sizeof sub, P_(ndesk, "%ld screen", "%ld screens"), ndesk);
         o += snprintf(sub + o, sizeof sub - o, " · ");
         snprintf(sub + o, sizeof sub - o, P_(nwin, "%d window", "%d windows"), nwin);
-        snprintf(hint, sizeof hint, "%s", _("Tap a screen to go to it · tap an app to move it, make it immersive or close it · arrows reorder screens"));
+        snprintf(hint, sizeof hint, "%s", one ? _("Tap a screen to open it, an app to move it")
+                 : _("Tap a screen to go to it · tap an app to move it, make it immersive or close it · arrows reorder screens"));
     }
     snprintf(pl, sizeof pl, "%d/%d", page + 1, np);
 
     /* the header: the title, the line, the pager, close (undo while moving: FR-017) */
-    double th, tw = ui_text_w(g, &T->headFont, tr(T->oTitle), &th), dh;
     ui_text_w(g, &T->dateFont, sub, &dh);
-    double rowh = 52;
     card_frame(g, X, Y, W, H, ORN_OV);
     double x0 = X + PX, y = Y + 10, cy = y + rowh / 2;
     ui_text(g, &T->headFont, tr(T->oTitle), x0, cy - th / 2, 0, 0, T->ink, NULL);
@@ -2452,29 +2566,24 @@ static void view_ov(Gc *g)
         pg_btn(g, px - 4 - 30 - 4 - 48, cy - 24, 48, 0, page > 0, A_OV_PREV, 0);
         xr = px - 4 - 30 - 4 - 48;
     }
-    double stw = ui_text(g, &T->dateFont, sub, x0 + tw + 10, cy - dh / 2, 0, xr - 10 - (x0 + tw + 10), T->sub, NULL);
+    /* (one screen a page: not where it would be cut off; the pager and the hint say it) */
+    const int subfits = !one || ui_text_w(g, &T->dateFont, sub, NULL) <= xr - 10 - (x0 + tw + 10);
+    double stw = subfits ? ui_text(g, &T->dateFont, sub, x0 + tw + 10, cy - dh / 2, 0, xr - 10 - (x0 + tw + 10), T->sub, NULL) : 0;
     sticker(g, ORN_OV, x0 + tw + 10 + stw, cy, xr - 10);
     y += rowh + 6;
     ui_hline(g, x0, y, CW, T->headRuleW, T->headRuleC, T->headRuleDashed);
     y += T->headRuleW + 10;
 
-    TFont hf = ui_font_px(&T->dateFont, 13);
-    double hh;
-    ui_text_w(g, &hf, hint, &hh);
-    double mh = mc ? 0 : ws_minimized(g, 0, 0, CW, T->ink, 0);
+    double mh = mc || mapart ? 0 : mall;
     double gridY = y, gridH = Y + H - 10 - hh - 10 - (mh ? mh + 10 : 0) - gridY;
     hit(X, gridY, W, gridH, A_NONE, 0, 0);  /* the gaps: no backdrop close (a swipe starts there) */
 
-    const double CG = 14, RG = 12, RAIL = 48, RGAP = 6, ACTS = 48;
-    double cw = (CW - CG) / 2, rh = (gridH - RG) / 2, nh;
-    ui_text_w(g, &T->appNameFont, "Ag", &nh);
-    double titleH = nh > 20 ? nh : 20;
-    double asp = warea[3] > 0 ? (double)warea[2] / warea[3] : .75;
+    double cw = one ? CW : (CW - CG) / 2, rh = one ? gridH : (gridH - RG) / 2;
     double pw = cw - 2 * (RAIL + RGAP), ph = pw / asp, phmax = rh - titleH - 6 - 6 - ACTS;
     if (ph > phmax) { ph = phmax; pw = ph * asp; }
 
-    for (int i = 0; i < 4 && page * 4 + i < ndesk; i++) {
-        long d = page * 4 + i;
+    for (int i = 0; i < ov_per && page * ov_per + i < ndesk; i++) {
+        long d = page * ov_per + i;
         double cx = x0 + (i % 2) * (cw + CG), ry = gridY + (i / 2) * (rh + RG);
         Rc R[MAXRC];
         int n = scr_rects(d, R, 0), isCur = d == curdesk, isSrc = mc && mc->desk == d;
@@ -2543,7 +2652,7 @@ static void view_ov(Gc *g)
                 ui_icon(g, AI[tg[t].side], 26, tx + 24, ty + 24, T->ink);
                 hit(tx, ty, 48, 48, A_OV_PUT, tg[t].side, tg[t].k);
             }
-            if (isSrc) {
+            if (isSrc && !one) {
                 OvAct oa[3];
                 int na = ov_actions(mc, R, n, tg, nt, pw, ph, oa);
                 Box b = T->btn;
@@ -2563,8 +2672,30 @@ static void view_ov(Gc *g)
             if (nofit) ui_fill_rect(g, cx, ry, cw, rh, 0x8cffffff);   /* design: opacity .45 */
         }
     }
+    /* one screen a page: the moving app's actions in a row under the preview, where the
+     * screen's own buttons sit otherwise, on every page */
+    if (one && mc) {
+        Rc R[MAXRC];
+        int n = scr_rects(mc->desk, R, 0), na = n > 1 ? 3 : 2;
+        static const int ACT[3] = { A_OV_CLOSEAPP, A_OV_FULL, A_OV_NEW };
+        double by = gridY + titleH + 6 + ph + 6, bx = x0 + CW / 2 - (na * 48 + (na - 1) * 8) / 2;
+        Box b = T->btn;
+        b.bw = 1.5; b.bc = T->ink;
+        for (int a = 0; a < na; a++, bx += 48 + 8) {
+            ui_box(g, bx, by, 48, 48, &b);
+            if (ACT[a] == A_OV_CLOSEAPP) ui_icon(g, "window-close-symbolic", 24, bx + 24, by + 24, T->ink);
+            else if (ACT[a] == A_OV_FULL)
+                ui_icon(g, mc->maxed ? "view-restore-symbolic" : "view-fullscreen-symbolic", 24, bx + 24, by + 24, T->ink);
+            else newscreen_glyph(g, bx + 24, by + 24, T->ink);
+            hit(bx, by, 48, 48, ACT[a], ACT[a] == A_OV_FULL && mc->maxed, mc->w);
+        }
+    }
     double yb = gridY + gridH + 10;
-    if (mh) { ws_minimized(g, x0, yb, CW, T->ink, 1); yb += mh + 10; }
+    if (mapart && !mc && page >= np - ov_minpages) {
+        int m = page - (np - ov_minpages);
+        ws_minimized(g, x0, gridY, CW, T->ink, 1, mfrom[m], gridH, NULL);
+    }
+    if (mh) { ws_minimized(g, x0, yb, CW, T->ink, 1, 0, 0, NULL); yb += mh + 10; }
     ui_text(g, &hf, hint, x0 + CW / 2, yb, 1, CW, T->sub, NULL);
 }
 
@@ -3555,7 +3686,7 @@ static void act(const Hit *h, double rx)
     case A_SCR_PREV: case A_SCR_NEXT: {    /* the page follows the screen (FR-013) */
         int to = h->arg + (h->act == A_SCR_NEXT ? 1 : -1);
         tile_cmd("scrmove %d %d", h->arg + 1, h->act == A_SCR_NEXT ? 1 : -1);
-        st.ov_page = to / 4;
+        st.ov_page = to / ov_per;
         render_pop();
         break;
     }
