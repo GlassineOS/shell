@@ -7,104 +7,745 @@ msgstr ""
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "Web browser"
-msgstr ""
+msgstr "Webbrowser"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "Firefox ESR"
-msgstr ""
+msgstr "Firefox ESR"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "App store"
-msgstr ""
+msgstr "App-Store"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "Browse and install Flatpak apps"
-msgstr ""
+msgstr "Flatpak-Apps finden und installieren"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "News"
-msgstr ""
+msgstr "Nachrichten"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "A Reddit reader, tuned for e-ink"
-msgstr ""
+msgstr "Ein Reddit-Leser, auf E-Ink abgestimmt"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "Containers"
-msgstr ""
+msgstr "Container"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "Run containers with Podman, under your own account"
-msgstr ""
+msgstr "Container mit Podman im eigenen Konto ausführen"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "Development"
-msgstr ""
+msgstr "Entwicklung"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "Editors, debuggers and version control"
-msgstr ""
+msgstr "Editoren, Debugger und Versionsverwaltung"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "Reading"
-msgstr ""
+msgstr "Lesen"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "Books, PDFs and comics, tuned for e-ink"
-msgstr ""
+msgstr "Bücher, PDFs und Comics, auf E-Ink abgestimmt"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "Note-taking"
-msgstr ""
+msgstr "Notizen"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "Handwriting with pen pressure, and typed notes"
-msgstr ""
+msgstr "Handschrift mit Stiftdruck und getippte Notizen"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "Office"
-msgstr ""
+msgstr "Büro"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "Documents, spreadsheets and slides"
-msgstr ""
+msgstr "Dokumente, Tabellen und Präsentationen"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "Writing"
-msgstr ""
+msgstr "Schreiben"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "Distraction-free Markdown with grammar checks"
-msgstr ""
+msgstr "Ablenkungsfreies Markdown mit Grammatikprüfung"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "Science & education"
-msgstr ""
+msgstr "Wissenschaft und Bildung"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "Sky charts, maps, flash cards, GIS"
-msgstr ""
+msgstr "Sternkarten, Landkarten, Karteikarten, GIS"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "Sync & backup"
-msgstr ""
+msgstr "Abgleich und Sicherung"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "Keep folders in step with your other devices"
-msgstr ""
+msgstr "Ordner mit deinen anderen Geräten abgleichen"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "Android apps"
-msgstr ""
+msgstr "Android-Apps"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "Run Android apps in a window (Waydroid)"
-msgstr ""
+msgstr "Android-Apps im Fenster ausführen (Waydroid)"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "Games"
-msgstr ""
+msgstr "Spiele"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "Slow games that suit a slow screen"
-msgstr ""
+msgstr "Ruhige Spiele für einen ruhigen Bildschirm"
+
+#: rust/settings/src/pages/language.rs
+msgid "Language"
+msgstr "Sprache"
+
+#: rust/settings/src/pages/language.rs
+msgid "Apps only. The desktop stays English"
+msgstr "Nur für Apps. Die Oberfläche bleibt englisch"
+
+#: rust/settings/src/pages/language.rs
+msgid "Restart the desktop"
+msgstr "Oberfläche neu starten"
+
+#: rust/settings/src/pages/language.rs
+msgid "Open apps and the rest of the desktop change then. Restarting closes the open apps"
+msgstr "Dann wechseln auch offene Apps und der Rest der Oberfläche. Der Neustart schließt die offenen Apps"
+
+#: rust/settings/src/pages/language.rs src/glassine-shell.c
+msgid "Restart"
+msgstr "Neu starten"
+
+#: rust/settings/src/pages/language.rs
+msgid "As the language"
+msgstr "Wie die Sprache"
+
+#: rust/settings/src/pages/language.rs
+msgid "Apps"
+msgstr "Apps"
+
+#: rust/settings/src/pages/language.rs
+msgid "Formats"
+msgstr "Formate"
+
+#: rust/settings/src/pages/language.rs
+msgid "How apps write dates, numbers and money"
+msgstr "Wie Apps Datum, Zahlen und Geldbeträge schreiben"
+
+#: rust/settings/src/pages/language.rs
+msgid "The apps’ own translations are installed. Flatpak apps get theirs with their next update."
+msgstr "Die Übersetzungen der Apps sind installiert. Flatpak-Apps erhalten ihre mit der nächsten Aktualisierung."
+
+#: rust/settings/src/pages/language.rs
+msgid "Translations for apps"
+msgstr "Übersetzungen für Apps"
+
+#: rust/settings/src/pages/language.rs
+msgid "Without them many installed apps stay English. Flatpak apps get theirs with their next update"
+msgstr "Ohne sie bleiben viele installierte Apps englisch. Flatpak-Apps erhalten ihre mit der nächsten Aktualisierung"
+
+#: rust/settings/src/pages/language.rs
+msgid "Get"
+msgstr "Laden"
+
+#: rust/settings/src/pages/language.rs
+msgid "The language was set by hand to one this list doesn’t have."
+msgstr "Die Sprache wurde von Hand auf eine gesetzt, die hier nicht aufgeführt ist."
+
+#: rust/settings/src/sys.rs
+msgid "Mon"
+msgstr "Mo"
+
+#: rust/settings/src/sys.rs
+msgid "Monday"
+msgstr "Montag"
+
+#: rust/settings/src/sys.rs
+msgid "Tue"
+msgstr "Di"
+
+#: rust/settings/src/sys.rs
+msgid "Tuesday"
+msgstr "Dienstag"
+
+#: rust/settings/src/sys.rs
+msgid "Wed"
+msgstr "Mi"
+
+#: rust/settings/src/sys.rs
+msgid "Wednesday"
+msgstr "Mittwoch"
+
+#: rust/settings/src/sys.rs
+msgid "Thu"
+msgstr "Do"
+
+#: rust/settings/src/sys.rs
+msgid "Thursday"
+msgstr "Donnerstag"
+
+#: rust/settings/src/sys.rs
+msgid "Fri"
+msgstr "Fr"
+
+#: rust/settings/src/sys.rs
+msgid "Friday"
+msgstr "Freitag"
+
+#: rust/settings/src/sys.rs
+msgid "Sat"
+msgstr "Sa"
+
+#: rust/settings/src/sys.rs
+msgid "Saturday"
+msgstr "Samstag"
+
+#: rust/settings/src/sys.rs
+msgid "Sun"
+msgstr "So"
+
+#: rust/settings/src/sys.rs
+msgid "Sunday"
+msgstr "Sonntag"
+
+#: rust/settings/src/sys.rs
+msgid "Jan"
+msgstr "Jan."
+
+#: rust/settings/src/sys.rs
+msgid "January"
+msgstr "Januar"
+
+#: rust/settings/src/sys.rs
+msgid "Feb"
+msgstr "Feb."
+
+#: rust/settings/src/sys.rs
+msgid "February"
+msgstr "Februar"
+
+#: rust/settings/src/sys.rs
+msgid "Mar"
+msgstr "März"
+
+#: rust/settings/src/sys.rs
+msgid "March"
+msgstr "März"
+
+#: rust/settings/src/sys.rs
+msgid "Apr"
+msgstr "Apr."
+
+#: rust/settings/src/sys.rs
+msgid "April"
+msgstr "April"
+
+#: rust/settings/src/sys.rs
+msgid "May"
+msgstr "Mai"
+
+#: rust/settings/src/sys.rs
+msgid "Jun"
+msgstr "Juni"
+
+#: rust/settings/src/sys.rs
+msgid "June"
+msgstr "Juni"
+
+#: rust/settings/src/sys.rs
+msgid "Jul"
+msgstr "Juli"
+
+#: rust/settings/src/sys.rs
+msgid "July"
+msgstr "Juli"
+
+#: rust/settings/src/sys.rs
+msgid "Aug"
+msgstr "Aug."
+
+#: rust/settings/src/sys.rs
+msgid "August"
+msgstr "August"
+
+#: rust/settings/src/sys.rs
+msgid "Sep"
+msgstr "Sept."
+
+#: rust/settings/src/sys.rs
+msgid "September"
+msgstr "September"
+
+#: rust/settings/src/sys.rs
+msgid "Oct"
+msgstr "Okt."
+
+#: rust/settings/src/sys.rs
+msgid "October"
+msgstr "Oktober"
+
+#: rust/settings/src/sys.rs
+msgid "Nov"
+msgstr "Nov."
+
+#: rust/settings/src/sys.rs
+msgid "November"
+msgstr "November"
+
+#: rust/settings/src/sys.rs
+msgid "Dec"
+msgstr "Dez."
+
+#: rust/settings/src/sys.rs
+msgid "December"
+msgstr "Dezember"
+
+#: src/glassine-shell.c
+msgid "Quick settings"
+msgstr "Schnelleinstellungen"
+
+#: src/glassine-shell.c
+msgid "Controls"
+msgstr "Steuerung"
+
+#: src/glassine-shell.c
+msgid "The desk"
+msgstr "Der Schreibtisch"
+
+#: src/glassine-shell.c
+msgid "Bits & bobs"
+msgstr "Krimskrams"
+
+#: src/glassine-shell.c
+msgid "Overview"
+msgstr "Übersicht"
+
+#: src/glassine-shell.c
+msgid "Windows"
+msgstr "Fenster"
+
+#: src/glassine-shell.c
+msgid "The spread"
+msgstr "Die Doppelseite"
+
+#: src/glassine-shell.c
+msgid "The big picture"
+msgstr "Das große Ganze"
+
+#: src/glassine-shell.c
+msgid "Notifications"
+msgstr "Mitteilungen"
+
+#: src/glassine-shell.c
+msgid "Notices"
+msgstr "Hinweise"
+
+#: src/glassine-shell.c
+msgid "The post"
+msgstr "Die Post"
+
+#: src/glassine-shell.c
+msgid "Little notes"
+msgstr "Kleine Zettel"
+
+#: src/glassine-shell.c
+msgid "Fluid"
+msgstr "Flüssig"
+
+#: src/glassine-shell.c
+msgid "Balanced"
+msgstr "Ausgewogen"
+
+#: src/glassine-shell.c
+msgid "Clear"
+msgstr "Klar"
+
+#: src/glassine-shell.c
+msgid "Calm"
+msgstr "Ruhig"
+
+#: src/glassine-shell.c
+msgid "Sleep"
+msgstr "Standby"
+
+#: src/glassine-shell.c
+msgid "Keeps the page on screen, wakes in a second"
+msgstr "Die Seite bleibt stehen, wacht in einer Sekunde auf"
+
+#: src/glassine-shell.c
+msgid "Hibernate"
+msgstr "Ruhezustand"
+
+#: src/glassine-shell.c
+msgid "Off without closing apps, the power key resumes"
+msgstr "Aus, die Apps bleiben offen. Weiter mit der Ein/Aus-Taste"
+
+#: src/glassine-shell.c
+msgid "Power off"
+msgstr "Ausschalten"
+
+#: src/glassine-shell.c
+msgid "The last page stays on the panel"
+msgstr "Die letzte Seite bleibt auf dem Bildschirm"
+
+#: src/glassine-shell.c
+msgid "Android"
+msgstr "Android"
+
+#: src/glassine-shell.c
+msgid "This once — the next\nrestart returns here"
+msgstr "Nur dieses Mal, danach\nstartet wieder dieses System"
+
+#: src/glassine-shell.c
+msgid "TWRP"
+msgstr "TWRP"
+
+#: src/glassine-shell.c
+msgid "Recovery, for updates"
+msgstr "Recovery, für Updates"
+
+#: src/glassine-shell.c
+msgid "Start menu"
+msgstr "Startmenü"
+
+#: src/glassine-shell.c
+msgid "Choose what starts"
+msgstr "Auswählen, was startet"
+
+#: src/glassine-shell.c
+msgid "Restart fully"
+msgstr "Vollständig neu starten"
+
+#: src/glassine-shell.c
+msgid "Starts the hardware and the system again"
+msgstr "Startet Hardware und System neu"
+
+#: src/glassine-shell.c
+msgid "Upright"
+msgstr "Aufrecht"
+
+#: src/glassine-shell.c
+msgid "Turned right"
+msgstr "Nach rechts gedreht"
+
+#: src/glassine-shell.c
+msgid "Upside down"
+msgstr "Auf dem Kopf"
+
+#: src/glassine-shell.c
+msgid "Turned left"
+msgstr "Nach links gedreht"
+
+#: src/glassine-shell.c
+msgid "Opening network settings…"
+msgstr "Netzwerkeinstellungen werden geöffnet …"
+
+#: src/glassine-shell.c
+msgid "Opening Bluetooth settings…"
+msgstr "Bluetooth-Einstellungen werden geöffnet …"
+
+#: src/glassine-shell.c
+msgid "Opening sound settings…"
+msgstr "Toneinstellungen werden geöffnet …"
+
+#: src/glassine-shell.c
+msgid "Opening display settings…"
+msgstr "Anzeigeeinstellungen werden geöffnet …"
+
+#: src/glassine-shell.c
+msgid "Opening light settings…"
+msgstr "Lichteinstellungen werden geöffnet …"
+
+#: src/glassine-shell.c
+msgid "Auto"
+msgstr "Auto"
+
+#: src/glassine-shell.c
+msgid "Locked"
+msgstr "Fest"
+
+#: src/glassine-shell.c
+msgid "Rotation"
+msgstr "Drehung"
+
+#: src/glassine-shell.c
+msgid "E-ink fluidity"
+msgstr "E-Ink-Bewegung"
+
+#: src/glassine-shell.c
+msgid "%A, %-d %B"
+msgstr "%A, %-d. %B"
+
+#: src/glassine-shell.c
+msgid "Opening Settings…"
+msgstr "Einstellungen werden geöffnet …"
+
+#: src/glassine-shell.c
+msgid "Hold an icon for its settings"
+msgstr "Symbol halten für Einstellungen"
+
+#: src/glassine-shell.c
+msgid "Mute"
+msgstr "Stumm"
+
+#: src/glassine-shell.c
+msgid "Refresh"
+msgstr "Auffrischen"
+
+#: src/glassine-shell.c
+msgid "Brightness"
+msgstr "Helligkeit"
+
+#: src/glassine-shell.c
+msgid "Front light"
+msgstr "Beleuchtung"
+
+#: src/glassine-shell.c
+msgid "Warmth"
+msgstr "Wärme"
+
+#: src/glassine-shell.c
+msgid "Volume"
+msgstr "Lautstärke"
+
+#: src/glassine-shell.c
+msgid " · managed"
+msgstr " · automatisch"
+
+#: src/glassine-shell.c
+msgid "No apps open"
+msgstr "Keine Apps offen"
+
+#: src/glassine-shell.c
+msgid "Closes %s"
+msgstr "Schließt %s"
+
+#: src/glassine-shell.c
+msgid "Closes %s and %s"
+msgstr "Schließt %s und %s"
+
+#: src/glassine-shell.c
+msgid "Closes %s, %s and %d more"
+msgstr "Schließt %s, %s und %d weitere"
+
+#: src/glassine-shell.c
+msgid "soft restarts are off"
+msgstr "sanfte Neustarts sind aus"
+
+#: src/glassine-shell.c
+msgid "this system starts only from the hardware"
+msgstr "dieses System startet nur über die Hardware"
+
+#: src/glassine-shell.c
+msgid "this start is a bare one"
+msgstr "dies ist ein einfacher Start"
+
+#: src/glassine-shell.c
+msgid "setup is not finished"
+msgstr "die Einrichtung ist nicht abgeschlossen"
+
+#: src/glassine-shell.c
+msgid "this is a test start"
+msgstr "dies ist ein Teststart"
+
+#: src/glassine-shell.c
+msgid "a system update is on trial"
+msgstr "ein Systemupdate wird erprobt"
+
+#: src/glassine-shell.c
+msgid "this start kept nothing to restart from"
+msgstr "von diesem Start ist nichts zum Neustarten da"
+
+#: src/glassine-shell.c
+msgid "a system update is being written"
+msgstr "ein Systemupdate wird geschrieben"
+
+#: src/glassine-shell.c
+msgid "a system update waits for its test"
+msgstr "ein Systemupdate wartet auf seinen Test"
+
+#: src/glassine-shell.c
+msgid "no system to start"
+msgstr "kein System zum Starten"
+
+#: src/glassine-shell.c
+msgid "the next system needs a new kernel"
+msgstr "das nächste System braucht einen neuen Kernel"
+
+#: src/glassine-shell.c
+msgid "this start has not settled yet"
+msgstr "dieser Start ist noch nicht bestätigt"
+
+#: src/glassine-shell.c
+msgid "the next start is chosen at start-up"
+msgstr "der nächste Start wird beim Hochfahren gewählt"
+
+#: src/glassine-shell.c
+msgid "another kernel starts next"
+msgstr "als Nächstes startet ein anderer Kernel"
+
+#: src/glassine-shell.c
+msgid "the start record can't be read"
+msgstr "die Startdaten sind nicht lesbar"
+
+#: src/glassine-shell.c
+msgid "the system can't restart softly"
+msgstr "das System kann nicht sanft neu starten"
+
+#: src/glassine-shell.c
+msgid "%s, the device stays on"
+msgstr "%s, das Gerät bleibt an"
+
+#: src/glassine-shell.c
+msgid "An ordinary restart: %s"
+msgstr "Normaler Neustart: %s"
+
+#: src/glassine-shell.c
+msgid "An ordinary restart"
+msgstr "Normaler Neustart"
+
+#: src/glassine-shell.c
+msgid "Open apps will be closed for restart and power off"
+msgstr "Neustart und Ausschalten schließen offene Apps"
+
+#: src/glassine-shell.c
+msgctxt "popup"
+msgid "Power"
+msgstr "Ein/Aus"
+
+#: src/glassine-shell.c
+msgid "Restart into"
+msgstr "Neu starten in"
+
+#: src/glassine-shell.c
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: src/glassine-shell.c
+msgid "Minimized · tap to bring back"
+msgstr "Minimiert · zum Zurückholen antippen"
+
+#: src/glassine-shell.c
+msgid "%s immersive"
+msgstr "%s als Vollbild"
+
+#: src/glassine-shell.c
+msgid " hidden"
+msgstr " verdeckt"
+
+#: src/glassine-shell.c
+msgid "Empty"
+msgstr "Leer"
+
+#: src/glassine-shell.c
+msgid "Moving %s · switching screens is paused"
+msgstr "%s wird verschoben · Bildschirmwechsel pausiert"
+
+#: src/glassine-shell.c
+msgid "Tap an arrow to put %s on that side of an app · its own actions sit around it · tap another app to pick it instead"
+msgstr "Pfeil antippen, um %s auf diese Seite einer App zu legen · eigene Aktionen ringsum · andere App antippen, um sie zu wählen"
+
+#: src/glassine-shell.c
+msgid "%ld screen"
+msgstr "%ld Bildschirm"
+
+#: src/glassine-shell.c
+msgid "%ld screens"
+msgstr "%ld Bildschirme"
+
+#: src/glassine-shell.c
+msgid "%d window"
+msgstr "%d Fenster"
+
+#: src/glassine-shell.c
+msgid "%d windows"
+msgstr "%d Fenster"
+
+#: src/glassine-shell.c
+msgid "Tap a screen to go to it · tap an app to move it, make it immersive or close it · arrows reorder screens"
+msgstr "Bildschirm antippen: dorthin · App antippen: verschieben, Vollbild oder schließen · Pfeile ordnen die Bildschirme"
+
+#: src/glassine-shell.c
+msgid " · no room"
+msgstr " · kein Platz"
+
+#: src/glassine-shell.c
+msgid "now"
+msgstr "jetzt"
+
+#: src/glassine-shell.c
+msgid "%ld min ago"
+msgstr "vor %ld min"
+
+#: src/glassine-shell.c
+msgid "Yesterday %H:%M"
+msgstr "Gestern %H:%M"
+
+#: src/glassine-shell.c
+msgid "%-d %b"
+msgstr "%-d. %b"
+
+#: src/glassine-shell.c
+msgid "Tap a notice to open it"
+msgstr "Mitteilung antippen, um sie zu öffnen"
+
+#: src/glassine-shell.c
+msgid "Nothing new"
+msgstr "Nichts Neues"
+
+#: src/glassine-shell.c
+msgid "Clear all"
+msgstr "Alle löschen"
+
+#: src/glassine-shell.c
+msgid "Notice"
+msgstr "Mitteilung"
+
+#: src/glassine-shell.c
+msgid "%d more · tap a notice to open it"
+msgstr "%d weitere · Mitteilung antippen, um sie zu öffnen"
+
+#: src/glassine-shell.c
+msgid "starting …"
+msgstr "startet …"
+
+#: src/glassine-sleep-pill.c
+msgid "Sleeping"
+msgstr "Standby"
+
+#: src/glassine-sleep-pill.c
+msgid "Press the power key to wake"
+msgstr "Zum Aufwecken die Ein/Aus-Taste drücken"
+
+#: src/glassine-sleep-pill.c
+msgid "Hibernating"
+msgstr "Ruhezustand"
+
+#: src/glassine-sleep-pill.c
+msgid "Press the power key to resume"
+msgstr "Zum Fortsetzen die Ein/Aus-Taste drücken"
+
+#: src/glassine-sleep-pill.c
+msgid "Waking up…"
+msgstr "Wacht auf …"
+
+#: src/glassine-sleep-pill.c
+msgid "Back in a moment"
+msgstr "Gleich wieder da"
+
+#: src/glassine-sleep-pill.c
+msgid "Since %H:%M"
+msgstr "Seit %H:%M Uhr"
