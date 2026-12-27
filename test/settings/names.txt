@@ -6,3 +6,34 @@ Bluetooth
 Flatpak
 Flathub
 GlassineOS
+# shared rows, network, sound, light, power, time
+# the languages by their own names
+English (UK)
+English (US)
+Deutsch
+Français
+Español
+Norsk bokmål
+Nederlands
+Polski
+# sample devices and networks, another program's message
+Logitech K380
+Sony WH-1000XM4
+Wacom Bamboo Ink
+MX Keys Mini
+JBL Flip 5
+Pixel 8
+Pi-Home
+Bibliothek
+FRITZ!Box 7590 KL
+Cafe Kranich
+Vodafone-2F4A
+DIRECT-roku-551
+eduroam
+Telekom_FON
+sample@example.org
+Secrets were required, but not provided.
+# Wi-Fi security, and the cities of the time zones
+~\bWPA[0-9/]* (Personal|Enterprise)
+~\b(Amsterdam|Athens|Berlin|Brussels|Dublin|Helsinki|Lisbon|London|Madrid|Paris|Prague|Rome|Stockholm)\b
+Aa

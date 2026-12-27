@@ -2,6 +2,7 @@
 //! Wi-Fi through nmcli.
 use crate::backend::Backend;
 use crate::sys::hhmm;
+use glassine_text::tr;
 use std::time::Duration;
 
 #[derive(Clone, Debug, Default)]
@@ -215,8 +216,8 @@ impl Backend {
                 None => run(&["dev", "wifi", "connect", &ssid, "password", &pw], 60),
             };
             if rc != 0 {
-                let e = if err.is_empty() { "NetworkManager gave no reason.".into() } else { err };
-                post.error(format!("Could not connect to {ssid}"), e);
+                let e = if err.is_empty() { tr!("NetworkManager gave no reason.").into() } else { err };
+                post.error(tr!("Could not connect to {name}", name = ssid), e);
             }
             let w = read_wifi(false);
             post.send(move |ui| ui.be.wifi = w);

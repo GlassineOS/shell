@@ -5,6 +5,7 @@ use crate::css::{self, border_w, font_at, font_only, gh, ls_em, px, T};
 use crate::theme::Theme;
 use crate::ui::Ui;
 use cairo::Context;
+use glassine_text::{m, tr, trc};
 use std::borrow::Cow;
 use std::rc::Rc;
 
@@ -212,7 +213,7 @@ impl Toggle {
     pub fn new(label: impl Into<String>, sub: impl Into<String>, on: bool, f: impl Fn(&mut Ui) + 'static) -> Toggle {
         Toggle { label: label.into(), sub: sub.into(), on, act: act(f), armed: false, sub_ink: false }
     }
-    fn state(&self) -> &'static str { if self.armed { "Sure?" } else if self.on { "On" } else { "Off" } }
+    fn state(&self) -> &'static str { if self.armed { tr!("Sure?") } else if self.on { trc!("switch", "On") } else { trc!("switch", "Off") } }
     /// the width the switch leaves for the words
     fn tw(&self, c: &Ctx, w: f64) -> f64 {
         w - 14.0 - if w > 300.0 { c.m(self.state(), c.t.onLblFont, c.lbl()).0 + 14.0 } else { 0.0 } - 64.0
@@ -221,7 +222,9 @@ impl Toggle {
 
 impl Block for Toggle {
     fn mark(&self) -> (&'static str, Cow<'_, str>) { ("tog", (&self.label).into()) }
-    fn summ(&self) -> Option<String> { Some(format!("{} {}", self.label, self.state().to_lowercase())) }
+    fn summ(&self) -> Option<String> {
+        Some(if self.armed { tr!("{label} sure?", label = self.label) } else if self.on { tr!("{label} on", label = self.label) } else { tr!("{label} off", label = self.label) })
+    }
     fn height(&self, c: &Ctx, w: f64) -> f64 {
         (12.0 + col_h(c, &self.label, &self.sub, self.tw(c, w), COL).max(36.0) + 14.0).max(58.0) + c.sep()
     }
@@ -452,7 +455,7 @@ impl Dither {
 impl Block for Dither {
     fn mark(&self) -> (&'static str, Cow<'_, str>) { ("dither-pattern", (&self.label).into()) }
     fn summ(&self) -> Option<String> {
-        self.cur.map(|i| if i == 0 { "No dithering".into() } else { format!("{} dithering", self.opts[i]) })
+        self.cur.map(|i| if i == 0 { tr!("No dithering").into() } else { tr!("{pattern} dithering", pattern = self.opts[i]) })
     }
     fn height(&self, c: &Ctx, w: f64) -> f64 { 12.0 + col_h(c, &self.label, &self.sub, w, COL) + 14.0 + 8.0 + self.tray(c, w) + 16.0 + c.sep() }
     fn draw(&self, c: &mut Ctx, x: f64, y: f64, w: f64) {
@@ -796,7 +799,7 @@ impl Pager {
         c.rule(x, y + 1.0, w, &format!("1px solid {}", c.t.ink));
         let by = y + 1.0 + (65.0 - 48.0) / 2.0;
         self.arrows(c, x, x + w - 48.0, by, page);
-        let s = format!("Page {} of {}", self.n + 1, self.of);
+        let s = tr!("Page {n} of {of}", n = self.n + 1, of = self.of);
         let sh = c.m(&s, c.t.pageFont, T::default()).1;
         c.txt(&s, c.t.pageFont, x + w / 2.0, by + (48.0 - sh) / 2.0, c.t.ink, centred());
     }
@@ -822,7 +825,7 @@ impl Ruler {
     const BAND: f64 = 46.0;
     /// set: -1 shorter, +1 longer
     pub fn new(mm: f64, per: f64, card: bool, set: impl Fn(&mut Ui, i32) + 'static) -> Ruler {
-        let label = if card { "A bank card · 85.6 mm".into() } else { format!("{} cm", (mm / 10.0).round_ties_even()) };
+        let label = if card { tr!("A bank card · {width} mm", width = glassine_text::number(85.6, 1)) } else { tr!("{n} cm", n = (mm / 10.0).round_ties_even()) };
         Ruler { mm, per, card, label, set: Rc::new(set) }
     }
 }
@@ -851,7 +854,7 @@ impl Block for Ruler {
             c.fill(x + len - 0.75, ry, 1.5, 34.0, t.ink);
         }
         let (by, bh, mut bx) = (ry + Self::BAND + 14.0, gh(48.0, t.btnFont), x);
-        for (d, glyph, word) in [(-1, "remove", "Shorter"), (1, "add", "Longer")] {
+        for (d, glyph, word) in [(-1, "remove", tr!("Shorter")), (1, "add", tr!("Longer"))] {
             let (lw, th) = c.m(word, t.btnFont, T::default());
             let bw = if w < 400.0 { 48.0 } else { 14.0 + 22.0 + 6.0 + lw + 18.0 };
             c.boxed((bx, by, bw, bh), "999px", t.btnBg, t.btnSh, "");
@@ -871,8 +874,8 @@ impl Block for Ruler {
 pub struct Rotation { pub auto: bool, pub lock: i32, pub sensor: i32, set: Set }
 
 impl Rotation {
-    const NAMES: [&'static str; 4] = ["Upright", "Turned right", "Upside down", "Turned left"];
-    const SIDES: [&'static str; 4] = ["Top at the top", "Top at the right", "Top at the bottom", "Top at the left"];
+    const NAMES: [&'static str; 4] = [m!("Upright"), m!("Turned right"), m!("Upside down"), m!("Turned left")];
+    const SIDES: [&'static str; 4] = [m!("Top at the top"), m!("Top at the right"), m!("Top at the bottom"), m!("Top at the left")];
     pub fn new(auto: bool, lock: i32, sensor: i32, set: impl Fn(&mut Ui, i32) + 'static) -> Rotation { Rotation { auto, lock, sensor, set: Rc::new(set) } }
     fn grid(w: f64) -> (usize, f64) {
         let n = (((w + 8.0) / 92.0).floor() as i32).clamp(1, 4) as usize;
@@ -880,16 +883,16 @@ impl Rotation {
     }
     fn cell_h(c: &Ctx) -> f64 {
         let o = T { lh: Some(1.2), ..T::default() };
-        let nh = c.m("Upright", &font_at(c.t.dateFont, "13px"), o).1;
-        8.0 + 38.0 + 5.0 + 6.0 + nh + 6.0 + c.m("Top at the top", &font_at(c.t.dateFont, "11px"), o).1 + 6.0
+        let nh = c.m(tr!("Upright"), &font_at(c.t.dateFont, "13px"), o).1;
+        8.0 + 38.0 + 5.0 + 6.0 + nh + 6.0 + c.m(tr!("Top at the top"), &font_at(c.t.dateFont, "11px"), o).1 + 6.0
     }
 }
 
 impl Block for Rotation {
     fn mark(&self) -> (&'static str, Cow<'_, str>) { ("rot", "".into()) }
     fn summ(&self) -> Option<String> {
-        let (word, cur) = if self.auto { ("Auto", self.sensor) } else { ("Locked", self.lock) };
-        Some(format!("{word} · {}", Self::NAMES[(cur / 90).rem_euclid(4) as usize]))
+        let (word, cur) = if self.auto { (tr!("Auto"), self.sensor) } else { (tr!("Locked"), self.lock) };
+        Some(format!("{word} · {}", glassine_text::tr(Self::NAMES[(cur / 90).rem_euclid(4) as usize])))
     }
     fn height(&self, c: &Ctx, w: f64) -> f64 {
         let rows = 4usize.div_ceil(Self::grid(w).0) as f64;
@@ -918,9 +921,9 @@ impl Block for Rotation {
             let _ = c.cr.restore();
             let ny = dy + 38.0 + 5.0 + 6.0;
             let o = T { lh: Some(1.2), maxw: Some(cw - 8.0), ..centred() };
-            let nh = c.txt(Self::NAMES[i], &font_at(t.dateFont, "13px"), cx + cw / 2.0, ny, fg, T { weight: Some(if sel || now { 600 } else { 400 }), ..o }).1;
+            let nh = c.txt(glassine_text::tr(Self::NAMES[i]), &font_at(t.dateFont, "13px"), cx + cw / 2.0, ny, fg, T { weight: Some(if sel || now { 600 } else { 400 }), ..o }).1;
             if w >= 480.0 || now || sel {
-                let tag = if now { "Now" } else if sel { "Locked" } else { Self::SIDES[i] };
+                let tag = if now { tr!("Now") } else if sel { tr!("Locked") } else { glassine_text::tr(Self::SIDES[i]) };
                 c.txt(tag, &font_at(t.dateFont, "11px"), cx + cw / 2.0, ny + nh + 6.0, fg, o);
             }
             let set = self.set.clone();
@@ -932,10 +935,10 @@ impl Block for Rotation {
 
 fn byline(name: &str) -> &'static str {
     match name {
-        "white" => "Bright paper, crisp ink, nothing in the way",
-        "editorial" => "Serif type and fine rules, set like a good magazine",
-        "stationery" => "Cloth, cardstock and Garamond from the writing desk",
-        _ => "Pencil outlines, a felt marker and washi tape",
+        "white" => tr!("Bright paper, crisp ink, nothing in the way"),
+        "editorial" => tr!("Serif type and fine rules, set like a good magazine"),
+        "stationery" => tr!("Cloth, cardstock and Garamond from the writing desk"),
+        _ => tr!("Pencil outlines, a felt marker and washi tape"),
     }
 }
 
@@ -944,13 +947,13 @@ fn byline(name: &str) -> &'static str {
 pub struct Tile { pub name: String, pub t: &'static Theme, pub on: bool, pub act: Act }
 
 impl Tile {
-    fn state(&self) -> &'static str { if self.on { "In use" } else { "Tap to use" } }
+    fn state(&self) -> &'static str { if self.on { tr!("In use") } else { tr!("Tap to use") } }
     fn text_h(&self, c: &Ctx, by: bool, w: f64, gap: f64) -> f64 {
         let mut h = c.m(&self.name, self.t.nameFont, wrap(w)).1;
         if by {
             h += gap + c.m(byline(self.t.name), c.t.dateFont, T { lh: Some(1.35), ..wrap(w) }).1;
         }
-        h + gap + c.m("Tap to use", c.t.dateFont, wrap(w)).1
+        h + gap + c.m(tr!("Tap to use"), c.t.dateFont, wrap(w)).1
     }
     fn text(&self, c: &Ctx, by: bool, x: f64, mut y: f64, w: f64, gap: f64) {
         let t = c.t;
@@ -1137,7 +1140,8 @@ impl Block for Offset {
         col(c, self.label, &self.sub, x, y + 10.0 + lo, cw, Col { gap: 2.0, ..COL });
         c.txt(&self.val, t.bigFont, x + w, y + 10.0 + vo, t.ink, right());
         let gy = y + 10.0 + top_h + 4.0;
-        let (rw, rh) = c.m("Reset", t.btnFont, T::default());
+        let reset = tr!("Reset");
+        let (rw, rh) = c.m(reset, t.btnFont, T::default());
         let rw = rw + 48.0;
         let (gw, v) = (w - 14.0 - rw, self.off as f64);
         c.boxed((x, gy + px(t.grooveTop), gw, px(t.grooveH)), t.grooveR, t.grooveBg, t.grooveSh, "");
@@ -1148,7 +1152,7 @@ impl Block for Offset {
         knob(c, x + gw * (50.0 + v) / 100.0, gy);
         let bx = x + w - rw;
         c.boxed((bx, gy, rw, 48.0), "999px", t.btnBg, t.btnSh, "");
-        c.txt("Reset", t.btnFont, bx + 24.0, gy + (48.0 - rh) / 2.0, if v != 0.0 { t.ink } else { c.off }, T::default());
+        c.txt(reset, t.btnFont, bx + 24.0, gy + (48.0 - rh) / 2.0, if v != 0.0 { t.ink } else { c.off }, T::default());
         if v != 0.0 {
             let set = self.set.clone();
             c.hit((bx, gy, rw, 48.0), &act(move |ui| set(ui, 0)));
