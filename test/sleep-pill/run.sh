@@ -173,4 +173,14 @@ r=0; sp 2>/dev/null || r=$?; [ $r = 2 ] && ok "start picture: no OUT: usage" || 
 # the default time text: "Since HH:MM" now (the text itself is in the pixels; only the run is checked)
 GLASSINE_EPD_CONF=$T/epd.conf $P -t white $T/p.pam >/dev/null && ok "default time text" || bad "default time text"
 
+# the device's language (specs/028-languages), from the session's file: root has no session's environment
+python3 /r/tools/i18n compile $T/loc
+said() { GLASSINE_LOCALEDIR=$T/loc GLASSINE_LOCALE_FILE=$T/lang.sh GLASSINE_EPD_CONF=$T/epd.conf $P -t white -s x -r 0 ${2:-} $T/$1.pam >/dev/null; }
+echo 'export LANG=en_GB.UTF-8' > $T/lang.sh; said en
+echo 'export LANG=de_DE.UTF-8' > $T/lang.sh; said de "-p /out/german.png"
+cmp -s $T/en.pam $T/de.pam && bad "the notice in German" || ok "the notice in German"
+# a catalogue cut off anywhere is English or German, never a crash
+mo=$T/loc/de/LC_MESSAGES/glassine-shell.mo; cp $mo $T/whole.mo; n=$(wc -c < $mo); r=0
+for part in 0 3 20 27 28 40 500 $((n / 3)) $((n / 2)) $((n - 1)); do head -c $part $T/whole.mo > $mo; said cut || r=$part; done
+[ $r = 0 ] && ok "a damaged catalogue" || bad "a damaged catalogue: $r bytes of it"
 exit $fail

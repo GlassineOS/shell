@@ -65,14 +65,15 @@
 #include <unistd.h>
 #include <cairo.h>
 #include <glassine-ui.h>
+#include "i18n.h"
 #include "wayland/swayd-size.h"
 
 static const UiVoice *T;
 /* the pill's words, by mode: the only place they are written */
 static const struct { const char *mode, *title, *hint; int timed; } modes[] = {
-    { "sleep",     "Sleeping",    "Press the power key to wake",   1 },
-    { "hibernate", "Hibernating", "Press the power key to resume", 1 },
-    { "resume",    "Waking up…",  "Back in a moment",              0 },
+    { "sleep",     N_("Sleeping"),    N_("Press the power key to wake"),   1 },
+    { "hibernate", N_("Hibernating"), N_("Press the power key to resume"), 1 },
+    { "resume",    N_("Waking up…"),  N_("Back in a moment"),              0 },
 };
 static const char *title, *hint_text;
 
@@ -288,8 +289,9 @@ int main(int argc, char **argv)
         case 'p': png = optarg; break;
         default: goto usage;
         }
+    i18n_load();
     for (size_t i = 0; i < sizeof modes / sizeof *modes; i++)
-        if (!strcmp(mode, modes[i].mode)) { title = modes[i].title; hint_text = modes[i].hint; timed = modes[i].timed; }
+        if (!strcmp(mode, modes[i].mode)) { title = tr(modes[i].title); hint_text = tr(modes[i].hint); timed = modes[i].timed; }
     if (!title || optind != argc - 1) {
 usage:
         fprintf(stderr, "usage: glassine-sleep-pill [-m sleep|hibernate|resume] [-t VOICE] [-r DEG] [-s TEXT] [-W W -H H | -b PNM] [-p PNG] OUT\n");
@@ -325,7 +327,7 @@ usage:
     char sb[32] = "";
     if (!since) {
         time_t t = time(NULL);
-        if (timed) strftime(sb, sizeof sb, "Since %H:%M", localtime(&t));
+        if (timed) strftime(sb, sizeof sb, _("Since %H:%M"), localtime(&t));
         since = sb;
     }
 

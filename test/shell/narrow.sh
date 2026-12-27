@@ -3,10 +3,17 @@
 # px, with glassine-swayd. The bar keeps the focused window's close button; no target of the bar
 # or of Overview overlaps another or leaves the screen; every Overview action is reachable and
 # does what it says (the checks read sway's tree).
+#   narrow.sh [LOCALE]    in another language, with this tree's catalogues (specs/028-languages)
 set -u
+SAY=${1:-} N=narrow${1:+-${1%%_*}}
 T=/r/test/shell B=/tmp/b LW=404 LH=546
-export HOME=/tmp/home-narrow XDG_RUNTIME_DIR=/tmp/rt-narrow GLASSINE_SYSFS=/tmp/sys-narrow
-HITS=$XDG_RUNTIME_DIR/hits L=/out/shell-narrow.log
+export HOME=/tmp/home-$N XDG_RUNTIME_DIR=/tmp/rt-$N GLASSINE_SYSFS=/tmp/sys-$N
+HITS=$XDG_RUNTIME_DIR/hits L=/out/shell-$N.log
+if [ -n "$SAY" ]; then
+    export GLASSINE_LOCALEDIR=/tmp/loc-$N GLASSINE_LOCALE_FILE=/tmp/$N-locale.sh
+    python3 /r/tools/i18n compile $GLASSINE_LOCALEDIR || exit 1
+    printf 'export LANG=%s\n' "$SAY" > $GLASSINE_LOCALE_FILE
+fi
 mkdir -p -m 700 $XDG_RUNTIME_DIR; mkdir -p $HITS $HOME/.local/share/applications $HOME/.config/glassine $HOME/.config/glassine-shell
 printf '11.83 HEADLESS-1\n' > $HOME/.config/glassine/output-density
 mkdir -p $GLASSINE_SYSFS/class/power_supply/battery $GLASSINE_SYSFS/class/backlight/backlight
@@ -16,7 +23,7 @@ echo Charging > $GLASSINE_SYSFS/class/power_supply/battery/status
 echo 100 > $GLASSINE_SYSFS/class/backlight/backlight/max_brightness
 echo 50 > $GLASSINE_SYSFS/class/backlight/backlight/brightness
 fail=0
-expect() { if [ "$2" = "$3" ]; then echo "ok   narrow: $1"; else echo "FAIL narrow: $1"; echo "     got: $2 | want: $3"; fail=1; fi; }
+expect() { if [ "$2" = "$3" ]; then echo "ok   $N: $1"; else echo "FAIL $N: $1"; echo "     got: $2 | want: $3"; fail=1; fi; }
 sm() { swaymsg "$@"; }
 tree() { swaymsg -t get_tree -r | python3 $T/tree.py "$@"; }
 nh() { python3 $T/hit.py --count $HITS/$1 "$2" "${3:--}" "${4:--}"; }
@@ -25,7 +32,7 @@ tap() {
     p=$(python3 $T/hit.py $HITS/$1 "$2" "${3:--}" "${4:--}" 0) || { expect "a target $*" "none" "one"; return 1; }
     ptr tap $p; sleep 1
 }
-shot() { sleep 0.8; grim -o HEADLESS-1 /out/shots/narrow-$1.png; }
+shot() { sleep 0.8; grim -o HEADLESS-1 /out/shots/$N-$1.png; }
 view() { grep -o 'view [0-9]' $L | tail -1 | cut -d' ' -f2; }
 clean() { expect "$2: no target over another, all on the screen" "$(python3 $T/overlap.py $HITS/$1.tap $LW $LH)" "clean"; }
 # Overview's page that has the target: page_to NAME [ARG] [WIN]
@@ -51,7 +58,7 @@ for a in terminal:Terminal:utilities-terminal-symbolic notes:Notes:accessories-t
     printf '[Desktop Entry]\nType=Application\nName=%s\nExec=foot -a %s sleep 600\nIcon=%s\n' "${r%%:*}" "$id" "${r#*:}" \
         > $HOME/.local/share/applications/$id.desktop
 done
-cat > /tmp/sway-narrow.conf <<C
+cat > /tmp/sway-$N.conf <<C
 output HEADLESS-1 resolution 1072x1448 scale 2.65 bg #ffffff solid_color
 default_border none
 default_floating_border none
@@ -59,14 +66,14 @@ gaps inner 20
 gaps outer -20
 smart_gaps on
 C
-WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 $B/sway -c /tmp/sway-narrow.conf >/out/sway-narrow.log 2>&1 &
+WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 $B/sway -c /tmp/sway-$N.conf >/out/sway-$N.log 2>&1 &
 SWAYPID=$!
 for i in $(seq 1 50); do ls $XDG_RUNTIME_DIR/sway-ipc.* >/dev/null 2>&1 && break; sleep 0.2; done
 export SWAYSOCK=$(ls $XDG_RUNTIME_DIR/sway-ipc.*) WAYLAND_DISPLAY=wayland-1
 export GLASSINE_HOME_APP_ID=test-home
-$B/glassine-swayd -v 2>/out/swayd-narrow.log &
+$B/glassine-swayd -v 2>/out/swayd-$N.log &
 GLASSINE_SHELL_HITS=$HITS $B/glassine-shell -v >$L 2>&1 &
-mkfifo $XDG_RUNTIME_DIR/vptr; $B/vptr $XDG_RUNTIME_DIR/vptr $LW $LH 2>/out/vptr-narrow.log &
+mkfifo $XDG_RUNTIME_DIR/vptr; $B/vptr $XDG_RUNTIME_DIR/vptr $LW $LH 2>/out/vptr-$N.log &
 sleep 2
 open() { sm -q "workspace number $1; exec foot -a $2 sleep 600"; sleep 1.2; }
 

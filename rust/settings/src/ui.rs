@@ -4,6 +4,7 @@
 use crate::backend::Backend;
 use crate::blocks::{act, Act, Part};
 use crate::wifi::{Login, Net, NetInfo};
+use glassine_text::{m, tr};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
@@ -37,7 +38,7 @@ pub struct Sheet {
 
 impl Sheet {
     pub fn new(title: impl Into<String>, body: impl Into<String>) -> Sheet {
-        Sheet { title: title.into(), body: body.into(), code: None, ok: None, cancel: "Cancel", other: None, on_cancel: None, extra: None, icon: None, parts: Vec::new(), size: String::new(), stage: Stage::Shown }
+        Sheet { title: title.into(), body: body.into(), code: None, ok: None, cancel: tr!("Cancel"), other: None, on_cancel: None, extra: None, icon: None, parts: Vec::new(), size: String::new(), stage: Stage::Shown }
     }
     /// the button that does it; it closes the sheet first
     pub fn ok(self, label: &str, f: impl Fn(&mut Ui) + 'static) -> Sheet {
@@ -121,10 +122,10 @@ pub struct Ui {
 }
 
 const TABS: &[(&str, &str, &str)] = &[
-    ("eink", "contrast", "E-ink"), ("apps", "apps", "Apps"), ("power", "battery_5_bar", "Power"), ("appearance", "palette", "Appearance"),
-    ("pen", "draw", "Pen"), ("wifi", "wifi", "Wi-Fi"), ("sound", "volume_up", "Sound"), ("light", "light_mode", "Light"),
-    ("bt", "bluetooth", "Bluetooth"), ("accounts", "calendar_month", "Accounts"), ("keyboard", "keyboard", "Keyboard"),
-    ("gestures", "swipe", "Gestures"), ("time", "schedule", "Date & time"), ("storage", "hard_drive", "Storage"), ("about", "info", "About"),
+    ("eink", "contrast", m!("E-ink")), ("apps", "apps", m!("Apps")), ("power", "battery_5_bar", m!("Power")), ("appearance", "palette", m!("Appearance")),
+    ("pen", "draw", m!("Pen")), ("wifi", "wifi", m!("Wi-Fi")), ("sound", "volume_up", m!("Sound")), ("light", "light_mode", m!("Light")),
+    ("bt", "bluetooth", "Bluetooth"), ("accounts", "calendar_month", m!("Accounts")), ("keyboard", "keyboard", m!("Keyboard")),
+    ("gestures", "swipe", m!("Gestures")), ("time", "schedule", m!("Date & time")), ("language", "translate", m!("Language")), ("storage", "hard_drive", m!("Storage")), ("about", "info", m!("About")),
 ];
 
 /// the tabs of what this device has
@@ -231,7 +232,7 @@ impl Ui {
     }
 
     pub fn error(&mut self, title: String, body: String) {
-        self.sheet = Some(Sheet { cancel: "OK", ..Sheet::new(title, body) });
+        self.sheet = Some(Sheet { cancel: tr!("OK"), ..Sheet::new(title, body) });
         self.sync_osk();
     }
 
@@ -354,8 +355,8 @@ impl Ui {
                     }
                     return (a.then)(ui);
                 }
-                Some(false) => "That isn’t an administrator’s password.",
-                None => "The password couldn’t be checked. Try again, or restart the device.",
+                Some(false) => tr!("That isn’t an administrator’s password."),
+                None => tr!("The password couldn’t be checked. Try again, or restart the device."),
             };
         });
     }
@@ -411,7 +412,7 @@ impl Ui {
 
     pub fn sheet_forget_net(&mut self) {
         let ssid = self.net.clone();
-        self.sheet = Some(Sheet::new(format!("Forget {ssid}?"), "The saved password is removed. You will need it again to reconnect.").ok("Forget", move |ui| {
+        self.sheet = Some(Sheet::new(tr!("Forget {name}?", name = ssid), tr!("The saved password is removed. You will need it again to reconnect.")).ok(tr!("Forget"), move |ui| {
             ui.be.forget(&ssid);
             ui.go("wifi");
         }));

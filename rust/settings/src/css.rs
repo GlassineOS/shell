@@ -534,11 +534,17 @@ fn line_boxes(l: &Laid, lh: f64) -> (Vec<(pango::LayoutLine, f64, f64)>, f64) {
     (out, n * pitch)
 }
 
+thread_local!(static SEEN: std::cell::RefCell<Option<Vec<(String, bool)>>> = const { std::cell::RefCell::new(None) });
+/// from now on every text drawn is kept, and was it cut off? (`--texts`)
+pub fn see() { SEEN.set(Some(vec![])) }
+pub fn seen() -> Vec<(String, bool)> { SEEN.take().unwrap_or_default() }
+
 /// draws s with its top at y; "" as the colour only measures
 pub fn text(cr: &Context, s: &str, f: &str, x: f64, y: f64, col: &str, o: T) -> (f64, f64) {
     let l = layout(cr, s, f, &o);
     let c = color(col);
     if let Some(c) = c {
+        SEEN.with_borrow_mut(|v| if let Some(v) = v { v.push((s.into(), l.lo.is_ellipsized())) });
         src(cr, c);
     }
     let left = |w: f64| x - match o.align { 1 => w / 2.0, 2 => w, _ => 0.0 };

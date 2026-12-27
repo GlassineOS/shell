@@ -10,7 +10,8 @@
 //! For tests: GLASSINE_UPDATE_RESULT, GLASSINE_UPDATE_CONF, GLASSINE_UPDATE_SEEN, GLASSINE_UPDATE_POLL
 //! (seconds), GLASSINE_SETTINGS (the command).
 use gio::{glib, DBusConnection};
-use glassine_agents::{env, follow, log, open_settings, session, show, Notice};
+use glassine_agents::{env, follow, follow_language, log, open_settings, session, show, Notice};
+use glassine_text::{m, tr};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -30,14 +31,14 @@ fn due(result: &str, mode: Policy) -> Option<(String, &'static str, &'static str
     let (r, why, staged, newest) = (get("result"), get("reason"), get("staged"), get("newest"));
     // this run staged it, or a later one found it staged: it stays ready until the restart
     if (r == "staged" && !staged.is_empty()) || (r == "up-to-date" && why == "staged" && !newest.is_empty()) {
-        let text = if get("restore_removed").is_empty() { "Restart to update." }
-            else { "Restart to update. An old restore point was removed to make room. Your files and apps were not touched." };
-        return Some((format!("staged:{}", if staged.is_empty() { newest } else { staged }), "Update ready", text));
+        let text = if get("restore_removed").is_empty() { m!("Restart to update.") }
+            else { m!("Restart to update. An old restore point was removed to make room. Your files and apps were not touched.") };
+        return Some((format!("staged:{}", if staged.is_empty() { newest } else { staged }), m!("Update ready"), text));
     }
     match (r, why) {
         _ if newest.is_empty() => None,
-        ("failed", "no-room") => Some((format!("room:{newest}"), "An update needs more space", "Open Settings to see how much.")),
-        ("available", _) if mode == Policy::Notify => Some((format!("available:{newest}"), "Update available", "Open Settings to download it.")),
+        ("failed", "no-room") => Some((format!("room:{newest}"), m!("An update needs more space"), m!("Open Settings to see how much."))),
+        ("available", _) if mode == Policy::Notify => Some((format!("available:{newest}"), m!("Update available"), m!("Open Settings to download it."))),
         _ => None,
     }
 }
@@ -56,7 +57,8 @@ fn look(bus: &DBusConnection, mine: &RefCell<Vec<u32>>) {
     if read(&seen).trim() == key {
         return;
     }
-    match show(bus, &Notice { app: "System update", icon: "system-software-update", title, body, tap: "Open Settings" }) {
+    follow_language();
+    match show(bus, &Notice { app: tr!("System update"), icon: "system-software-update", title: tr(title), body: tr(body), tap: tr!("Open Settings") }) {
         Ok(id) => mine.borrow_mut().push(id),
         Err(e) => return log(format!("not shown: {}", e.message())), // the shell is not up yet: next time
     }
@@ -69,6 +71,7 @@ fn look(bus: &DBusConnection, mine: &RefCell<Vec<u32>>) {
 }
 
 fn main() {
+    glassine_text::init();
     let bus = session();
     let mine: Rc<RefCell<Vec<u32>>> = Rc::default();
     let m = mine.clone();

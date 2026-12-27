@@ -3,11 +3,12 @@
 use crate::backend::Backend;
 use crate::sys::{at, exists, home, read, remove, run, write};
 use std::collections::BTreeMap;
+use glassine_text::{m, tr};
 
 /// the bar shows it now, not at its next look
 const BAR: &[&str] = &["glassine-shell", "status"];
 const ZONES: &str = "/usr/share/zoneinfo";
-const REGIONS: [&str; 9] = ["Africa", "America", "Antarctica", "Asia", "Atlantic", "Australia", "Europe", "Indian", "Pacific"];
+const REGIONS: [&str; 9] = [m!("Africa"), m!("America"), m!("Antarctica"), m!("Asia"), m!("Atlantic"), m!("Australia"), m!("Europe"), m!("Indian"), m!("Pacific")];
 
 #[derive(Clone, Debug)]
 pub struct Clock { pub zone: (String, String), pub h24: bool, pub ntp: bool, pub synced: String, zones: Option<BTreeMap<String, Vec<String>>> }
@@ -18,6 +19,9 @@ impl Default for Clock {
 
 /// "Los_Angeles", "Argentina/Ushuaia" as a person reads it
 pub fn city(c: &str) -> String { c.rsplit('/').next().unwrap_or(c).replace('_', " ") }
+
+/// a zone's region as shown; its name stays the id
+pub fn region(r: &str) -> &str { REGIONS.iter().find(|x| **x == r).map_or(r, |x| tr(x)) }
 
 fn clock12() -> String { home() + "/.config/glassine-shell/clock12" }
 
@@ -39,7 +43,7 @@ impl Clock {
             ("Europe", "Amsterdam Athens Berlin Brussels Dublin Helsinki Lisbon London Madrid Paris Prague Rome Stockholm Vienna Warsaw Zurich"),
             ("Pacific", "Auckland Fiji Honolulu")];
         let zones = z.iter().map(|(r, c)| (r.to_string(), c.split(' ').map(String::from).collect())).collect();
-        Clock { synced: "today at 19:02".into(), zones: Some(zones), ..Clock::default() }
+        Clock { synced: glassine_text::tr!("today at 19:02").into(), zones: Some(zones), ..Clock::default() }
     }
 
     pub fn read(&mut self) {
@@ -50,7 +54,7 @@ impl Clock {
             self.zone = (r.into(), c.into());
         }
         let t = std::fs::metadata("/var/lib/glassine/ntp-synced").and_then(|m| m.modified()).ok();
-        self.synced = t.and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|t| at(Some(t.as_secs() as i64), "%-d %b at %H:%M")).unwrap_or_default();
+        self.synced = t.and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|t| at(Some(t.as_secs() as i64), glassine_text::tr!("%-d %b at %H:%M"))).unwrap_or_default();
     }
 
     /// region -> its cities; read once
@@ -65,7 +69,11 @@ impl Clock {
 
     /// the time as the bar shows it
     pub fn now(h24: bool) -> String {
-        if h24 { at(None, "%H:%M") } else { at(None, "%-I:%M ") + if at(None, "%H").as_str() < "12" { "am" } else { "pm" } }
+        if h24 {
+            return at(None, "%H:%M");
+        }
+        let time = at(None, "%-I:%M");
+        if at(None, "%H").as_str() < "12" { glassine_text::tr!("{time} am", time = time) } else { glassine_text::tr!("{time} pm", time = time) }
     }
 }
 
@@ -73,7 +81,7 @@ impl Backend {
     /// what became of saving something
     pub fn saved(&mut self, r: Result<(), String>) {
         if let Err(e) = r {
-            self.bg(move |post| post.error("Could not save the setting", e));
+            self.bg(move |post| post.error(glassine_text::tr!("Could not save the setting"), e));
         }
     }
 

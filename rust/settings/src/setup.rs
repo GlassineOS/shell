@@ -8,7 +8,7 @@
 //!   --demo                     sample data; nothing is read or written
 //!   --render OUT.png --step S  one step as a picture: --theme --size WxH | --px WxH --factor --density
 //!                              --ui-size --text --layout --packs A,B --joined SSID --big --scroll N
-mod data;
+pub mod data;
 mod draw;
 mod needs;
 mod steps;
@@ -20,6 +20,7 @@ use crate::display::{Display, Monitor};
 use crate::Args;
 use cairo::{Format, ImageSurface};
 use data::{Pack, Place};
+use glassine_text::{m, tr};
 use glassine_window::{Compose, Field, Frame, Key, Output, Purpose, Waker};
 use std::rc::Rc;
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -34,14 +35,21 @@ pub enum Step { Welcome, Look, Location, Keyboard, Network, Account, Software, R
 
 /// every step in order, its name and its id
 const STEPS: [(Step, &str, &str); 10] = [
-    (Step::Welcome, "Welcome", "welcome"), (Step::Look, "Look", "look"), (Step::Location, "Location", "location"), (Step::Keyboard, "Keyboard", "keyboard"),
-    (Step::Network, "Network", "network"), (Step::Account, "Account", "account"), (Step::Software, "Software", "software"), (Step::Review, "Review", "review"),
-    (Step::Installing, "Installing", "installing"), (Step::Done, "Done", "done"),
+    (Step::Welcome, m!("Welcome"), "welcome"), (Step::Look, m!("Look"), "look"), (Step::Location, m!("Location"), "location"), (Step::Keyboard, m!("Keyboard"), "keyboard"),
+    (Step::Network, m!("Network"), "network"), (Step::Account, m!("Account"), "account"), (Step::Software, m!("Software"), "software"), (Step::Review, m!("Review"), "review"),
+    (Step::Installing, m!("Installing"), "installing"), (Step::Done, m!("Done"), "done"),
 ];
 
 impl Step {
     fn row(self) -> &'static (Step, &'static str, &'static str) { STEPS.iter().find(|s| s.0 == self).unwrap_or(&STEPS[0]) }
-    fn name(self) -> &'static str { self.row().1 }
+    fn name(self) -> &'static str { glassine_text::tr(self.row().1) }
+    /// the name as it stands inside a heading
+    fn lower(self) -> &'static str {
+        match self {
+            Step::Welcome => tr!("welcome"), Step::Look => tr!("look"), Step::Location => tr!("location"), Step::Keyboard => tr!("keyboard"), Step::Network => tr!("network"),
+            Step::Account => tr!("account"), Step::Software => tr!("software"), Step::Review => tr!("review"), Step::Installing => tr!("installing"), Step::Done => tr!("done"),
+        }
+    }
     fn id(self) -> &'static str { self.row().2 }
     fn from(id: &str) -> Option<Step> { STEPS.iter().find(|s| s.2 == id).map(|s| s.0) }
 }
@@ -121,8 +129,8 @@ impl State {
     }
 
     pub fn pw_rules(&self) -> [(bool, &'static str); 3] {
-        [(self.pw.chars().count() >= 8, "At least 8 characters"), (!self.pw.is_empty() && self.pw == self.pw2, "Both entries match"),
-         (!COMMON.contains(&self.pw.to_lowercase().as_str()), "Not on the list of common passwords")]
+        [(self.pw.chars().count() >= 8, m!("At least 8 characters")), (!self.pw.is_empty() && self.pw == self.pw2, m!("Both entries match")),
+         (!COMMON.contains(&self.pw.to_lowercase().as_str()), m!("Not on the list of common passwords"))]
     }
 
     pub fn account_ok(&self) -> bool {
@@ -182,6 +190,7 @@ impl Setup {
             (a.nets, a.display) = (data::sample_nets(), Display::sample());
         } else {
             a.read_device();
+            glassine_text::set(&a.s.lang);
             a.read_sizes();
         }
         a
@@ -405,11 +414,15 @@ fn render(a: &Args) -> Result<(), String> {
     }
     let s = ImageSurface::create(Format::Rgb24, w as i32, h as i32).map_err(|e| e.to_string())?;
     let mm = glassine_ui::mm_per_px(factor, density);
+    if a.has("--texts") {
+        crate::css::see();
+    }
     let d = picture(&mut p, &s, factor, mm).ok_or("the picture could not be drawn")?;
     if p.s.scroll > d.max_scroll {
         p.s.scroll = d.max_scroll;
         picture(&mut p, &s, factor, mm);
     }
+    crate::texts(a)?;
     let mut f = std::fs::File::create(a.opt("--render").unwrap_or("out.png")).map_err(|e| e.to_string())?;
     s.write_to_png(&mut f).map_err(|e| e.to_string())
 }
@@ -428,7 +441,7 @@ pub fn main(a: &Args) -> Result<(), String> {
     if a.has("--render") {
         return render(a);
     }
-    glassine_window::run("GlassineOS setup", "glassine-setup", |w: Waker| {
+    glassine_window::run(tr!("GlassineOS setup"), "glassine-setup", |w: Waker| {
         let mut p = Setup::new(a.has("--demo"));
         p.wake = Arc::new(move || w.wake());
         if !p.demo {

@@ -66,6 +66,13 @@ ok "hibernate where the check refuses: 3, the step does not run" "as kid $P hibe
 rm -f /tmp/hib.check
 ok "the session verb is gone" "as anna $P session sway; [ \$? != 0 ] && ! ran sway"
 ok "admin: timezone without a password" "as anna $R timezone Europe/Berlin && [ \"\$(cat /etc/timezone)\" = Europe/Berlin ]"
+L=/etc/profile.d/glassine-locale.sh; mkdir -p /etc/profile.d; rm -f $L; printf 'voice=white\nlanguage=en-GB\nlayout=de\n' > /etc/glassine/setup.conf
+: > /tmp/ran
+ok "kid: language refused with 77, nothing written" "as kid $R language de_DE.UTF-8 de_DE.UTF-8; [ \$? = 77 ] && [ ! -e $L ]"
+ok "admin: language: the session's file, the setup's record, Flatpak's languages" "as anna $R language de_DE.UTF-8 de_DE.UTF-8 && [ \"\$(. $L; echo \$LANG \$LC_TIME)\" = de_DE.UTF-8 ] && [ \"\$(tr '\n' ' ' < /etc/glassine/setup.conf)\" = 'voice=white language=de layout=de ' ] && ran 'config --system --set languages de;en'"
+ok "admin: another language's formats" "as anna $R language en_US.UTF-8 de_DE.UTF-8 && [ \"\$(. $L; echo \$LANG \$LC_TIME \$LC_PAPER)\" = 'en_US.UTF-8 de_DE.UTF-8 de_DE.UTF-8' ] && grep -qx language=en-US /etc/glassine/setup.conf && ran 'languages en;de'"
+cp $L /tmp/lang.was
+ok "admin: a language that isn't one is refused (2), file kept" "for v in 'de_DE.UTF-8' 'de de' 'de_DE.UTF-8;reboot de_DE.UTF-8' '../x de_DE.UTF-8'; do as anna $R language \$v; [ \$? = 2 ] || exit 1; done; cmp -s $L /tmp/lang.was && [ ! -e $L.new ]"
 ok "admin: flatpak-updates writes the word, atomically" "for w in notify off automatic; do as anna $R flatpak-updates \$w && [ \"\$(cat /etc/glassine/flatpak-updates)\" = \$w ] || exit 1; done; [ ! -e /etc/glassine/flatpak-updates.new ]"
 ok "admin: flatpak-updates refuses any other word (2), file kept" "as anna $R flatpak-updates weekly; a=\$?; as anna $R flatpak-updates; [ \$a\$? = 22 ] && [ \"\$(cat /etc/glassine/flatpak-updates)\" = automatic ]"
 # ---- System updates (GlassineOS/boot spec 014; the stand-in logs what ran) ----

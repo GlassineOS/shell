@@ -3,11 +3,12 @@
 //! The files are the session's (README "Runtime interfaces"); the size rules are glassine-ui's.
 use crate::backend::Backend;
 use crate::sys::{exists, home, read, remove, replace, run, why, write, Conf};
+use glassine_text::{m, number, tr};
 use glassine_ui::{DensitySource, FontChoice};
 use serde_json::Value;
 use std::collections::HashMap;
 
-pub const STEPS: [(i32, &str); 4] = [(80, "Smaller"), (90, "Small"), (100, "Default"), (120, "Large")];
+pub const STEPS: [(i32, &str); 4] = [(80, m!("Smaller")), (90, m!("Small")), (100, m!("Default")), (120, m!("Large"))];
 /// the ruler before the first measurement: 96 pixels per inch
 pub const START: f64 = 96.0 / 25.4;
 /// a bank card's long edge
@@ -101,8 +102,8 @@ fn mode_px(o: &Value) -> (i32, i32) {
 }
 
 /// "3.7795" -> "3.78", "12.50" -> "12.5"
-pub fn fmt(v: f64) -> String { trim(format!("{v:.2}")) }
-fn trim(s: String) -> String { s.trim_end_matches('0').trim_end_matches('.').into() }
+pub fn fmt(v: f64) -> String { trim(number(v, 2)) }
+fn trim(s: String) -> String { s.trim_end_matches('0').trim_end_matches(['.', ',']).into() }
 
 /// a typed density
 pub fn parse(s: &str) -> Option<f64> {
@@ -152,19 +153,20 @@ impl Screen {
 
     pub fn dens_text(&self) -> String {
         match self.source {
-            DensitySource::Fallback => "not measured".into(),
-            DensitySource::Reported => format!("{} px per mm, reported", fmt(self.density)),
-            DensitySource::Measured => format!("{} px per mm, measured", fmt(self.density)),
+            DensitySource::Fallback => tr!("not measured").into(),
+            DensitySource::Reported => tr!("{density} px per mm, reported", density = fmt(self.density)),
+            DensitySource::Measured => tr!("{density} px per mm, measured", density = fmt(self.density)),
         }
     }
 
     /// its line in the Display row
     pub fn row_text(&self) -> String {
         let text = match self.source {
-            DensitySource::Fallback => format!("{} measured · drawn at one pixel per design pixel", if self.here { "not" } else { "Not" }),
+            DensitySource::Fallback if self.here => tr!("not measured · drawn at one pixel per design pixel").into(),
+            DensitySource::Fallback => tr!("Not measured · drawn at one pixel per design pixel").into(),
             _ => self.dens_text(),
         };
-        if self.here { format!("Settings is here · {text}") } else { text }
+        if self.here { format!("{} · {text}", tr!("Settings is here")) } else { text }
     }
 
     /// the millimetres of the row text and of a button at a step; body, row: the voice's sizes
@@ -238,7 +240,7 @@ impl Display {
                 self.unsized_.push(Unsized { key: key.clone(), name: make_model(o), scale: scale(o), here, density: kept });
             }
             let built_in = ["eDP", "LVDS", "DSI", "EPD"].iter().any(|b| word(o, "name").starts_with(b));
-            self.screens.push(Screen { key, name: if built_in { "Built-in panel".into() } else { make_model(o) }, at, here, percent, density, source, factor, applied: line.is_some() });
+            self.screens.push(Screen { key, name: if built_in { tr!("Built-in panel").into() } else { make_model(o) }, at, here, percent, density, source, factor, applied: line.is_some() });
         }
         self.screens.sort_by_key(|s| !s.here);
     }
@@ -295,13 +297,16 @@ impl Backend {
 
     /// what was to be kept; did it work? The person is told when it did not
     fn kept(&mut self, title: &'static str, what: &'static str, r: Result<(), String>) -> bool {
-        r.map_err(|e| self.bg(move |post| post.error(title, format!("The {what} couldn’t be kept: {e}")))).is_ok()
+        r.map_err(|e| {
+            let text = if what == "font" { tr!("The font couldn’t be kept: {why}", why = e) } else { tr!("The size couldn’t be kept: {why}", why = e) };
+            self.bg(move |post| post.error(title, text))
+        }).is_ok()
     }
 
     pub fn set_density(&mut self, key: &str, v: Option<f64>) {
         let file = config("output-density");
         let r = if self.demo { Ok(()) } else { replace(&file, &with_density(&std::fs::read_to_string(&file).unwrap_or_default(), key, v)) };
-        if self.kept("Screen size", "size", r.map_err(|e| why(&e))) {
+        if self.kept(tr!("Screen size"), "size", r.map_err(|e| why(&e))) {
             match v { Some(v) => drop(self.display.kept.insert(key.into(), v)), None => drop(self.display.kept.remove(key)) }
             self.display.unsized_.iter_mut().filter(|s| s.key == key).for_each(|s| s.density = v);
         }
@@ -310,7 +315,7 @@ impl Backend {
     /// The session applies it.
     pub fn set_ui_size(&mut self, key: &str, percent: i32) -> bool {
         let r = if self.demo { Ok(()) } else { glassine_ui::size_write(None, key, percent).map_err(|e| e.to_string()) };
-        let ok = self.kept("Interface size", "size", r);
+        let ok = self.kept(tr!("Interface size"), "size", r);
         for s in self.display.screens.iter_mut().filter(|s| ok && s.key == key) {
             s.resize(percent);
         }
@@ -319,7 +324,7 @@ impl Backend {
 
     pub fn set_text_size(&mut self, percent: i32, theme: &str) -> bool {
         let r = if self.demo { Ok(()) } else { glassine_ui::text_size_write(None, percent).map_err(|e| e.to_string()) };
-        let ok = self.kept("Text size", "size", r);
+        let ok = self.kept(tr!("Text size"), "size", r);
         if ok {
             self.display.text = percent;
             self.apply_theme(theme);
@@ -330,7 +335,7 @@ impl Backend {
     pub fn set_font(&mut self, autograph: bool, theme: &str) {
         let c = if autograph { FontChoice::Autograph } else { FontChoice::Voice };
         let r = if self.demo { Ok(()) } else { glassine_ui::font_write(None, c).map_err(|e| e.to_string()) };
-        if self.kept("Font", "font", r) {
+        if self.kept(tr!("Font"), "font", r) {
             self.display.autograph = autograph;
             self.apply_theme(theme);
         }

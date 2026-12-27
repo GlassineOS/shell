@@ -259,7 +259,7 @@ fn wifi(on: bool, run: bool) -> Answer {
 
 fn status(be: &Backend) -> Value {
     let battery = be.power.battery.as_ref().filter(|b| b.pct >= 0).map_or("none".into(), |b| {
-        let state = match b.status.split(" · ").next() { Some("Charging") => "charging", Some("Full") => "full", Some("Discharging" | "Not charging") => "not charging", _ => "charging state unknown" };
+        let state = match b.raw.as_str() { "Charging" => "charging", "Full" => "full", "Discharging" | "Not charging" => "not charging", _ => "charging state unknown" };
         format!("{} %, {state}", b.pct)
     });
     let light = if device().lamp == Lamp::None { "none on this device".into() } else {

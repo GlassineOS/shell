@@ -110,6 +110,7 @@
 #include <time.h>
 #include <unistd.h>
 #include <glib.h>
+#include "i18n.h"
 #include "glassine-shell-be.h"
 #include "wayland/swayd-size.h"
 
@@ -396,6 +397,12 @@ static App *apps;
 static int napps, apps_dirty = 1;
 #define NCATS 9
 
+/* the voices' titles, written in GlassineOS/ui (T->qsTitle and so on): for tools/i18n */
+static const char *const VOICE_TITLES[] __attribute__((unused)) = {
+    N_("Quick settings"), N_("Controls"), N_("The desk"), N_("Bits & bobs"), N_("Overview"), N_("Windows"), N_("The spread"), N_("The big picture"),
+    N_("Notifications"), N_("Notices"), N_("The post"), N_("Little notes"),
+};
+
 static const char *category(const char *cats)
 {
     static const struct { const char *fd, *cat; } map[] = {
@@ -471,7 +478,7 @@ static void load_app(const char *dir, const char *fn)
     App a = { 0 };
     snprintf(a.id, sizeof a.id, "%.*s", (int)(strlen(fn) - 8), fn);
     char l[1024], cats[256] = "";
-    int in = 0, nodisp = 0, app = 0, notshown = 0;
+    int in = 0, nodisp = 0, app = 0, notshown = 0, best[2] = { 0, 0 };
     while (fgets(l, sizeof l, f)) {
         l[strcspn(l, "\r\n")] = 0;
         if (l[0] == '[') { in = !strcmp(l, "[Desktop Entry]"); continue; }
@@ -479,9 +486,21 @@ static void load_app(const char *dir, const char *fn)
         char *v = strchr(l, '=');
         if (!v) continue;
         *v++ = 0;
+        /* "Name[de]", "Name[de_AT]": the device's language wins, wherever the line stands */
+        char *lo = strchr(l, '[');
+        int rank = 1;
+        if (lo) {
+            *lo++ = 0;
+            lo[strcspn(lo, "]")] = 0;
+            rank = !i18n.lang[0] ? 0 : !strcmp(lo, i18n.full) ? 3 : !strcmp(lo, i18n.lang) ? 2 : 0;
+            if (!rank) continue;
+        }
+        const int k = !strcmp(l, "Name") ? 0 : !strcmp(l, "Comment") ? 1 : -1;
+        if (k < 0 ? lo && strcmp(l, "GenericName") : rank < best[k]) continue;
+        if (k >= 0) best[k] = rank;
         if (!strcmp(l, "Name")) snprintf(a.name, sizeof a.name, "%s", v);
         else if (!strcmp(l, "Comment")) snprintf(a.comment, sizeof a.comment, "%s", v);
-        else if (!strcmp(l, "GenericName") && !a.comment[0]) snprintf(a.comment, sizeof a.comment, "%s", v);
+        else if (!strcmp(l, "GenericName") && !best[1] && (lo || !a.comment[0])) snprintf(a.comment, sizeof a.comment, "%s", v);
         else if (!strcmp(l, "Exec")) snprintf(a.exec, sizeof a.exec, "%s", v);
         else if (!strcmp(l, "Icon")) snprintf(a.icon, sizeof a.icon, "%s", v);
         else if (!strcmp(l, "Categories")) snprintf(cats, sizeof cats, "%s", v);
@@ -899,8 +918,8 @@ static void light_managed_now(void)
  * Calm: no motion paint at all (every change a GC16) */
 static const char *const LV_NAME[7] = { "gc16", "du4", "a2", "a2_8", "a2_6", "a2_4", "a2_2" };
 static const struct { const char *name, *ic; int lv; } FLUID[4] = {
-    { "Fluid", "power-profile-performance-symbolic", 6 }, { "Balanced", "power-profile-balanced-symbolic", 5 },
-    { "Clear", "view-reveal-symbolic", 3 }, { "Calm", "weather-clear-night-symbolic", 0 } };
+    { N_("Fluid"), "power-profile-performance-symbolic", 6 }, { N_("Balanced"), "power-profile-balanced-symbolic", 5 },
+    { N_("Clear"), "view-reveal-symbolic", 3 }, { N_("Calm"), "weather-clear-night-symbolic", 0 } };
 /* the step a run's fast end shows as (older eink.confs: any A2 step) */
 static int fluid_of(int hi) { return hi >= 6 ? 0 : hi >= 4 ? 1 : hi >= 2 ? 2 : 3; }
 
@@ -1173,6 +1192,32 @@ static void tz_follow(void)
     }
     seen = a;
     init = 1;
+}
+
+/* the device's language and formats (specs/028-languages) from the session's file: for the
+ * shell's own texts, and for what it or D-Bus starts from now on */
+static void locale_read(void)
+{
+    static const char *const K[] = { "LANG", "LC_TIME", "LC_NUMERIC", "LC_MONETARY", "LC_MEASUREMENT", "LC_PAPER" };
+    const char *file = getenv("GLASSINE_LOCALE_FILE");
+    char l[256], v[64], cmd[600] = "dbus-update-activation-environment";
+    FILE *f = fopen(file ? file : "/etc/profile.d/glassine-locale.sh", "r");
+    if (!f) return;
+    for (size_t i = 1; i < sizeof K / sizeof *K; i++) unsetenv(K[i]);
+    while (fgets(l, sizeof l, f))
+        for (size_t i = 0; i < sizeof K / sizeof *K; i++) {
+            const size_t n = strlen(K[i]);
+            if (!strncmp(l, "export ", 7) && !strncmp(l + 7, K[i], n) && l[7 + n] == '=' && sscanf(l + 8 + n, "%63[A-Za-z0-9_.@-]", v) == 1) setenv(K[i], v, 1);
+        }
+    fclose(f);
+    /* (a variable that is gone is set to the language: D-Bus can't be told to forget one) */
+    for (size_t i = 0; i < sizeof K / sizeof *K; i++) {
+        const char *e = getenv(K[i]), *la = getenv("LANG");
+        snprintf(cmd + strlen(cmd), sizeof cmd - strlen(cmd), " %s=%s", K[i], e ? e : la ? la : "C.UTF-8");
+    }
+    run(cmd, NULL);
+    i18n_load();
+    LOG("language: %s", i18n.full);
 }
 
 /* ---- the size of the interface (spec 012) ----------------------------------------
@@ -1749,14 +1794,14 @@ static void card_frame(Gc *g, double x, double y, double w, double h, unsigned p
 /* ---- quick settings ---------------------------------------------------------- */
 /* the Power popup: A_P_ACT's arg indexes these */
 static const struct { const char *what, *name, *sub, *ic; } PWR[8] = {
-    { "sleep", "Sleep", "Keeps the page on screen, wakes in a second", "weather-clear-night-symbolic" },
-    { "hibernate", "Hibernate", "Off without closing apps, the power key resumes", "media-playback-pause-symbolic" },
-    { "reboot", "Restart", NULL, "system-reboot-symbolic" },     /* sub: soft or cold (pwr_restart_sub) */
-    { "poweroff", "Power off", "The last page stays on the panel", "system-shutdown-symbolic" },
-    { "android", "Android", "This once — the next\nrestart returns here", "phone-symbolic" },
-    { "recovery", "TWRP", "Recovery, for updates", "applications-engineering-symbolic" },
-    { "menu", "Start menu", "Choose what starts", "view-list-bullet-symbolic" },
-    { "reboot-full", "Restart fully", "Starts the hardware and the system again", "view-refresh-symbolic" },
+    { "sleep", N_("Sleep"), N_("Keeps the page on screen, wakes in a second"), "weather-clear-night-symbolic" },
+    { "hibernate", N_("Hibernate"), N_("Off without closing apps, the power key resumes"), "media-playback-pause-symbolic" },
+    { "reboot", N_("Restart"), NULL, "system-reboot-symbolic" },     /* sub: soft or cold (pwr_restart_sub) */
+    { "poweroff", N_("Power off"), N_("The last page stays on the panel"), "system-shutdown-symbolic" },
+    { "android", N_("Android"), N_("This once — the next\nrestart returns here"), "phone-symbolic" },
+    { "recovery", N_("TWRP"), N_("Recovery, for updates"), "applications-engineering-symbolic" },
+    { "menu", N_("Start menu"), N_("Choose what starts"), "view-list-bullet-symbolic" },
+    { "reboot-full", N_("Restart fully"), N_("Starts the hardware and the system again"), "view-refresh-symbolic" },
 };
 #define PWR_HIB 1                       /* the row shown only where hibernation is set up */
 #define PWR_OFF 3                       /* the row drawn in the power-off style */
@@ -1793,7 +1838,7 @@ static int pwr_hib_ok(void)
 }
 #define ROT_CONF "/etc/glassine/rotation"    /* auto | lock N (glassine-rotd) */
 #define ROT_RUN "/run/glassine-rotation"     /* the turn now */
-static const char *const ROT_NAME[4] = { "Upright", "Turned right", "Upside down", "Turned left" };
+static const char *const ROT_NAME[4] = { N_("Upright"), N_("Turned right"), N_("Upside down"), N_("Turned left") };
 static void rot_read(void)
 {
     char b[32] = "";
@@ -1814,12 +1859,12 @@ static void rot_set(const char *v)
 }
 /* held toggles open these (0-3: Wi-Fi, Bluetooth, Mute, Refresh; 4: a held
  * front light / warmth label): glassine-settings on its page */
-static const struct { const char *name, *page; } SETTINGS[5] = {
-    { "network", "wifi" },
-    { "Bluetooth", "bt" },
-    { "sound", "sound" },
-    { "display", "eink" },
-    { "light", "light" },
+static const struct { const char *opening, *page; } SETTINGS[5] = {
+    { N_("Opening network settings…"), "wifi" },
+    { N_("Opening Bluetooth settings…"), "bt" },
+    { N_("Opening sound settings…"), "sound" },
+    { N_("Opening display settings…"), "eink" },
+    { N_("Opening light settings…"), "light" },
 };
 #define HOLD_MS 550
 #define OPENING_ALL 6                   /* the settings button: glassine-settings itself */
@@ -1829,10 +1874,10 @@ static void raise_settings(void);        /* glassine-settings forward (below hel
  * upright with a T where the top of the screen will be; paint 0: height only */
 static double qs_rotation(Gc *g, double x0, double y, double CW, double rowh)
 {
-    char v[48];
+    char v[96];
     int cur = st.rot_auto ? st.rot_cur : st.rot_lock;
-    snprintf(v, sizeof v, "%s · %s", st.rot_auto ? "Auto" : "Locked", ROT_NAME[cur / 90]);
-    lbl(g, "Rotation", x0, y, 0, T->lblC, NULL);
+    snprintf(v, sizeof v, "%s · %s", st.rot_auto ? _("Auto") : _("Locked"), tr(ROT_NAME[cur / 90]));
+    lbl(g, _("Rotation"), x0, y, 0, T->lblC, NULL);
     ui_text(g, &T->numFont, v, x0 + CW, y, 2, 0, T->ink, NULL);
     y += rowh + 8;
     const double GAP = 8, RH = 64, bw = (CW - 4 * GAP) / 5;
@@ -1849,7 +1894,7 @@ static double qs_rotation(Gc *g, double x0, double y, double CW, double rowh)
         ui_box(g, x0, y, bw, RH, b);
         double top = y + (RH - 24 - 4 - ah) / 2;
         ui_icon(g, "rotation-allowed-symbolic", 24, x0 + bw / 2, top + 12, fg);
-        ui_text(g, &af, "Auto", x0 + bw / 2, top + 24 + 4, 1, bw, fg, NULL);
+        ui_text(g, &af, _("Auto"), x0 + bw / 2, top + 24 + 4, 1, bw, fg, NULL);
         hit(x0, y, bw, RH, A_QS_ROT, 4, 0);
     }
     for (int k = 0; k < 4; k++) {
@@ -1884,8 +1929,8 @@ static double qs_rotation(Gc *g, double x0, double y, double CW, double rowh)
 static double qs_fluidity(Gc *g, double x0, double y, double CW, double rowh)
 {
     int cur = fluid_of(st.rhi);
-    lbl(g, "E-ink fluidity", x0, y, 0, T->lblC, NULL);
-    ui_text(g, &T->numFont, FLUID[cur].name, x0 + CW, y, 2, 0, T->ink, NULL);
+    lbl(g, _("E-ink fluidity"), x0, y, 0, T->lblC, NULL);
+    ui_text(g, &T->numFont, tr(FLUID[cur].name), x0 + CW, y, 2, 0, T->ink, NULL);
     y += rowh + 8;
     const double GAP = 8, RH = 64, bw = (CW - 3 * GAP) / 4;
     TFont af = ui_font_px(&T->dateFont, 12);
@@ -1898,7 +1943,7 @@ static double qs_fluidity(Gc *g, double x0, double y, double CW, double rowh)
         ui_box(g, bx, y, bw, RH, sel ? &T->togOn : &T->tog);
         double top = y + (RH - 24 - 4 - ah) / 2;
         ui_icon(g, FLUID[k].ic, 24, bx + bw / 2, top + 12, fg);
-        ui_text(g, &af, FLUID[k].name, bx + bw / 2, top + 24 + 4, 1, bw, fg, NULL);
+        ui_text(g, &af, tr(FLUID[k].name), bx + bw / 2, top + 24 + 4, 1, bw, fg, NULL);
         hit(bx, y, bw, RH, A_QS_FLUID, k, 0);
     }
     return rowh + 8 + RH;
@@ -1916,19 +1961,19 @@ static void view_qs(Gc *g)
     /* heights first (layout), then the card, then the content */
     char date[64];
     time_t t = time(NULL);
-    strftime(date, sizeof date, "%A, %-d %B", localtime(&t));
-    ui_text_w(g, &T->headFont, T->qsTitle, &th);
+    i18n_date(date, sizeof date, _("%A, %-d %B"), localtime(&t));
+    ui_text_w(g, &T->headFont, tr(T->qsTitle), &th);
     ui_text_w(g, &T->dateFont, date, &dh);
-    if (st.opening == OPENING_ALL) snprintf(date, sizeof date, "Opening Settings…");
+    if (st.opening == OPENING_ALL) snprintf(date, sizeof date, "%s", _("Opening Settings…"));
     ui_text_w(g, &T->dateFont, date, &dh);
     double hh = (th + 2 + dh > 48 ? th + 2 + dh : 48) + 10 + T->headRuleW, lh, nh;
     ui_text_w(g, &T->lbl, "Ag", &lh);
     ui_text_w(g, &T->numFont, "0", &nh);
     double rowh = lh > nh ? lh : nh;
     TFont hf = ui_font_px(&T->dateFont, 13);
-    char hint[64];
-    if (st.opening >= 0 && st.opening <= 4) snprintf(hint, sizeof hint, "Opening %s settings…", SETTINGS[st.opening].name);
-    else snprintf(hint, sizeof hint, "Hold an icon for its settings");
+    char hint[96];
+    if (st.opening >= 0 && st.opening <= 4) snprintf(hint, sizeof hint, "%s", tr(SETTINGS[st.opening].opening));
+    else snprintf(hint, sizeof hint, "%s", _("Hold an icon for its settings"));
     double hinth;
     ui_text_w(g, &hf, hint, &hinth);
     /* only what the device has (spec 026) */
@@ -1944,7 +1989,7 @@ static void view_qs(Gc *g)
     double x0 = X + PX;
     /* the title over the date; power and settings buttons right */
     double cy = y + (hh - 10 - T->headRuleW) / 2;
-    double tw = ui_text(g, &T->headFont, T->qsTitle, x0, cy - (th + 2 + dh) / 2, 0, CW - 116, T->ink, NULL);
+    double tw = ui_text(g, &T->headFont, tr(T->qsTitle), x0, cy - (th + 2 + dh) / 2, 0, CW - 116, T->ink, NULL);
     double sw = ui_text_w(g, &T->dateFont, date, NULL);
     sticker(g, ORN_QS, x0 + (tw > sw ? tw : sw), cy, x0 + CW - 116);
     hit(x0, y, CW / 2, hh, A_QS_TITLE, 0, 0);
@@ -1960,7 +2005,7 @@ static void view_qs(Gc *g)
 
     /* toggles */
     const char *ti[4] = { "network-wireless-signal-excellent-symbolic", "bluetooth-symbolic", "audio-volume-muted-symbolic", "view-refresh-symbolic" };
-    const char *tl[4] = { st.wifi_busy ? "Wi-Fi…" : "Wi-Fi", st.bt_busy ? "Bluetooth…" : "Bluetooth", "Mute", "Refresh" };
+    const char *tl[4] = { st.wifi_busy ? _("Wi-Fi…") : _("Wi-Fi"), st.bt_busy ? "Bluetooth…" : "Bluetooth", _("Mute"), _("Refresh") };
     int on[4] = { st.wifi, st.bt, st.mute, 0 }, ok[4] = { !st.wifi_busy, st.bt_ok && !st.bt_busy, st.vol_ok, 1 };
     const int ht[4] = { 1, st.bt_ok, st.sound, 1 }, nt = 2 + ht[1] + ht[2];
     /* four from edge to edge; fewer each in the middle of its share */
@@ -1978,14 +2023,14 @@ static void view_qs(Gc *g)
     /* sliders */
     /* managed light: the schedule's value plus the offset, which the
      * slider sets from its centre (-50..+50) */
-    const char *sl[3] = { st.selflit ? "Brightness" : "Front light", "Warmth", "Volume" };
+    const char *sl[3] = { st.selflit ? _("Brightness") : _("Front light"), _("Warmth"), _("Volume") };
     int sv[3] = { st.light, st.warm, st.vol }, sok[3] = { 1, 1, st.vol_ok };
     for (int i = 0, left_ = nsl; i < 3; i++) {
         if (!show[i]) continue;
-        char v[24], lb[40];
+        char v[24], lb[80];
         int man = i < 2 && st.managed, o = man ? st.off[i] : 0;
         snprintf(v, sizeof v, "%d", sv[i]);
-        snprintf(lb, sizeof lb, "%s%s", sl[i], man ? " · managed" : "");
+        snprintf(lb, sizeof lb, "%s%s", sl[i], man ? _(" · managed") : "");
         if (man) snprintf(v, sizeof v, o ? "%d · %s%d" : "%d", sv[i], o > 0 ? "+" : "−", abs(o));
         lbl(g, lb, x0, y, 0, sok[i] ? T->ink : T->sub, NULL);
         ui_text(g, &T->numFont, sok[i] ? v : "–", x0 + CW, y, 2, 0, T->ink, NULL);
@@ -2030,10 +2075,10 @@ static void pwr_closes(char *out, size_t len)
         for (int j = 0; j < n && !dup; j++) dup = !strcmp(nm[j], x);
         if (!dup) nm[n++] = x;
     }
-    if (!n) snprintf(out, len, "No apps open");
-    else if (n == 1) snprintf(out, len, "Closes %s", nm[0]);
-    else if (n == 2) snprintf(out, len, "Closes %s and %s", nm[0], nm[1]);
-    else snprintf(out, len, "Closes %s, %s and %d more", nm[0], nm[1], n - 2);
+    if (!n) snprintf(out, len, "%s", _("No apps open"));
+    else if (n == 1) snprintf(out, len, _("Closes %s"), nm[0]);
+    else if (n == 2) snprintf(out, len, _("Closes %s and %s"), nm[0], nm[1]);
+    else snprintf(out, len, _("Closes %s, %s and %d more"), nm[0], nm[1], n - 2);
 }
 
 /* Restart's second line: a soft restart closes the apps and keeps the device on; a
@@ -2041,26 +2086,26 @@ static void pwr_closes(char *out, size_t len)
 static const char *rs_words(const char *w)
 {
     static const struct { const char *w, *s; } R[] = {
-        { "off", "soft restarts are off" }, { "plain", "this system starts only from the hardware" },
-        { "bare", "this start is a bare one" }, { "first-start", "setup is not finished" },
-        { "test-role", "this is a test start" }, { "kernel-trial", "a system update is on trial" },
-        { "no-assembly", "this start kept nothing to restart from" }, { "kernel", "a system update is being written" },
-        { "kernel-candidate", "a system update waits for its test" }, { "no-target", "no system to start" },
-        { "modules", "the next system needs a new kernel" }, { "not-covered", "the next system needs a new kernel" },
-        { "not-healthy", "this start has not settled yet" }, { "loader-request", "the next start is chosen at start-up" },
-        { "loader-default", "another kernel starts next" }, { "loader-unreadable", "the start record can't be read" },
-        { "init", "the system can't restart softly" },
+        { "off", N_("soft restarts are off") }, { "plain", N_("this system starts only from the hardware") },
+        { "bare", N_("this start is a bare one") }, { "first-start", N_("setup is not finished") },
+        { "test-role", N_("this is a test start") }, { "kernel-trial", N_("a system update is on trial") },
+        { "no-assembly", N_("this start kept nothing to restart from") }, { "kernel", N_("a system update is being written") },
+        { "kernel-candidate", N_("a system update waits for its test") }, { "no-target", N_("no system to start") },
+        { "modules", N_("the next system needs a new kernel") }, { "not-covered", N_("the next system needs a new kernel") },
+        { "not-healthy", N_("this start has not settled yet") }, { "loader-request", N_("the next start is chosen at start-up") },
+        { "loader-default", N_("another kernel starts next") }, { "loader-unreadable", N_("the start record can't be read") },
+        { "init", N_("the system can't restart softly") },
     };
-    for (size_t i = 0; i < sizeof R / sizeof *R; i++) if (!strcmp(R[i].w, w)) return R[i].s;
+    for (size_t i = 0; i < sizeof R / sizeof *R; i++) if (!strcmp(R[i].w, w)) return tr(R[i].s);
     return NULL;
 }
 static void pwr_restart_sub(char *out, size_t len, const char *closes)
 {
-    if (st.rs_kind == 1) snprintf(out, len, "%s, the device stays on", closes);
+    if (st.rs_kind == 1) snprintf(out, len, _("%s, the device stays on"), closes);
     else if (st.rs_kind == 0) {
         const char *s = rs_words(st.rs_why);
-        if (s) snprintf(out, len, "An ordinary restart: %s", s);
-        else snprintf(out, len, "An ordinary restart");
+        if (s) snprintf(out, len, _("An ordinary restart: %s"), s);
+        else snprintf(out, len, "%s", _("An ordinary restart"));
     } else snprintf(out, len, "%s", closes);
 }
 
@@ -2071,13 +2116,13 @@ static void view_power(Gc *g)
     double W = LW - 24 < 440 ? LW - 24 : 440;
     double Y = LW > LH ? BH + 24 : 110;
     double th, mh, lh;
-    const char *msg = "Open apps will be closed for restart and power off";
+    const char *msg = _("Open apps will be closed for restart and power off");
     int rows[PWR_NROW], nr = 0, hib = pwr_hib_ok();
     for (int i = 0; i < PWR_ROWS; i++) {
         if (i != PWR_HIB || hib) rows[nr++] = i;
         if (!strcmp(PWR[i].what, "reboot")) rows[nr++] = PWR_FULL;    /* "Restart fully" beside Restart */
     }
-    ui_text_w(g, &T->headFont, "Power", &th);
+    ui_text_w(g, &T->headFont, C_("popup", "Power"), &th);
     double mw = ui_text_w(g, &T->dateFont, msg, &mh);
     (void)mw;
     ui_text_w(g, &T->lbl, "Ag", &lh);
@@ -2109,8 +2154,8 @@ static void view_power(Gc *g)
         for (int r = 0; r < nr; r++) {
             const int i = rows[r];
             double nh, sh;
-            ui_text_w(g, &T->nameFont, PWR[i].name, &nh);
-            ui_text_w(g, &T->dateFont, PWR[i].sub ? PWR[i].sub : rsub, &sh);
+            ui_text_w(g, &T->nameFont, tr(PWR[i].name), &nh);
+            ui_text_w(g, &T->dateFont, PWR[i].sub ? tr(PWR[i].sub) : rsub, &sh);
             double c = 6 + nh + 4 + sh + 6;
             rowH[r] = c > m ? c : m;
             if (wide && r % 2) {        /* two of a line: the higher one's height */
@@ -2126,7 +2171,7 @@ static void view_power(Gc *g)
     if (Y + H > LH - 8) Y = LH - H - 8 > BH + 4 ? LH - H - 8 : BH + 4;   /* a landscape screen: up to the bar */
     card_frame(g, X, Y, W, H, ORN_PWR);
     double x0 = X + PX, y = Y + 20;
-    double tw = ui_text(g, &T->headFont, "Power", x0, y, 0, CW, T->ink, NULL), sw = ui_text_w(g, &T->dateFont, msg, NULL);
+    double tw = ui_text(g, &T->headFont, C_("popup", "Power"), x0, y, 0, CW, T->ink, NULL), sw = ui_text_w(g, &T->dateFont, msg, NULL);
     sticker(g, ORN_PWR, x0 + (tw > sw ? tw : sw), y + (hh - 10 - T->headRuleW) / 2, x0 + CW);
     ui_text(g, &T->dateFont, msg, x0, y + th + 2, 0, CW, T->sub, NULL);
     ui_hline(g, x0, y + hh - T->headRuleW, CW, T->headRuleW, T->headRuleC, T->headRuleDashed);
@@ -2138,11 +2183,11 @@ static void view_power(Gc *g)
         col fg = i == PWR_OFF ? T->pwrFg : T->ink;
         ui_box(g, rx, cy - 24, 48, 48, b);
         ui_icon(g, PWR[i].ic, 24, rx + 24, cy, fg);
-        const char *sub = PWR[i].sub ? PWR[i].sub : rsub;
-        ui_text_w(g, &T->nameFont, PWR[i].name, &nh);
+        const char *sub = PWR[i].sub ? tr(PWR[i].sub) : rsub;
+        ui_text_w(g, &T->nameFont, tr(PWR[i].name), &nh);
         ui_text_w(g, &T->dateFont, sub, &sh);
         double ty = cy - (nh + 4 + sh) / 2;
-        ui_text(g, &T->nameFont, PWR[i].name, rx + 64, ty, 0, RW - 64, T->ink, NULL);
+        ui_text(g, &T->nameFont, tr(PWR[i].name), rx + 64, ty, 0, RW - 64, T->ink, NULL);
         ui_text(g, &T->dateFont, sub, rx + 64, ty + nh + 4, 0, RW - 64, T->sub, NULL);
         ui_hline(g, rx, y + rh - T->sepW, RW, T->sepW, T->sepC, T->sepDashed);
         hit(rx, y, RW, rh, A_P_ACT, i, 0);
@@ -2150,7 +2195,7 @@ static void view_power(Gc *g)
     }
     y += 18;
     if (nt) {
-        lbl(g, "Restart into", x0, y, 0, T->lblC, NULL);
+        lbl(g, _("Restart into"), x0, y, 0, T->lblC, NULL);
         y += lh + 8;
     }
     double cw = (CW - (tcol - 1) * 10) / tcol;
@@ -2160,28 +2205,28 @@ static void view_power(Gc *g)
         if (k && k % tcol == 0) y += 64 + 10;
         ui_box(g, bx, y, cw, 64, &T->btn);
         ui_icon(g, PWR[i].ic, 22, bx + 12 + 11, y + 32, T->ink);
-        ui_text_w(g, &nf, PWR[i].name, &nh);
+        ui_text_w(g, &nf, tr(PWR[i].name), &nh);
         /* a line with a \n takes two (Android: "This once ..."), each drawn as it is: no
          * wrapping, so every output density draws the same card */
         ui_text_w(g, &sf, "Ag", &sh);
-        const char *nl = strchr(PWR[i].sub, '\n');
+        const char *sub = tr(PWR[i].sub), *nl = strchr(sub, '\n');
         double ty = y + (64 - nh - 2 - sh * (nl ? 2 : 1)) / 2;
-        ui_text(g, &nf, PWR[i].name, bx + 12 + 22 + 10, ty, 0, cw - 56, T->ink, NULL);
+        ui_text(g, &nf, tr(PWR[i].name), bx + 12 + 22 + 10, ty, 0, cw - 56, T->ink, NULL);
         if (nl) {
             char l1[96];
-            snprintf(l1, sizeof l1, "%.*s", (int)(nl - PWR[i].sub), PWR[i].sub);
+            snprintf(l1, sizeof l1, "%.*s", (int)(nl - sub), sub);
             ui_text(g, &sf, l1, bx + 12 + 22 + 10, ty + nh + 2, 0, cw - 56, T->sub, NULL);
             ui_text(g, &sf, nl + 1, bx + 12 + 22 + 10, ty + nh + 2 + sh, 0, cw - 56, T->sub, NULL);
         } else {
-            ui_text(g, &sf, PWR[i].sub, bx + 12 + 22 + 10, ty + nh + 2, 0, cw - 56, T->sub, NULL);
+            ui_text(g, &sf, sub, bx + 12 + 22 + 10, ty + nh + 2, 0, cw - 56, T->sub, NULL);
         }
         hit(bx, y, cw, 64, A_P_ACT, i, 0);
     }
     if (nt) y += 64 + 18;
     ui_box(g, x0, y, CW, 48, &T->btn);
     double ch;
-    ui_text_w(g, &T->lbl, "Cancel", &ch);
-    lbl(g, "Cancel", x0 + CW / 2, y + (48 - ch) / 2, 1, T->ink, NULL);
+    ui_text_w(g, &T->lbl, _("Cancel"), &ch);
+    lbl(g, _("Cancel"), x0 + CW / 2, y + (48 - ch) / 2, 1, T->ink, NULL);
     hit(x0, y, CW, 48, A_P_CANCEL, 0, 0);
 }
 
@@ -2198,8 +2243,8 @@ static double ws_minimized(Gc *g, double x, double y, double w, col fg, int pain
     if (!n) return 0;
     const double CH = 44, GAP = 10;
     double lh = 0;
-    if (paint) lbl(g, "Minimized · tap to bring back", x, y, 0, fg, &lh);
-    else ui_text_w(g, &T->lbl, "Minimized · tap to bring back", &lh);
+    if (paint) lbl(g, _("Minimized · tap to bring back"), x, y, 0, fg, &lh);
+    else ui_text_w(g, &T->lbl, _("Minimized · tap to bring back"), &lh);
     double cx = x, cy = y + lh + 10;
     for (int k = 0; k < ncl; k++) {
         if (cl[k].desk >= 0) continue;
@@ -2242,15 +2287,15 @@ static void ov_title(const Rc *R, int n, char *out, size_t len)
     const Client *f = scr_full(R, n);
     size_t o = 0;
     out[0] = 0;
-    if (f) o += snprintf(out, len, "%s immersive", f->name);
+    if (f) o += snprintf(out, len, _("%s immersive"), f->name);
     int k = 0;
     for (int i = 0; i < n && o < len; i++) {
         if (!R[i].c || R[i].c == f) continue;
         o += snprintf(out + o, len - o, "%s%s", f ? " · " : k ? " · " : "", R[i].c->name);
         k++;
     }
-    if (f && k && o < len) snprintf(out + o, len - o, " hidden");
-    if (!n) snprintf(out, len, "Empty");
+    if (f && k && o < len) snprintf(out + o, len - o, "%s", _(" hidden"));
+    if (!n) snprintf(out, len, "%s", _("Empty"));
 }
 
 /* as the last drawing had them: screens a page (4; 1 where four do not fit, spec 029),
@@ -2449,7 +2494,7 @@ static void view_ov(Gc *g)
     /* what there is for the grid, and how many screens fit it. The header, the grid, the
      * minimized apps, the hint. */
     double rowh = 52, th, dh, hh;
-    double tw = ui_text_w(g, &T->headFont, T->oTitle, &th);
+    double tw = ui_text_w(g, &T->headFont, tr(T->oTitle), &th);
     TFont hf = ui_font_px(&T->dateFont, 13);
     ui_text_w(g, &hf, "Ag", &hh);
     const double CG = 14, RG = 12, RAIL = 48, RGAP = 6, ACTS = 48;
@@ -2490,14 +2535,16 @@ static void view_ov(Gc *g)
     for (int k = 0; k < ncl; k++) nwin += cl[k].desk >= 0;
     char sub[200], hint[300], pl[16];
     if (mc) {
-        snprintf(sub, sizeof sub, "Moving %s · switching screens is paused", mc->name);
-        if (one) snprintf(hint, sizeof hint, "Arrows place %s · %s another screen", mc->name, "‹ ›");
-        else snprintf(hint, sizeof hint, "Tap an arrow to put %s on that side of an app · its own actions sit around it · "
-                      "tap another app to pick it instead", mc->name);
+        snprintf(sub, sizeof sub, _("Moving %s · switching screens is paused"), mc->name);
+        if (one) snprintf(hint, sizeof hint, _("Arrows place %s · ‹ › another screen"), mc->name);
+        else snprintf(hint, sizeof hint, _("Tap an arrow to put %s on that side of an app · its own actions sit around it · "
+                      "tap another app to pick it instead"), mc->name);
     } else {
-        snprintf(sub, sizeof sub, "%ld %s · %d %s", ndesk, ndesk == 1 ? "screen" : "screens", nwin, nwin == 1 ? "window" : "windows");
-        snprintf(hint, sizeof hint, "%s", one ? "Tap a screen to open it, an app to move it"
-                 : "Tap a screen to go to it · tap an app to move it, make it immersive or close it · arrows reorder screens");
+        int o = snprintf(sub, sizeof sub, P_(ndesk, "%ld screen", "%ld screens"), ndesk);
+        o += snprintf(sub + o, sizeof sub - o, " · ");
+        snprintf(sub + o, sizeof sub - o, P_(nwin, "%d window", "%d windows"), nwin);
+        snprintf(hint, sizeof hint, "%s", one ? _("Tap a screen to open it, an app to move it")
+                 : _("Tap a screen to go to it · tap an app to move it, make it immersive or close it · arrows reorder screens"));
     }
     snprintf(pl, sizeof pl, "%d/%d", page + 1, np);
 
@@ -2505,7 +2552,7 @@ static void view_ov(Gc *g)
     ui_text_w(g, &T->dateFont, sub, &dh);
     card_frame(g, X, Y, W, H, ORN_OV);
     double x0 = X + PX, y = Y + 10, cy = y + rowh / 2;
-    ui_text(g, &T->headFont, T->oTitle, x0, cy - th / 2, 0, 0, T->ink, NULL);
+    ui_text(g, &T->headFont, tr(T->oTitle), x0, cy - th / 2, 0, 0, T->ink, NULL);
     double xr = x0 + CW - 48;
     ui_box(g, xr, cy - 24, 48, 48, &T->btn);
     ui_icon(g, mc ? "edit-undo-symbolic" : "window-close-symbolic", 24, xr + 24, cy, T->ink);
@@ -2544,7 +2591,7 @@ static void view_ov(Gc *g)
         const Client *full = scr_full(R, n);
         char title[300], num[16];
         ov_title(R, n, title, sizeof title);
-        if (nofit) snprintf(title + strlen(title), sizeof title - strlen(title), " · no room");
+        if (nofit) snprintf(title + strlen(title), sizeof title - strlen(title), "%s", _(" · no room"));
         if (g->paint) LOG("overview: screen %ld: %s%s", d + 1, title, full ? " (ring)" : "");
         snprintf(num, sizeof num, "%ld", d + 1);
         TFont tf = T->appNameFont;
@@ -2679,27 +2726,27 @@ static void notice_when(time_t t, char *out, size_t n)
 {
     time_t now = time(NULL);
     long d = (long)(now - t);
-    if (d < 60) { snprintf(out, n, "now"); return; }
-    if (d < 3600) { snprintf(out, n, "%ld min ago", d / 60); return; }
+    if (d < 60) { snprintf(out, n, "%s", _("now")); return; }
+    if (d < 3600) { snprintf(out, n, _("%ld min ago"), d / 60); return; }
     struct tm a = *localtime(&t), b = *localtime(&now);
     struct tm a0 = a, b0 = b;
     a0.tm_hour = a0.tm_min = a0.tm_sec = 0; b0.tm_hour = b0.tm_min = b0.tm_sec = 0;
     a0.tm_isdst = b0.tm_isdst = -1;
     long days = lround(difftime(mktime(&b0), mktime(&a0)) / 86400);
-    strftime(out, n, days <= 0 ? "%H:%M" : days == 1 ? "Yesterday %H:%M" : days < 7 ? "%a %H:%M" : "%-d %b", &a);
+    i18n_date(out, n, days <= 0 ? "%H:%M" : days == 1 ? _("Yesterday %H:%M") : days < 7 ? "%a %H:%M" : _("%-d %b"), &a);
 }
 
 static void view_notif(Gc *g)
 {
     const double X = 12, Y = BH + 12, W = LW - 24, PX = 22, CW = W - 2 * PX;
     double th, lh, ch;
-    ui_text_w(g, &T->headFont, T->nTitle, &th);
+    ui_text_w(g, &T->headFont, tr(T->nTitle), &th);
     ui_text_w(g, &T->lbl, "Ag", &lh);
     double hh = (th > 44 ? th : 44) + 10 + T->headRuleW;
     TFont hf = ui_font_px(&T->dateFont, 13);
     double fh, eh;
-    ui_text_w(g, &hf, "Tap a notice to open it", &fh);
-    ui_text_w(g, &T->dateFont, "Nothing new", &eh);
+    ui_text_w(g, &hf, _("Tap a notice to open it"), &fh);
+    ui_text_w(g, &T->dateFont, _("Nothing new"), &eh);
     /* the notices that fit on the screen, newest first */
     double tx = PX + 44 + 14, tw = CW - 44 - 14 - 14 - 44, room = LH - Y - 12 - (18 + hh + 10 + fh + 14);
     double ih[MAXNOTE];
@@ -2721,13 +2768,13 @@ static void view_notif(Gc *g)
     card_frame(g, X, Y, W, H, ORN_NOTIF);
 
     double x0 = X + PX, y = Y + 18;
-    double ttw = ui_text(g, &T->headFont, T->nTitle, x0, y + (hh - 10 - T->headRuleW - th) / 2, 0, 0, T->ink, NULL);
+    double ttw = ui_text(g, &T->headFont, tr(T->nTitle), x0, y + (hh - 10 - T->headRuleW - th) / 2, 0, 0, T->ink, NULL);
     /* clear all */
     col cf = nnotes ? T->ink : IL_DIM;
-    double cw = lbl(g, "Clear all", 0, 0, 0, 0, &ch);
+    double cw = lbl(g, _("Clear all"), 0, 0, 0, 0, &ch);
     double cx = x0 + CW - cw, cy = y + (hh - 10 - T->headRuleW) / 2;
     if (nnotes) sticker(g, ORN_NOTIF, x0 + ttw, cy, cx - 44);      /* (empty: the one over "Nothing new") */
-    lbl(g, "Clear all", cx, cy - ch / 2, 0, cf, NULL);
+    lbl(g, _("Clear all"), cx, cy - ch / 2, 0, cf, NULL);
     ui_icon(g, "edit-clear-all-symbolic", 20, cx - 6 - 10, cy, cf);
     if (nnotes) hit(cx - 6 - 20 - 8, y, cw + 34 + 8, hh - T->headRuleW, A_N_CLEAR, 0, 0);
     ui_hline(g, x0, y + hh - T->headRuleW, CW, T->headRuleW, T->headRuleC, T->headRuleDashed);
@@ -2741,7 +2788,7 @@ static void view_notif(Gc *g)
         char when[32], meta[160];
         notice_when(n->t, when, sizeof when);
         App *na = notice_app(n->entry, n->app);
-        snprintf(meta, sizeof meta, "%s · %s", na ? na->name : n->app[0] ? n->app : "Notice", when);
+        snprintf(meta, sizeof meta, "%s · %s", na ? na->name : n->app[0] ? n->app : _("Notice"), when);
         lbl(g, meta, x0 + tx - PX, iy, 0, T->lblC, NULL);
         double ty = iy + lh + 3;
         if (n->title[0]) ty += ui_text_wrap(g, &T->nTitleFont, n->title, x0 + tx - PX, ty, tw, 2, 0, T->ink) + 3;
@@ -2754,12 +2801,12 @@ static void view_notif(Gc *g)
     }
     if (!nnotes) {
         if (ew > 0) ui_decoration(g, UI_ACCENT_MEDIUM, ORN_NOTIF, x0 + (CW - ew) / 2, y + 34);
-        ui_text(g, &T->dateFont, "Nothing new", x0 + CW / 2, y + 34 + edh, 1, 0, T->sub, NULL);
+        ui_text(g, &T->dateFont, _("Nothing new"), x0 + CW / 2, y + 34 + edh, 1, 0, T->sub, NULL);
         y += list_h;
     }
-    char foot[64];
-    if (shown < nnotes) snprintf(foot, sizeof foot, "%d more · tap a notice to open it", nnotes - shown);
-    else snprintf(foot, sizeof foot, "Tap a notice to open it");
+    char foot[128];
+    if (shown < nnotes) snprintf(foot, sizeof foot, _("%d more · tap a notice to open it"), nnotes - shown);
+    else snprintf(foot, sizeof foot, "%s", _("Tap a notice to open it"));
     ui_text(g, &hf, foot, x0 + CW / 2, y + 10, 1, 0, T->sub, NULL);
 }
 
@@ -3231,7 +3278,7 @@ void ev_placeholder_draw(cairo_t *cr, int w, int h, double f, const App *a)
     if (!ui_icon(&g, a->icon, 64, lw / 2, cy, T->ink)) ui_icon(&g, cat_icon(a->cat), 64, lw / 2, cy, T->ink);
     ui_text_w(&g, &T->headFont, a->name, &th);
     ui_text(&g, &T->headFont, a->name, lw / 2, cy + 48, 1, lw - 40, T->ink, NULL);
-    ui_text(&g, &T->lbl, "starting …", lw / 2, cy + 48 + th + 8, 1, lw - 40, T->sub, NULL);
+    ui_text(&g, &T->lbl, _("starting …"), lw / 2, cy + 48 + th + 8, 1, lw - 40, T->sub, NULL);
     cairo_restore(cr);
 }
 
@@ -3305,11 +3352,11 @@ static char **launch_argv(const App *a, const char *arg)
 #define SETTINGS_ID "org.glassine.Settings"   /* its desktop entry's name = its app id; the window says glassine-settings */
 static const char *const SETTINGS_TABS[] = { /* TOPICS */
     "eink", "apps", "power", "appearance", "pen", "wifi", "sound", "light", "bt", "accounts", "keyboard", "gestures", "time",
-    "storage", "about", NULL };
+    "language", "storage", "about", NULL };
 static const char *const SETTINGS_SUBS[] = { /* START without TOPICS */
     "packages", "pkg-updates", "pkg-changes", "origins", "render-apps", "light-range", "time-zone", "bt-add", NULL };
 static const char *const SETTINGS_ALIAS[][2] = { /* START_ALIAS */
-    { "network", "wifi" }, { "bluetooth", "bt" }, { "display", "eink" }, { "clock", "time" },
+    { "network", "wifi" }, { "bluetooth", "bt" }, { "display", "eink" }, { "clock", "time" }, { "locale", "language" },
     { "updates", "pkg-updates" }, { NULL, NULL } };
 
 static int in_list(const char *const *l, const char *w, size_t n)
@@ -4123,6 +4170,14 @@ static void request(char *msg, int len)
         if (st.view != V_IDLE && st.view != V_DIV) set_view(V_IDLE);    /* (the divider's buttons stay: a drag resizes) */
         if (!st.drag && !st.dr_vert) surf_render(&rail, view_rail);
         st.drag = 1;
+    } else if (!strcmp(w[0], "locale")) {    /* the device's language changed (glassine-settings-root language) */
+        locale_read();
+        apps_dirty = 1;
+        load_apps();
+        be_read_desktop();
+        surf_render(&rail, view_rail);
+        render_bar();
+        if (st.view != V_IDLE) render_pop();
     } else if (!strcmp(w[0], "status")) {    /* glassine-settings changed the time zone or 12/24 h: show it now */
         read_status();
         render_bar();
@@ -4194,11 +4249,12 @@ int main(int argc, char **argv)
     }
     if (argc > 1 && (!strcmp(argv[1], "toggle") || !strcmp(argv[1], "close") || !strcmp(argv[1], "verbose") || !strcmp(argv[1], "home") ||
                      !strcmp(argv[1], "bar") ||
-                     !strcmp(argv[1], "status") || !strcmp(argv[1], "launch") || !strcmp(argv[1], "open") ||
+                     !strcmp(argv[1], "status") || !strcmp(argv[1], "locale") || !strcmp(argv[1], "launch") || !strcmp(argv[1], "open") ||
                      !strcmp(argv[1], "light") || !strcmp(argv[1], "shutdown-screen")))
         return send_request(argc - 1, argv + 1);
     for (int i = 1; i < argc; i++) if (!strcmp(argv[i], "-v")) verbose = 1;
 
+    i18n_load();
     bar.dock = 1;                       /* (be_init makes the bar's surface: its preferred scale) */
     if (!be_init()) return 1;
     LW = be_lw; LH = be_lh;             /* the layout fills the output's logical size (spec 012 FR-020) */

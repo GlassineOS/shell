@@ -27,6 +27,7 @@ mod favourites;
 #[cfg(test)]
 mod finger;
 mod gestures;
+mod language;
 mod light;
 mod packages;
 mod pages;
@@ -80,6 +81,12 @@ fn context(to: &ImageSurface, factor: f64) -> Option<(Context, f64)> {
 fn picture(ui: &mut Ui, to: &ImageSurface, factor: f64, mm: f64) -> Option<Vec<Hit>> {
     let (cr, n) = context(to, factor)?;
     Some(draw::draw(ui, &cr, to.width() as f64 / factor, to.height() as f64 / factor, n, mm))
+}
+
+/// --texts FILE: what is written on the picture, as [text, was it cut off]
+pub(crate) fn texts(a: &Args) -> Result<(), String> {
+    let Some(to) = a.opt("--texts") else { return Ok(()) };
+    std::fs::write(to, serde_json::to_string(&css::seen()).unwrap_or_default()).map_err(|e| e.to_string())
 }
 
 fn render(a: &Args, mut ui: Ui) -> Result<(), String> {
@@ -137,10 +144,10 @@ fn render(a: &Args, mut ui: Ui) -> Result<(), String> {
     }
     if page == "admin-auth" {
         ui.page = "apps".into();
-        ui.ask_admin("To change packages", |_| {});
+        ui.ask_admin(glassine_text::tr!("To change packages"), |_| {});
         ui.pw = a.opt("--pw").unwrap_or("").into();
         if let (Some(q), true) = (&mut ui.auth, a.has("--auth-err")) {
-            q.err = "That isn’t an administrator’s password.";
+            q.err = glassine_text::tr!("That isn’t an administrator’s password.");
         }
     }
     if let (Some(s), "screen-size") = (a.opt("--ppm"), page) {
@@ -168,7 +175,7 @@ fn render(a: &Args, mut ui: Ui) -> Result<(), String> {
         }
         Some("forget-dev") => ui.sheet_forget_dev(),
         Some("pair") => ui.sheet_pair("MX Keys Mini", "482 916".into(), true),
-        Some("error") => ui.error("Could not connect to Bibliothek".into(), "Secrets were required, but not provided.".into()),
+        Some("error") => ui.error(glassine_text::tr!("Could not connect to {name}", name = "Bibliothek"), "Secrets were required, but not provided.".into()),
         _ => {}
     }
     let s = ImageSurface::create(Format::Rgb24, w as i32, h as i32).map_err(|e| e.to_string())?;
@@ -176,11 +183,15 @@ fn render(a: &Args, mut ui: Ui) -> Result<(), String> {
         picture(&mut ui, &s, factor, glassine_ui::mm_per_px(factor, density));
         ui.tryout.scribble();
     }
+    if a.has("--texts") {
+        css::see();
+    }
     ui.marks = a.has("--markers").then_some(serde_json::Value::Null);
     picture(&mut ui, &s, factor, glassine_ui::mm_per_px(factor, density)).ok_or("the picture could not be drawn")?;
     if let (Some(m), Some(to)) = (&ui.marks, a.opt("--markers")) {
         std::fs::write(to, format!("{m:#}\n")).map_err(|e| e.to_string())?;
     }
+    texts(a)?;
     let mut f = std::fs::File::create(a.opt("--render").unwrap_or("out.png")).map_err(|e| e.to_string())?;
     s.write_to_png(&mut f).map_err(|e| e.to_string())
 }
@@ -285,6 +296,10 @@ impl glassine_window::App for Settings {
 fn main() {
     let a = Args(std::env::args().skip(1).collect());
     let called = std::env::args().next().unwrap_or_default();
+    // (the tools' answers are a program's, and stay English)
+    if a.0.first().is_none_or(|s| s != "tools") {
+        glassine_text::init();
+    }
     if called.ends_with("glassine-setup") || a.0.first().is_some_and(|s| s == "setup") {
         if let Err(e) = setup::main(&a) {
             eprintln!("glassine-setup: {e}");
@@ -301,7 +316,7 @@ fn main() {
     let r = if a.has("--render") {
         render(&a, ui)
     } else {
-        glassine_window::run("Settings", "glassine-settings", |w: Waker| {
+        glassine_window::run(glassine_text::tr!("Settings"), "glassine-settings", |w: Waker| {
             ui.be.on_news(move || w.wake());
             // (the sample is its own program)
             if !ui.be.demo && start::elsewhere(&a.0, ui.be.post()) {

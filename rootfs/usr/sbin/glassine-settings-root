@@ -1,6 +1,8 @@
 #!/bin/sh
 # Root half of glassine-settings (allowed for the desktop user via /etc/doas.d/glassine.conf).
 # timezone REGION/CITY : relink /etc/localtime (+ /etc/timezone); the shell clock follows
+#   language LOCALE FORMATS   : /etc/profile.d/glassine-locale.sh, LANG and (when they differ) LC_TIME,
+#                               LC_NUMERIC...; also Flatpak's languages (spec 028)
 # ntp on|off : /etc/glassine/ntp-off stops glassine-clock sync
 # ddr LEVEL : DDR vote performance|balanced|saver (glassine-ddr: saved + applied)
 # gpu panel on|off : /etc/glassine/epd-gpu + glassine-epdd-desktop gpu=on|off now (drive frames)
@@ -42,7 +44,7 @@
 # for 5 minutes. Exit 1 wrong. auth-check admin|password:
 # exit 0 if the command would run now, else 77.
 # Who may run what (lib/glassine/admin-auth.sh): anyone = apk-update,
-# apk-ack, pkg-changes, restart-desktop, rotation, update-info, update-check; admin = timezone, ntp, ddr, gpu,
+# apk-ack, pkg-changes, restart-desktop, rotation, update-info, update-check; admin = timezone, language, ntp, ddr, gpu,
 # freeze, uninstall, flatpak-updates, system-updates, update-install,
 # update-drop, restore-back, restore-remove; password = apk-add, apk-del, apk-upgrade.
 . /usr/lib/glassine/admin-auth.sh
@@ -98,6 +100,26 @@ case "$1" in
 		[ -f "$z" ] || { echo "no such zone: $2" >&2; exit 1; }
 		ln -sfn "$z" /etc/localtime.glassine && mv -f /etc/localtime.glassine /etc/localtime   # atomic swap
 		echo "$2" > /etc/timezone ;;
+	language)
+		auth_need_admin
+		for l in "$2" "$3"; do
+			echo "$l" | grep -Eqx '[a-z]{2}_[A-Z]{2}\.UTF-8' || { echo "language LANGUAGE FORMATS, each as de_DE.UTF-8" >&2; exit 2; }
+		done
+		f=${GLASSINE_LOCALE_FILE:-/etc/profile.d/glassine-locale.sh}
+		{	echo "# the device's language (the first-run setup, Settings > Language)"
+			echo "export LANG=$2"
+			[ "$2" = "$3" ] || for c in TIME NUMERIC MONETARY MEASUREMENT PAPER; do echo "export LC_$c=$3"; done
+		} > "$f.new" && chmod 644 "$f.new" && mv -f "$f.new" "$f" || exit 1
+		# the setup's record of the answers: what a later setup opens with
+		c=${GLASSINE_SETUP_CONF:-/etc/glassine/setup.conf}
+		case $2 in en_GB*) id=en-GB ;; en_US*) id=en-US ;; *) id=${2%%_*} ;; esac
+		[ ! -f "$c" ] || sed -i "s/^language *=.*/language=$id/" "$c"
+		# Flatpak fetches these languages' files with an app's next update
+		if command -v flatpak >/dev/null 2>&1; then
+			langs=$(printf '%s\n' "${2%%_*}" "${3%%_*}" en | awk '!s[$0]++' | tr '\n' ';')
+			flatpak config --system --set languages "${langs%;}" >/dev/null 2>&1 || :
+		fi
+		exit 0 ;;
 	ntp)
 		auth_need_admin
 		mkdir -p /etc/glassine

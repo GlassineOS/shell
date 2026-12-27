@@ -1,7 +1,9 @@
 [Desktop Entry]
 Type=Application
 Name=Refresh screen
+Name[de]=Bildschirm auffrischen
 Comment=Full e-ink refresh (clears ghosting)
+Comment[de]=Vollständige E-Ink-Auffrischung (entfernt Geisterbilder)
 Exec=glassine-refresh
 Icon=view-refresh
 Categories=Utility;

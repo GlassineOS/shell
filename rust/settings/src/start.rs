@@ -18,7 +18,7 @@ const PAGES: [&str; 11] = ["kb-langs", "kb-words", "packages", "pkg-updates", "p
 /// the page for a command line's PAGE; None: not one, or this device has nothing for it
 pub fn page(p: &str) -> Option<String> {
     let (base, section) = p.split_once('#').map_or((p, None), |(b, s)| (b, Some(s)));
-    let base = match base { "network" => "wifi", "bluetooth" => "bt", "display" => tabs()[0].0, "clock" => "time", "updates" => "pkg-updates", b => b };
+    let base = match base { "network" => "wifi", "bluetooth" => "bt", "display" => tabs()[0].0, "clock" => "time", "locale" => "language", "updates" => "pkg-updates", b => b };
     let tab = |p: &str| tabs().iter().any(|t| t.0 == p);
     let under = crate::pages::parent(base).unwrap_or(base);
     match section {

@@ -3,6 +3,7 @@
 //! session bus. Settings makes no network request of its own: it shows what the service says and
 //! passes on what the person types. The service answers changes only to this program itself, and a
 //! flow only to the connection that began it.
+pub mod service;
 mod demo;
 mod entry;
 mod preset;
@@ -12,6 +13,7 @@ mod tests;
 use crate::backend::{Backend, Post};
 use crate::bus;
 use crate::ui::Ui;
+use glassine_text::{m, tr, trn};
 pub use demo::Demo;
 pub use entry::{ago_when, item_text};
 use gio::glib;
@@ -27,13 +29,13 @@ use std::time::{Duration, Instant};
 const BUS: &str = "org.glassine.Pim1";
 const PATH: &str = "/org/glassine/Pim1";
 const PORTAL: &str = "org.freedesktop.portal.Desktop";
-pub const MISSING: &str = "The calendar and contacts service isn’t running, so accounts can’t be shown or changed here.";
+pub const MISSING: &str = m!("The calendar and contacts service isn’t running, so accounts can’t be shown or changed here.");
 /// the pages of adding one: leaving them by any other way ends the flow
 const ADD: [&str; 11] = ["acc-kind", "acc-address", "acc-finding", "acc-host", "acc-cert", "acc-browser", "acc-password", "acc-choose", "acc-leaves", "acc-adding", "acc-failed"];
 /// an account's own pages
 const OF_ONE: [&str; 5] = ["account", "acc-ask", "acc-versions", "acc-refused", "acc-waiting"];
 /// kind, as many
-const KINDS: [(&str, &str); 4] = [("event", "events"), ("todo", "to-dos"), ("journal", "notes"), ("contact", "contacts")];
+const KINDS: [(&str, &str); 4] = [("event", m!("events")), ("todo", m!("to-dos")), ("journal", m!("notes")), ("contact", m!("contacts"))];
 /// a status line during a first sync: at most this often
 const EVERY: Duration = Duration::from_secs(5);
 
@@ -141,28 +143,28 @@ pub struct Info { pub kinds: Vec<String>, pub count: i64 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Fault { pub kind: &'static str, pub words: String }
 
-fn lacks(method: &str) -> Fault { Fault { kind: "method", words: format!("The calendar and contacts service on this system can’t do this (it has no {method}).") } }
+fn lacks(method: &str) -> Fault { Fault { kind: "method", words: tr!("The calendar and contacts service on this system can’t do this (it has no {method}).", method = method) } }
 
 fn fault(e: glib::Error, method: &str) -> Fault {
     let name = gio::DBusError::remote_error(&e).map(String::from).unwrap_or_default();
-    let said = bus::msg(e.clone());
+    let said = service::said(&bus::msg(e.clone()));
     let say = |kind, words: &str| Fault { kind, words: words.into() };
     match name.strip_prefix("org.freedesktop.DBus.Error.").unwrap_or("") {
-        "ServiceUnknown" | "NameHasNoOwner" => return say("missing", MISSING),
-        s if s.starts_with("Spawn") => return say("missing", MISSING),
+        "ServiceUnknown" | "NameHasNoOwner" => return say("missing", tr(MISSING)),
+        s if s.starts_with("Spawn") => return say("missing", tr(MISSING)),
         "UnknownMethod" | "UnknownInterface" | "UnknownObject" | "UnknownProperty" => return lacks(method),
-        "NoReply" | "Timeout" => return say("timeout", "The calendar and contacts service didn’t answer."),
+        "NoReply" | "Timeout" => return say("timeout", tr!("The calendar and contacts service didn’t answer.")),
         _ => {}
     }
     match e.kind::<gio::IOErrorEnum>() {
-        Some(gio::IOErrorEnum::TimedOut) => return say("timeout", "The calendar and contacts service didn’t answer."),
-        Some(gio::IOErrorEnum::Closed | gio::IOErrorEnum::NotConnected) => return say("missing", MISSING),
+        Some(gio::IOErrorEnum::TimedOut) => return say("timeout", tr!("The calendar and contacts service didn’t answer.")),
+        Some(gio::IOErrorEnum::Closed | gio::IOErrorEnum::NotConnected) => return say("missing", tr(MISSING)),
         _ => {}
     }
     if name.ends_with(".NotAllowed") {
-        return say("refused", if said.is_empty() { "The calendar and contacts service only answers Settings itself." } else { &said });
+        return say("refused", if said.is_empty() { tr!("The calendar and contacts service only answers Settings itself.") } else { &said });
     }
-    say("failed", if said.is_empty() { "That didn’t work." } else { &said })
+    say("failed", if said.is_empty() { tr!("That didn’t work.") } else { &said })
 }
 
 // ---- what the pages keep ----
@@ -252,10 +254,10 @@ pub fn host_of(addr: &str) -> String {
 
 /// "a, b and c"
 pub fn join(l: &[&str]) -> String {
-    match l { [] => String::new(), [one] => one.to_string(), [first @ .., last] => format!("{} and {last}", first.join(", ")) }
+    match l { [] => String::new(), [one] => one.to_string(), [first @ .., last] => tr!("{first} and {last}", first = first.join(", "), last = last) }
 }
 
-pub fn kinds_words(kinds: &[String]) -> String { join(&KINDS.iter().filter(|k| kinds.iter().any(|x| x == k.0)).map(|k| k.1).collect::<Vec<_>>()) }
+pub fn kinds_words(kinds: &[String]) -> String { join(&KINDS.iter().filter(|k| kinds.iter().any(|x| x == k.0)).map(|k| glassine_text::tr(k.1)).collect::<Vec<_>>()) }
 
 /// The service's answer. It gives some times with a fraction (Python's), the pages count in whole numbers.
 fn from<T: DeserializeOwned>(mut v: Value) -> Result<T, Fault> {
@@ -268,7 +270,7 @@ fn from<T: DeserializeOwned>(mut v: Value) -> Result<T, Fault> {
         }
     }
     whole(&mut v);
-    serde_json::from_value(v).map_err(|e| Fault { kind: "failed", words: format!("The calendar and contacts service gave an answer Settings can’t read ({e}).") })
+    serde_json::from_value(v).map_err(|e| Fault { kind: "failed", words: tr!("The calendar and contacts service gave an answer Settings can’t read ({error}).", error = e) })
 }
 
 /// a program that opens web pages
@@ -287,7 +289,7 @@ impl Accounts {
         match self.coll(href) {
             Some(c) if !c.on_this_device => c.name.clone(),
             None if !matches!(href, "" | "/me/calendar/" | "/me/contacts/") => href.into(),
-            _ => "On this device".into(),
+            _ => tr!("On this device").into(),
         }
     }
 
@@ -315,23 +317,22 @@ impl Accounts {
     pub fn question(&self) -> Option<Question> {
         let q = self.ask.as_ref()?;
         let a = self.get(&q.aid);
-        let host = a.map_or("the server", |a| &a.host);
-        let plural = |n: i64, one: &'static str, more: &'static str| if n == 1 { one } else { more };
         Some(match &q.what {
             What::Off { remote, count } => {
-                let held = match count { Some(n) => format!("{} holds {n} {}.", q.name, plural(*n, "entry", "entries")), None => format!("{} may hold entries.", q.name) };
+                let held = match count { Some(n) => trn!(*n, "{name} holds {n} entry.", "{name} holds {n} entries.", name = q.name), None => tr!("{name} may hold entries.", name = q.name) };
                 let book = a.and_then(|a| a.remote_collections.iter().find(|r| r.remote == *remote)).is_some_and(|r| r.typ != "calendar");
                 Question {
-                    title: format!("Stop syncing {}?", q.name),
-                    lines: vec![(format!("{held} Keep a copy, and they stay on this device as {} of their own.", if book { "an address book" } else { "a calendar" }), false),
-                        (format!("{} on {host} is not changed.", q.name), true)],
+                    title: tr!("Stop syncing {name}?", name = q.name),
+                    lines: vec![(format!("{held} {}", if book { tr!("Keep a copy, and they stay on this device as an address book of their own.") } else { tr!("Keep a copy, and they stay on this device as a calendar of their own.") }), false),
+                        (match a { Some(a) => tr!("{name} on {host} is not changed.", name = q.name, host = a.host), None => tr!("{name} on the server is not changed.", name = q.name) }, true)],
                     warn: None,
                 }
             }
             What::Remove { waiting: w } => Question {
-                title: "Remove this account?".into(),
-                lines: vec![("Its calendars and address books stop syncing. Keep a copy, and their entries stay on this device.".into(), false), (format!("Nothing on {host} is changed."), true)],
-                warn: (*w > 0).then(|| (format!("{w} {} reached the server yet", plural(*w, "change hasn’t", "changes haven’t")), "They stay only in the copy on this device.")),
+                title: tr!("Remove this account?").into(),
+                lines: vec![(tr!("Its calendars and address books stop syncing. Keep a copy, and their entries stay on this device.").into(), false),
+                    (match a { Some(a) => tr!("Nothing on {host} is changed.", host = a.host), None => tr!("Nothing on the server is changed.").into() }, true)],
+                warn: (*w > 0).then(|| (trn!(*w, "{n} change hasn’t reached the server yet", "{n} changes haven’t reached the server yet"), tr!("They stay only in the copy on this device."))),
             },
         })
     }
@@ -348,7 +349,7 @@ impl Backend {
             let (path, face) = match to { To::Accounts => (PATH.into(), "Accounts"), To::Store => (PATH.into(), "Store"), To::Flow(p) => (p, "Flow") };
             let conn = match bus::session() {
                 Ok(c) => c,
-                Err(_) => return post.end(move |ui| then(ui, Err(Fault { kind: "missing", words: MISSING.into() }))),
+                Err(_) => return post.end(move |ui| then(ui, Err(Fault { kind: "missing", words: tr(MISSING).into() }))),
             };
             conn.call(Some(BUS), &path, &format!("{BUS}.{face}"), method, bus::args(&args).as_ref(), None, gio::DBusCallFlags::NONE, 120_000, gio::Cancellable::NONE, move |r| {
                 let r = r.map_err(|e| fault(e, method)).map(|v| match bus::json(&v) {
@@ -403,8 +404,8 @@ fn choose_file(post: Post, then: impl Fn(&mut Ui, String) + Send + Sync + 'stati
             .chain(["text/calendar", "text/vcard", "text/x-vcard", "text/directory"].map(|m| (1, m))).collect();
         let opts = glib::VariantDict::new(None);
         opts.insert("handle_token", &token);
-        opts.insert("accept_label", "Choose");
-        opts.insert("filters", vec![("Calendar and contacts files", types)]);
+        opts.insert("accept_label", tr!("Choose"));
+        opts.insert("filters", vec![(tr!("Calendar and contacts files"), types)]);
         thread_local!(static ANSWER: std::cell::RefCell<Option<gio::SignalSubscription>> = const { std::cell::RefCell::new(None) });
         let (then, path) = (std::sync::Arc::new(then), format!("/org/freedesktop/portal/desktop/request/{me}/{token}"));
         let s = conn.subscribe_to_signal(Some(PORTAL), Some("org.freedesktop.portal.Request"), Some("Response"), Some(&path), None, gio::DBusSignalFlags::NONE, move |s| {
@@ -417,7 +418,7 @@ fn choose_file(post: Post, then: impl Fn(&mut Ui, String) + Send + Sync + 'stati
             }
         });
         ANSWER.set(Some(s));
-        let args = Variant::tuple_from_iter(["".to_variant(), "Import a file".to_variant(), opts.end()]);
+        let args = Variant::tuple_from_iter(["".to_variant(), tr!("Import a file").to_variant(), opts.end()]);
         conn.call(Some(PORTAL), "/org/freedesktop/portal/desktop", "org.freedesktop.portal.FileChooser", "OpenFile", Some(&args), None, gio::DBusCallFlags::NONE, -1, gio::Cancellable::NONE, |_| {});
     });
 }
@@ -511,7 +512,7 @@ impl Ui {
         };
         (self.acc.down, self.acc.loaded, self.acc.list) = (None, true, l);
         if OF_ONE.contains(&self.topic()) && !self.acc.sel.is_empty() && self.acc.one().is_none() {
-            self.acc.note = Some("That account was removed.".into());
+            self.acc.note = Some(tr!("That account was removed.").into());
             self.acc.sel.clear();
             self.go("accounts");
         }
@@ -542,7 +543,7 @@ impl Ui {
                     self.flow_state(s);
                 }
             }
-            "vanished" if self.acc.loaded => self.acc.down = Some(Fault { kind: "missing", words: MISSING.into() }),
+            "vanished" if self.acc.loaded => self.acc.down = Some(Fault { kind: "missing", words: tr(MISSING).into() }),
             "appeared" if self.acc.down.is_some() => {
                 self.acc.down = None;
                 self.acc_load();
@@ -747,7 +748,7 @@ impl Ui {
         let typed = if again { "acc-password" } else { "acc-address" };
         let page = match s.state.as_str() {
             "address" => {
-                a.err = (!s.words.is_empty()).then(|| (At::Addr, s.words.clone()));
+                a.err = (!s.words.is_empty()).then(|| (At::Addr, service::said(&s.words)));
                 typed
             }
             "finding" => "acc-finding",
@@ -761,7 +762,7 @@ impl Ui {
             }
             "password" => {
                 if a.submitted && !s.words.is_empty() {
-                    (a.err, a.submitted) = (Some((At::Pw, s.words.clone())), false);
+                    (a.err, a.submitted) = (Some((At::Pw, service::said(&s.words))), false);
                     a.pw.clear();
                 } else if a.other && !again && !a.user.trim().is_empty() && !a.pw.is_empty() && !a.submitted && prev != "password" {
                     // typed with the address already
@@ -789,7 +790,7 @@ impl Ui {
                 "account"
             }
             "exists" => {
-                (a.err, a.exists) = (Some((At::Exists, "This account is already on this device.".into())), s.account.clone());
+                (a.err, a.exists) = (Some((At::Exists, tr!("This account is already on this device.").into())), s.account.clone());
                 a.pw.clear();
                 self.end_flow(false);
                 typed
@@ -1024,7 +1025,8 @@ impl Ui {
                 ui.acc.sel.clear();
                 ui.acc.list.retain(|a| a.id != q.aid);
                 ui.go("accounts");
-                ui.acc.note = Some(format!("{} was removed.{}", q.name, if keep { " Its calendars and address books stay on this device." } else { "" }));
+                let kept = if keep { format!(" {}", tr!("Its calendars and address books stay on this device.")) } else { String::new() };
+                ui.acc.note = Some(tr!("{name} was removed.", name = q.name) + &kept);
             }),
         }
     }

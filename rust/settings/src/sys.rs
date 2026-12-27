@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Commands, files and the time, as every page needs them.
+use glassine_text::{m, tr};
 use pango::glib::DateTime;
 use std::io::{Read, Seek, Write};
 use std::os::fd::AsRawFd;
@@ -39,7 +40,7 @@ pub fn run_with(cmd: &[&str], timeout: u64, input: Option<&str>) -> (i32, String
             _ => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return (127, String::new(), format!("{} did not answer in time.", cmd[0]));
+                return (127, String::new(), tr!("{program} did not answer in time.", program = cmd[0]));
             }
         }
     };
@@ -99,10 +100,18 @@ pub fn remove(path: &str) -> std::io::Result<()> {
 
 pub fn home() -> String { std::env::var("HOME").unwrap_or("/home/user".into()) }
 
-/// a local time (now, or seconds since 1970) in `format`
+const DAYS: [(&str, &str); 7] = [(m!("Mon"), m!("Monday")), (m!("Tue"), m!("Tuesday")), (m!("Wed"), m!("Wednesday")), (m!("Thu"), m!("Thursday")), (m!("Fri"), m!("Friday")),
+    (m!("Sat"), m!("Saturday")), (m!("Sun"), m!("Sunday"))];
+const MONTHS: [(&str, &str); 12] = [(m!("Jan"), m!("January")), (m!("Feb"), m!("February")), (m!("Mar"), m!("March")), (m!("Apr"), m!("April")), (m!("May"), m!("May")), (m!("Jun"), m!("June")),
+    (m!("Jul"), m!("July")), (m!("Aug"), m!("August")), (m!("Sep"), m!("September")), (m!("Oct"), m!("October")), (m!("Nov"), m!("November")), (m!("Dec"), m!("December"))];
+
+/// a local time (now, or seconds since 1970) in `format` (a text of the interface when it has a
+/// date in it: tr!("%-d %b")); the days' and months' names are the interface's language's
 pub fn at(secs: Option<i64>, format: &str) -> String {
-    let t = secs.map_or_else(DateTime::now_local, DateTime::from_unix_local);
-    t.and_then(|t| t.format(format)).map(String::from).unwrap_or_default()
+    let Ok(t) = secs.map_or_else(DateTime::now_local, DateTime::from_unix_local) else { return String::new() };
+    let (d, m) = (DAYS[t.day_of_week() as usize - 1], MONTHS[t.month() as usize - 1]);
+    let f = [("%a", d.0), ("%A", d.1), ("%b", m.0), ("%B", m.1)].iter().fold(format.to_string(), |f, (k, name)| f.replace(k, glassine_text::tr(name)));
+    t.format(&f).map(String::from).unwrap_or_default()
 }
 
 pub fn now() -> i64 { DateTime::now_utc().map_or(0, |t| t.to_unix()) }
@@ -184,9 +193,9 @@ impl Conf {
         if self.prefix.is_empty() {
             Ok(())
         } else if was && old.is_empty() {
-            Err(format!("{} is empty: not editing it (restore it first)", self.path))
+            Err(tr!("{path} is empty: not editing it (restore it first)", path = self.path))
         } else if globals(old) && !globals(new) {
-            Err(format!("{}: the edit would drop every global and the '*' line: refused", self.path))
+            Err(tr!("{path}: the edit would drop every global and the '*' line: refused", path = self.path))
         } else {
             Ok(())
         }

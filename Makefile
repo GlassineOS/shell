@@ -40,8 +40,12 @@ SETTINGS = glassine-settings glassine-nm-agent glassine-update-notice glassine-c
 settings:
 	cd rust && cargo build --release --locked $(CARGOFLAGS)
 
+# the interface's texts in other languages (po/, specs/028-languages), for all programs here
+install-catalogues:
+	python3 tools/i18n compile $(DESTDIR)/usr/share/locale
+
 # into $(DESTDIR), beside rootfs/: the setup is Settings by its second name
-install-settings:
+install-settings: install-catalogues
 	for p in $(SETTINGS); do \
 		case $$p in glassine-checkpass|glassine-setup-apply) d=sbin ;; *) d=bin ;; esac; \
 		install -Dm755 rust/target/release/$$p $(DESTDIR)/usr/$$d/$$p || exit 1; \
@@ -102,4 +106,4 @@ clean:
 		$(OUT)/glassine-sleep-pill $(OUT)/libglassine-ink.so $(OUT)/glassine-rotd $(OUT)/glassine-predict \
 		$(OUT)/glassine-screen-picture
 
-.PHONY: all settings install-settings check clean predict-model judge-model
+.PHONY: all settings install-settings install-catalogues check clean predict-model judge-model

@@ -36,6 +36,7 @@ STATES = {
     "sound": {"sound": P("sound"), "sound-0": P("sound#0"), "pair": P("sound", "--sheet", "pair"), "error": P("sound", "--sheet", "error")},
     "bt": {"bt": P("bt"), "bt-dev": P("bt-dev"), "bt-add": P("bt-add")},
     "time": {"time": P("time"), "time-zone": P("time-zone"), "time-city": P("time-city"), "time-city-1": P("time-city", "--pp", "0")},
+    "language": {"language": P("language"), "language-0": P("language#0"), "formats": P("language", "--pick", "formats")},
     "eink": {
         "eink": P("eink"), "eink-2": P("eink", "--pp", "1"), "eink-0": P("eink#0"), "eink-1": P("eink#1"), "eink-2s": P("eink#2"), "eink-3": P("eink#3"),
         "eink-4": P("eink#4"), "dizzy": P("eink#1", "@GLASSINE_DEMO_DOTS=dizzy"), "render": P("render-apps"),
