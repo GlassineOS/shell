@@ -3,12 +3,13 @@
 use std::borrow::Cow;
 use super::packages::{Lines, Mono, Para, Status as Running};
 use super::{Back, Page};
-use crate::accounts::{ago_when, host_of, item_text, join, kinds_words, Account, Asked, At, Info, Status, F};
+use crate::accounts::{ago_when, host_of, item_text, join, kinds_words, Account, Asked, At, Info, Status, What, F};
 use crate::blocks::*;
 use crate::css::{self, border_w, gh, ls_em, T};
 use crate::ui::{Sheet, Ui};
+use glassine_text::{m, tr, trn, trc};
 
-const ASKING: &str = "Asking the calendar and contacts service…";
+const ASKING: &str = m!("Asking the calendar and contacts service…");
 const MONO: &str = "400 14.5px/1.45 'IBM Plex Mono',monospace";
 
 // ---- the rows ----
@@ -36,7 +37,7 @@ struct Button { label: String, primary: bool, tap: Option<Act> }
 
 fn plain(label: &str, f: impl Fn(&mut Ui) + 'static) -> Button { Button { label: label.into(), primary: false, tap: Some(act(f)) } }
 fn main(label: &str, f: impl Fn(&mut Ui) + 'static) -> Button { Button { primary: true, ..plain(label, f) } }
-fn cancel() -> Button { plain("Cancel", Ui::acc_cancel) }
+fn cancel() -> Button { plain(tr!("Cancel"), Ui::acc_cancel) }
 impl Button { fn when(self, on: bool) -> Button { Button { tap: self.tap.filter(|_| on), ..self } } }
 
 /// the page's buttons at the right, the main one last; more rows when they don't fit
@@ -233,7 +234,7 @@ impl Part for Warn {
 struct Code { link: String, qr: Option<qrcodegen::QrCode> }
 
 impl Code {
-    fn label(&self) -> &'static str { if self.qr.is_some() { "The link, as text" } else { "The link, as text (no code: this system can’t draw one)" } }
+    fn label(&self) -> &'static str { if self.qr.is_some() { tr!("The link, as text") } else { tr!("The link, as text (no code: this system can’t draw one)") } }
     /// the code's side, is the text under it?, the text's width and height
     fn lay(&self, c: &Ctx, w: f64) -> (f64, bool, f64, f64) {
         let side = if self.qr.is_some() { (w * 0.36).round_ties_even().clamp(140.0, 184.0) } else { 0.0 };
@@ -317,7 +318,7 @@ impl Block for Versions {
             c.boxed((bx, by, sw + 28.0, h), t.segR, "", "", &format!("{}{}", if v.restore.is_none() { "2px solid " } else { "1.5px dashed " }, t.ink));
             Self::side(c, v, bx + 14.0, by + 12.0, sw, true);
             if let Some(id) = v.restore.clone() {
-                let (ph, use_it) = (pill_h(c), "Use this one");
+                let (ph, use_it) = (pill_h(c), tr!("Use this one"));
                 pill(c, (bx + 14.0, by + h - 12.0 - ph, pill_w(c, use_it, true).min(sw), ph), use_it, true, Some(&act(move |ui| ui.acc_restore(&id))));
             }
         }
@@ -339,23 +340,21 @@ fn icon(state: &str) -> &'static str {
     }
 }
 
-fn words(s: &Status) -> String { if s.words.is_empty() { "Status unknown".into() } else { s.words.clone() } }
+fn words(s: &Status) -> String { if s.words.is_empty() { tr!("Status unknown").into() } else { s.words.clone() } }
 
 /// what can be done about a status: (the word, the action)
 fn actions(s: &Status) -> Vec<(&'static str, &'static str)> {
     let first = match s.action.as_str() {
-        "sync-now" => Some(("Sync now", "sync-now")),
-        "sign-in" => Some(("Sign in again", "sign-in")),
-        "trust" => Some(("Trust the new one", "trust")),
-        "resume" => Some(("Resume", "resume")),
-        "show-versions" => Some(("Compare", "show-versions")),
-        "show-refused" => Some(("Show them", "show-refused")),
+        "sync-now" => Some((tr!("Sync now"), "sync-now")),
+        "sign-in" => Some((tr!("Sign in again"), "sign-in")),
+        "trust" => Some((tr!("Trust the new one"), "trust")),
+        "resume" => Some((tr!("Resume"), "resume")),
+        "show-versions" => Some((tr!("Compare"), "show-versions")),
+        "show-refused" => Some((tr!("Show them"), "show-refused")),
         _ => None,
     };
-    first.into_iter().chain((s.state == "certificate").then_some(("Remove", "remove"))).collect()
+    first.into_iter().chain((s.state == "certificate").then(|| (tr!("Remove"), "remove"))).collect()
 }
-
-fn count(n: i64, one: &str, more: &str) -> String { format!("{n} {}", if n == 1 { one } else { more }) }
 
 fn row(a: &Account) -> Row {
     let s = &a.status;
@@ -370,18 +369,18 @@ fn status_box(a: &Account) -> StatusBox {
     let s = &a.status;
     let mut more: Vec<String> = Vec::new();
     more.extend(match s.state.as_str() {
-        "syncing" if s.progress_total > 0 => Some("The first sync. Every app can be used meanwhile."),
-        "waiting" => Some("They go out when the network is back."),
-        "paused" => Some("Nothing syncs. Changes made here wait until you resume."),
-        "sign-in" => Some("The server no longer accepts this device’s password. Changes wait until you sign in."),
-        "certificate" => Some("Syncing stopped. Trust the new certificate only if your provider confirms the change."),
-        "not-kept" => Some("They stay on this device unchanged and are tried again when they change."),
-        "conflict" => Some("The later change is in use; the other is kept for 30 days."),
+        "syncing" if s.progress_total > 0 => Some(tr!("The first sync. Every app can be used meanwhile.")),
+        "waiting" => Some(tr!("They go out when the network is back.")),
+        "paused" => Some(tr!("Nothing syncs. Changes made here wait until you resume.")),
+        "sign-in" => Some(tr!("The server no longer accepts this device’s password. Changes wait until you sign in.")),
+        "certificate" => Some(tr!("Syncing stopped. Trust the new certificate only if your provider confirms the change.")),
+        "not-kept" => Some(tr!("They stay on this device unchanged and are tried again when they change.")),
+        "conflict" => Some(tr!("The later change is in use; the other is kept for 30 days.")),
         _ => None,
     }.map(String::from));
     more.extend(s.notes.iter().cloned());
     if s.last_sync > 0 && matches!(s.state.as_str(), "waiting" | "sign-in" | "unreachable" | "certificate") {
-        more.push(format!("Last synced {}.", ago_when(s.last_sync)));
+        more.push(tr!("Last synced {when}.", when = ago_when(s.last_sync)));
     }
     // (Sync now and Resume have rows of their own on the page)
     let acts: Vec<Button> = actions(s).into_iter().filter(|a| !matches!(a.1, "sync-now" | "resume")).map(|(label, what)| {
@@ -400,12 +399,20 @@ fn grouped(fp: &str) -> String {
 
 /// what a file holds: "124 events", "12 entries: events and to-dos"
 fn holds(i: &Info) -> String {
-    let one = match i.kinds.as_slice() { [k] => match k.as_str() { "event" => Some("event"), "todo" => Some("to-do"), "journal" => Some("note"), "contact" => Some("contact"), _ => None }, _ => None };
-    let k = kinds_words(&i.kinds);
-    match one { Some(o) => count(i.count, o, &k), None => count(i.count, "entry", "entries") + &if k.is_empty() { k } else { format!(": {k}") } }
+    let n = i.count;
+    match i.kinds.as_slice() {
+        [k] if k == "event" => trn!(n, "{n} event", "{n} events"),
+        [k] if k == "todo" => trn!(n, "{n} to-do", "{n} to-dos"),
+        [k] if k == "journal" => trn!(n, "{n} note", "{n} notes"),
+        [k] if k == "contact" => trn!(n, "{n} contact", "{n} contacts"),
+        kinds => {
+            let k = kinds_words(kinds);
+            trn!(n, "{n} entry", "{n} entries") + &if k.is_empty() { k } else { format!(": {k}") }
+        }
+    }
 }
 
-fn kinds_note(kinds: &[String], read_only: bool) -> String { kinds_words(kinds) + if read_only { " · read-only" } else { "" } }
+fn kinds_note(kinds: &[String], read_only: bool) -> String { kinds_words(kinds) + &if read_only { format!(" · {}", tr!("read-only")) } else { String::new() } }
 
 /// a section without a title: its rows stand on their own
 fn bare() -> Head { Head { inline: true, ..list("", "") } }
@@ -414,13 +421,13 @@ fn list(label: &str, aside: impl Into<String>) -> Head { Head { list: true, ..He
 // ---- the pages ----
 
 fn page(title: impl Into<String>, blocks: Blocks, back: Back) -> Page { Page { title: title.into(), blocks, back } }
-fn step() -> Back { Back::To("Back", act(Ui::acc_back)) }
+fn step() -> Back { Back::To(tr!("Back"), act(Ui::acc_back)) }
 fn to(name: &'static str, page: &'static str) -> Back { Back::To(name, act(move |ui| ui.go(page))) }
 
 /// what a list's page shows while there is none, or it is empty
 fn asked<'a, T>(b: &mut Blocks, l: &'a Asked<T>, none: &str) -> &'a [T] {
     match l {
-        None => add!(b, Para(ASKING.into())),
+        None => add!(b, Para(glassine_text::tr(ASKING).into())),
         Some(Err(e)) => add!(b, Alert(e.words.clone())),
         Some(Ok(l)) if l.is_empty() => add!(b, Para(none.into())),
         Some(Ok(l)) => return l,
@@ -433,38 +440,51 @@ pub fn build(ui: &mut Ui, p: &str, c: Option<&Ctx>) -> Page {
     let st = &ui.acc;
     b.extend(st.msg.clone().map(|m| Box::new(Alert(m)) as Box<dyn Block>));
     let typed = [&st.fs.address, &st.addr].into_iter().find(|a| !a.is_empty()).map(|a| host_of(a)).unwrap_or_default();
-    let host = if typed.is_empty() { "the server" } else { &typed };
+    // (None: nothing typed, the sentences say "the server")
+    let named = (!typed.is_empty()).then_some(typed.as_str());
+    let host = named.unwrap_or(tr!("the server"));
     match p {
         "accounts" => accounts(ui, b),
         "acc-kind" => {
-            add!(b, Item::new("Nextcloud", "Sign in with your Nextcloud server’s own page").icon("web-browser-symbolic").opens(|ui| ui.acc_kind(false)),
-                Item::new("Other server", "Any calendar and contacts server (CalDAV, CardDAV)").icon("network-server-symbolic").opens(|ui| ui.acc_kind(true)));
-            page("Add an account", b, to("Accounts", "accounts"))
+            add!(b, Item::new("Nextcloud", tr!("Sign in with your Nextcloud server’s own page")).icon("web-browser-symbolic").opens(|ui| ui.acc_kind(false)),
+                Item::new(tr!("Other server"), tr!("Any calendar and contacts server (CalDAV, CardDAV)")).icon("network-server-symbolic").opens(|ui| ui.acc_kind(true)));
+            page(tr!("Add an account"), b, to(tr!("Accounts"), "accounts"))
         }
         "acc-address" | "acc-password" => sign_in(ui, b, p, host, c),
         "acc-finding" => {
-            add!(b, Para(if st.submitted { format!("Signing in at {host}…") } else { format!("Looking for the calendar at {host}…") }),
-                Note("This takes up to a minute. Nothing is added yet.".into()), buttons([cancel()]));
-            page("Finding", b, step())
+            let doing = match (st.submitted, named) {
+                (true, Some(host)) => tr!("Signing in at {host}…", host = host),
+                (true, None) => tr!("Signing in at the server…").into(),
+                (false, Some(host)) => tr!("Looking for the calendar at {host}…", host = host),
+                (false, None) => tr!("Looking for the calendar at the server…").into(),
+            };
+            add!(b, Para(doing), Note(tr!("This takes up to a minute. Nothing is added yet.").into()), buttons([cancel()]));
+            page(tr!("Finding"), b, step())
         }
         "acc-host" => {
             let other = &st.fs.host;
-            add!(b, Para(if st.fs.words.is_empty() { format!("The service for this address is at {other}.") } else { st.fs.words.clone() }),
-                Note(format!("Settings goes on with {other} only if you agree. Your user name and password go there next.")), Kv::new("You typed", host), Kv::new("Found", other),
-                buttons([plain("Back", Ui::acc_back), main("Continue", |ui| ui.flow_do("AcceptHost", serde_json::json!([])))]));
-            page("Another server", b, step())
+            add!(b, Para(if st.fs.words.is_empty() { tr!("The service for this address is at {host}.", host = other) } else { st.fs.words.clone() }),
+                Note(tr!("Settings goes on with {host} only if you agree. Your user name and password go there next.", host = other)), Kv::new(tr!("You typed"), host), Kv::new(tr!("Found"), other),
+                buttons([plain(tr!("Back"), Ui::acc_back), main(tr!("Continue"), |ui| ui.flow_do("AcceptHost", serde_json::json!([])))]));
+            page(tr!("Another server"), b, step())
         }
         "acc-cert" => {
-            add!(b, Para(if st.fs.words.is_empty() { format!("This system doesn’t trust the certificate of {}.", if st.fs.host.is_empty() { host } else { &st.fs.host }) } else { st.fs.words.clone() }),
-                Note("Compare this fingerprint with the one your provider shows. Trust it only if every group matches; Settings then trusts this one certificate for this account only.".into()),
-                Head::new("SHA-256 fingerprint", ""), Mono(grouped(&st.fs.fingerprint)), bare(),
-                buttons([plain("Back", Ui::acc_back), main("Trust this certificate", |ui| ui.flow_do("TrustCertificate", serde_json::json!([])))]));
-            page("Certificate", b, step())
+            let of = if st.fs.host.is_empty() { named } else { Some(st.fs.host.as_str()) };
+            let said = match of {
+                _ if !st.fs.words.is_empty() => st.fs.words.clone(),
+                Some(host) => tr!("This system doesn’t trust the certificate of {host}.", host = host),
+                None => tr!("This system doesn’t trust the certificate of the server.").into(),
+            };
+            add!(b, Para(said),
+                Note(tr!("Compare this fingerprint with the one your provider shows. Trust it only if every group matches; Settings then trusts this one certificate for this account only.").into()),
+                Head::new(tr!("SHA-256 fingerprint"), ""), Mono(grouped(&st.fs.fingerprint)), bare(),
+                buttons([plain(tr!("Back"), Ui::acc_back), main(tr!("Trust this certificate"), |ui| ui.flow_do("TrustCertificate", serde_json::json!([])))]));
+            page(tr!("Certificate"), b, step())
         }
-        "acc-browser" => browser(ui, b, host),
+        "acc-browser" => browser(ui, b, named),
         "acc-choose" => {
             let found = if st.fs.host.is_empty() { host.to_string() } else { host_of(&st.fs.host) };
-            for (typ, head, aside) in [("calendar", "Calendars", found.as_str()), ("addressbook", "Address books", "")] {
+            for (typ, head, aside) in [("calendar", tr!("Calendars"), found.as_str()), ("addressbook", tr!("Address books"), "")] {
                 let its: Vec<_> = st.fs.collections.iter().filter(|r| r.typ == typ).collect();
                 if !its.is_empty() {
                     add!(b, list(head, aside));
@@ -474,39 +494,47 @@ pub fn build(ui: &mut Ui, p: &str, c: Option<&Ctx>) -> Page {
                     add!(b, Toggle::new(&r.name, kinds_note(&r.kinds, r.read_only), st.on.contains(&r.remote), move |ui| if !ui.acc.on.remove(&id) { ui.acc.on.insert(id.clone()); }));
                 }
             }
-            add!(b, bare(), buttons([cancel(), main("Continue", Ui::acc_choose).when(!st.on.is_empty())]));
-            page("Calendars", b, step())
+            add!(b, bare(), buttons([cancel(), main(tr!("Continue"), Ui::acc_choose).when(!st.on.is_empty())]));
+            page(tr!("Calendars"), b, step())
         }
         "acc-leaves" => {
-            let found = if st.fs.host.is_empty() { host } else { &st.fs.host };
-            add!(b, Para(format!("Everything written in these calendars and address books, from now on and by any app, handwriting included, goes to {found}.")));
+            let found = if st.fs.host.is_empty() { named } else { Some(st.fs.host.as_str()) };
+            add!(b, Para(match found {
+                Some(host) => tr!("Everything written in these calendars and address books, from now on and by any app, handwriting included, goes to {host}.", host = host),
+                None => tr!("Everything written in these calendars and address books, from now on and by any app, handwriting included, goes to the server.").into(),
+            }));
             let n = st.fs.copy_count;
             if n > 0 {
                 let names: Vec<&str> = st.fs.collections.iter().filter(|r| st.fs.defaults.values().any(|d| *d == r.remote)).map(|r| r.name.as_str()).collect();
-                let sub = if st.copy && !names.is_empty() { format!("Into {} on {found}", join(&names)) } else { "They stay on this device only".into() };
-                add!(b, Toggle::new(format!("Also copy the {} already on this device", count(n, "entry", "entries")), sub, st.copy, |ui| ui.acc.copy ^= true));
+                let sub = match found {
+                    _ if !st.copy || names.is_empty() => tr!("They stay on this device only").into(),
+                    Some(host) => tr!("Into {names} on {host}", names = join(&names), host = host),
+                    None => tr!("Into {names} on the server", names = join(&names)),
+                };
+                let label = trn!(n, "Also copy the {n} entry already on this device", "Also copy the {n} entries already on this device");
+                add!(b, Toggle::new(label, sub, st.copy, |ui| ui.acc.copy ^= true));
             }
             if !st.fs.words.is_empty() {
                 add!(b, Note(st.fs.words.clone()));
             }
-            add!(b, Note("Nothing has been added yet. Cancel leaves no account and no password behind.".into()), buttons([cancel(), main("Start syncing", Ui::acc_confirm)]));
-            page("Before syncing", b, step())
+            add!(b, Note(tr!("Nothing has been added yet. Cancel leaves no account and no password behind.").into()), buttons([cancel(), main(tr!("Start syncing"), Ui::acc_confirm)]));
+            page(tr!("Before syncing"), b, step())
         }
         "acc-adding" => {
-            add!(b, Para("Adding the account…".into()), Note("Its calendars and address books are linked; the first sync starts next.".into()));
-            page("Adding", b, Back::None)
+            add!(b, Para(tr!("Adding the account…").into()), Note(tr!("Its calendars and address books are linked; the first sync starts next.").into()));
+            page(tr!("Adding"), b, Back::None)
         }
         "acc-failed" => {
-            add!(b, Para(if st.fs.words.is_empty() { "The account couldn’t be added.".into() } else { st.fs.words.clone() }), Note("Nothing was added.".into()),
-                buttons([cancel(), main("Back", Ui::acc_back)]));
-            page("Not added", b, step())
+            add!(b, Para(if st.fs.words.is_empty() { tr!("The account couldn’t be added.").into() } else { st.fs.words.clone() }), Note(tr!("Nothing was added.").into()),
+                buttons([cancel(), main(tr!("Back"), Ui::acc_back)]));
+            page(tr!("Not added"), b, step())
         }
         "acc-import" => import(ui, b),
         _ => match st.one().cloned() {
             Some(a) => of_one(ui, b, p, &a),
             None => {
-                add!(b, Note(if st.loaded { "This account isn’t on this device any more." } else { ASKING }.into()));
-                page("Account", b, to("Accounts", "accounts"))
+                add!(b, Note(if st.loaded { tr!("This account isn’t on this device any more.") } else { glassine_text::tr(ASKING) }.into()));
+                page(tr!("Account"), b, to(tr!("Accounts"), "accounts"))
             }
         },
     }
@@ -514,35 +542,35 @@ pub fn build(ui: &mut Ui, p: &str, c: Option<&Ctx>) -> Page {
 
 fn accounts(ui: &Ui, mut b: Blocks) -> Page {
     let st = &ui.acc;
-    let done = |b| page("Accounts", b, Back::None);
+    let done = |b| page(tr!("Accounts"), b, Back::None);
     if let Some(e) = &st.down {
-        add!(b, Para(e.words.clone()), buttons([main("Try again", |ui| { ui.acc.down = None; ui.acc_load() })]));
+        add!(b, Para(e.words.clone()), buttons([main(tr!("Try again"), |ui| { ui.acc.down = None; ui.acc_load() })]));
         return done(b);
     }
     if let Some(n) = &st.note {
         add!(b, Note(n.clone()));
     }
     if !st.loaded {
-        add!(b, Para(ASKING.into()));
+        add!(b, Para(glassine_text::tr(ASKING).into()));
         return done(b);
     }
     if st.list.is_empty() {
-        add!(b, Para("Your calendars and contacts are kept on this device only.".into()));
+        add!(b, Para(tr!("Your calendars and contacts are kept on this device only.").into()));
     } else {
-        add!(b, list("Accounts", ""));
+        add!(b, list(tr!("Accounts"), ""));
         b.extend(st.list.iter().map(|a| Box::new(row(a)) as Box<dyn Block>));
     }
-    add!(b, bare(), Item::new("Add an account", "Nextcloud, or any calendar and contacts server").icon("add").opens(Ui::acc_add));
+    add!(b, bare(), Item::new(tr!("Add an account"), tr!("Nextcloud, or any calendar and contacts server")).icon("add").opens(Ui::acc_add));
     let local: Vec<_> = st.colls.iter().filter(|c| c.on_this_device).collect();
     if !local.is_empty() {
-        add!(b, list("On this device", ""));
+        add!(b, list(tr!("On this device"), ""));
     }
     for c in local {
-        let (what, n) = if c.typ == "calendar" { ("Calendar", count(c.count, "entry", "entries")) } else { ("Address book", count(c.count, "contact", "contacts")) };
+        let (what, n) = if c.typ == "calendar" { (tr!("Calendar"), trn!(c.count, "{n} entry", "{n} entries")) } else { (tr!("Address book"), trn!(c.count, "{n} contact", "{n} contacts")) };
         add!(b, Kv::new(what, n));
     }
     if st.chooser {
-        add!(b, bare(), Item::new("Import a file", "An iCalendar (.ics) or vCard (.vcf) file").icon("document-open-symbolic").opens(Ui::acc_import));
+        add!(b, bare(), Item::new(tr!("Import a file"), tr!("An iCalendar (.ics) or vCard (.vcf) file")).icon("document-open-symbolic").opens(Ui::acc_import));
     }
     done(b)
 }
@@ -561,26 +589,26 @@ fn sign_in(ui: &Ui, mut b: Blocks, p: &str, host: &str, c: Option<&Ctx>) -> Page
     let (mut at, mut switch) = (Vec::new(), None);
     let title = if p == "acc-address" {
         at.push((F::Addr, rows.len()));
-        add!(rows, if st.other { entry(F::Addr, "Address", "example.org, or name@example.org") } else { entry(F::Addr, "Server address", "cloud.example.org") });
+        add!(rows, if st.other { entry(F::Addr, tr!("Address"), tr!("example.org, or name@example.org")) } else { entry(F::Addr, tr!("Server address"), "cloud.example.org") });
         if err(At::Exists).is_some() && !st.exists.is_empty() {
-            add!(rows, buttons([plain("Open that account", |ui| { let id = ui.acc.exists.clone(); ui.acc_open(&id) })]));
+            add!(rows, buttons([plain(tr!("Open that account"), |ui| { let id = ui.acc.exists.clone(); ui.acc_open(&id) })]));
         }
-        if st.other { "Other server" } else { "Nextcloud" }
+        if st.other { tr!("Other server") } else { "Nextcloud" }
     } else {
-        add!(rows, Kv::new("Server", host));
+        add!(rows, Kv::new(tr!("Server"), host));
         rows.extend(err(At::Addr).or(err(At::Exists)).map(|e| Box::new(Alert(e)) as Box<dyn Block>));
-        "Sign in"
+        tr!("Sign in")
     };
     if p == "acc-password" || st.other {
         at.extend([(F::User, rows.len()), (F::Pw, rows.len() + 1)]);
         switch = Some(rows.len() + 2);
-        add!(rows, entry(F::User, "User name", "As your provider gives it"), entry(F::Pw, "Password", ""), Toggle::new("Show password", "", st.show_pw, |ui| ui.acc.show_pw ^= true));
+        add!(rows, entry(F::User, tr!("User name"), tr!("As your provider gives it")), entry(F::Pw, tr!("Password"), ""), Toggle::new(tr!("Show password"), "", st.show_pw, |ui| ui.acc.show_pw ^= true));
         rows.extend(err(At::Pw).map(|e| Box::new(Alert(e)) as Box<dyn Block>));
-        add!(rows, Note("An app password from your provider is better than your main password, where they offer one.".into()));
+        add!(rows, Note(tr!("An app password from your provider is better than your main password, where they offer one.").into()));
     } else if err(At::Exists).is_none() {
-        add!(rows, Note("Next, your server’s own sign-in page opens in the browser. Your password is typed there, not here.".into()));
+        add!(rows, Note(tr!("Next, your server’s own sign-in page opens in the browser. Your password is typed there, not here.").into()));
     }
-    let end = buttons([cancel(), main("Continue", Ui::acc_proceed).when(st.can_go(p))]);
+    let end = buttons([cancel(), main(tr!("Continue"), Ui::acc_proceed).when(st.can_go(p))]);
     // With the keyboard open the focused field and Continue stay above it: when the page doesn't fit,
     // they are shown on their own.
     if let (Some(f), Some(c)) = (st.focus, c) {
@@ -594,7 +622,7 @@ fn sign_in(ui: &Ui, mut b: Blocks, p: &str, host: &str, c: Option<&Ctx>) -> Page
             let mut n = 0..;
             rows.retain(|_| keep.contains(&n.next().unwrap()));
             if note {
-                add!(rows, Note("The other fields are kept; they show again when the keyboard closes.".into()));
+                add!(rows, Note(tr!("The other fields are kept; they show again when the keyboard closes.").into()));
             }
         }
     }
@@ -603,33 +631,38 @@ fn sign_in(ui: &Ui, mut b: Blocks, p: &str, host: &str, c: Option<&Ctx>) -> Page
     page(title, b, step())
 }
 
-fn browser(ui: &Ui, mut b: Blocks, host: &str) -> Page {
+fn browser(ui: &Ui, mut b: Blocks, host: Option<&str>) -> Page {
     let st = &ui.acc;
     if st.fs.state == "timed-out" {
         let said = if st.fs.words.is_empty() { String::new() } else { format!("{} ", st.fs.words) };
-        add!(b, Para("The sign-in waited 20 minutes without an answer, so it stopped.".into()),
-            Note(said + "Nothing was added. Try again to open the sign-in page once more."), buttons([cancel(), main("Try again", Ui::acc_again)]));
+        add!(b, Para(tr!("The sign-in waited 20 minutes without an answer, so it stopped.").into()),
+            Note(said + tr!("Nothing was added. Try again to open the sign-in page once more.")), buttons([cancel(), main(tr!("Try again"), Ui::acc_again)]));
     } else if st.link {
         let link = st.fs.login_url.clone();
         let qr = Some(&link).filter(|l| !l.is_empty()).and_then(|l| qrcodegen::QrCode::encode_text(l, qrcodegen::QrCodeEcc::Medium).ok());
-        add!(b, Para(if st.has_browser() { "Sign in on another device: open this link there, or scan the code with a phone." }
-                else { "There is no web browser on this system. Sign in on another device: open this link there, or scan the code." }.into()),
-            Code { link, qr }, Note(format!("Settings goes on by itself once {host} allows this device.")), buttons([cancel()]));
+        let allows = match host { Some(host) => tr!("Settings goes on by itself once {host} allows this device.", host = host), None => tr!("Settings goes on by itself once the server allows this device.").into() };
+        add!(b, Para(if st.has_browser() { tr!("Sign in on another device: open this link there, or scan the code with a phone.") }
+                else { tr!("There is no web browser on this system. Sign in on another device: open this link there, or scan the code.") }.into()),
+            Code { link, qr }, Note(allows), buttons([cancel()]));
     } else {
-        add!(b, Para("Sign in in the browser. Settings goes on when you’re done.".into()),
-            Note(format!("The sign-in page of {host} is open in the browser. Your password is typed there, never in Settings.")), buttons([cancel(), plain("Show link", |ui| ui.acc.link = true)]));
+        let open = match host {
+            Some(host) => tr!("The sign-in page of {host} is open in the browser. Your password is typed there, never in Settings.", host = host),
+            None => tr!("The sign-in page of the server is open in the browser. Your password is typed there, never in Settings.").into(),
+        };
+        add!(b, Para(tr!("Sign in in the browser. Settings goes on when you’re done.").into()),
+            Note(open), buttons([cancel(), plain(tr!("Show link"), |ui| ui.acc.link = true)]));
     }
-    page("Sign in", b, step())
+    page(tr!("Sign in"), b, step())
 }
 
 fn of_one(ui: &Ui, mut b: Blocks, p: &str, a: &Account) -> Page {
-    let (st, back) = (&ui.acc, to("Account", "account"));
-    let server = if a.host.is_empty() { "the server" } else { &a.host };
+    let (st, back) = (&ui.acc, to(tr!("Account"), "account"));
+    let server = (!a.host.is_empty()).then_some(a.host.as_str());
     match p {
         "acc-ask" => {
             let Some(q) = st.question() else {
-                add!(b, Note("Nothing to answer.".into()));
-                return page("Account", b, back);
+                add!(b, Note(tr!("Nothing to answer.").into()));
+                return page(tr!("Account"), b, back);
             };
             add!(b, Para(q.title.clone()));
             for (s, quiet) in q.lines {
@@ -638,52 +671,59 @@ fn of_one(ui: &Ui, mut b: Blocks, p: &str, a: &Account) -> Page {
             if let Some((w, more)) = &q.warn {
                 add!(b, Alert(format!("{w}. {more}")));
             }
-            add!(b, buttons([plain("Cancel", Ui::acc_back), plain("Remove from this device", |ui| ui.acc_answer(false)), main("Keep a copy on this device", |ui| ui.acc_answer(true))]));
-            page(if q.title.starts_with("Remove") { "Remove account" } else { "Stop syncing" }, b, Back::To("Account", act(Ui::acc_back)))
+            add!(b, buttons([plain(tr!("Cancel"), Ui::acc_back), plain(tr!("Remove from this device"), |ui| ui.acc_answer(false)), main(tr!("Keep a copy on this device"), |ui| ui.acc_answer(true))]));
+            let remove = st.ask.as_ref().is_some_and(|q| matches!(q.what, What::Remove { .. }));
+            page(if remove { tr!("Remove account") } else { tr!("Stop syncing") }, b, Back::To(tr!("Account"), act(Ui::acc_back)))
         }
         "acc-versions" => {
-            add!(b, Note(format!("Each entry here was changed on this device and on {server} before they synced; the later change is in use. Settings shows each version’s text; handwriting and other app data go with the version you choose.")));
-            let l = asked(&mut b, &st.versions, "Nothing was changed in two places.");
+            add!(b, Note(match server {
+                Some(host) => tr!("Each entry here was changed on this device and on {host} before they synced; the later change is in use. Settings shows each version’s text; handwriting and other app data go with the version you choose.", host = host),
+                None => tr!("Each entry here was changed on this device and on the server before they synced; the later change is in use. Settings shows each version’s text; handwriting and other app data go with the version you choose.").into(),
+            }));
+            let l = asked(&mut b, &st.versions, tr!("Nothing was changed in two places."));
             if !l.is_empty() {
-                add!(b, list(&count(l.len() as i64, "entry", "entries"), "Kept for 30 days"));
+                add!(b, list(&trn!(l.len(), "{n} entry", "{n} entries"), tr!("Kept for 30 days")));
             }
             for v in l {
                 let (lines, t) = item_text(&v.text);
-                let (used, kept) = if v.side == "device" { ("On the server", "On this device") } else { ("On this device", "On the server") };
+                let (used, kept) = if v.side == "device" { (tr!("On the server"), tr!("On this device")) } else { (tr!("On this device"), tr!("On the server")) };
                 let title = if v.title.is_empty() { lines[0].clone() } else { v.title.clone() };
-                let changed = format!("Changed {}", ago_when(if t > 0 { t } else { v.saved }));
+                let changed = tr!("Changed {when}", when = ago_when(if t > 0 { t } else { v.saved }));
                 add!(b, Versions { title, sides: [
-                    Side { head: format!("{used} · in use"), when: "The version your apps show now".into(), lines: vec![], note: "Its text isn’t given by the calendar service; open the entry in its app.", restore: None },
+                    Side { head: format!("{used} · {}", tr!("in use")), when: tr!("The version your apps show now").into(), lines: vec![], note: tr!("Its text isn’t given by the calendar service; open the entry in its app."), restore: None },
                     Side { head: kept.into(), when: changed, lines, note: "", restore: Some(v.id.clone()) }] });
             }
-            page("Versions", b, back)
+            page(tr!("Versions"), b, back)
         }
         "acc-refused" => {
-            add!(b, Note("The server didn’t accept these entries. They stay on this device unchanged and are tried again when they change.".into()));
-            let l = asked(&mut b, &st.refused, "Every entry was accepted.");
+            add!(b, Note(tr!("The server didn’t accept these entries. They stay on this device unchanged and are tried again when they change.").into()));
+            let l = asked(&mut b, &st.refused, tr!("Every entry was accepted."));
             if !l.is_empty() {
-                add!(b, list("Not accepted", l.len().to_string()));
+                add!(b, list(tr!("Not accepted"), l.len().to_string()));
             }
             let or = |a: &str, b: &str| if a.is_empty() { b.to_string() } else { a.into() };
             for e in l {
-                add!(b, Item::new(or(&e.title, "(no title)"), format!("{} · {}", or(&e.collection_name, "—"), or(&e.words, &e.reason))));
+                add!(b, Item::new(or(&e.title, tr!("(no title)")), format!("{} · {}", or(&e.collection_name, "—"), or(&e.words, &e.reason))));
             }
-            page("Not accepted", b, back)
+            page(tr!("Not accepted"), b, back)
         }
         "acc-waiting" => {
-            add!(b, Note(format!("Changes made on this device that haven’t reached {server} yet. They go out with the next sync.")));
-            let l = asked(&mut b, &st.waiting, "Nothing is waiting.");
+            add!(b, Note(match server {
+                Some(host) => tr!("Changes made on this device that haven’t reached {host} yet. They go out with the next sync.", host = host),
+                None => tr!("Changes made on this device that haven’t reached the server yet. They go out with the next sync.").into(),
+            }));
+            let l = asked(&mut b, &st.waiting, tr!("Nothing is waiting."));
             if !l.is_empty() {
-                add!(b, list("Waiting", count(l.len() as i64, "change", "changes")));
+                add!(b, list(tr!("Waiting"), trn!(l.len(), "{n} change", "{n} changes")));
             }
             let mut by: Vec<(&str, i64, i64)> = Vec::new();
             for w in l {
                 match by.iter_mut().find(|x| x.0 == w.collection) { Some(x) => (x.1, x.2) = (x.1 + 1, x.2.max(w.time)), None => by.push((&w.collection, 1, w.time)) }
             }
             for (c, n, last) in by {
-                add!(b, Item::new(st.coll_name(c), format!("{}, the last {}", count(n, "change", "changes"), ago_when(last))));
+                add!(b, Item::new(st.coll_name(c), trn!(n, "{n} change, the last {when}", "{n} changes, the last {when}", when = ago_when(last))));
             }
-            page("Waiting", b, back)
+            page(tr!("Waiting"), b, back)
         }
         _ => account(ui, b, a),
     }
@@ -692,21 +732,21 @@ fn of_one(ui: &Ui, mut b: Blocks, p: &str, a: &Account) -> Page {
 fn account(ui: &Ui, mut b: Blocks, a: &Account) -> Page {
     let (st, s) = (&ui.acc, &a.status);
     let typing = st.focus == Some(F::Name);
-    add!(b, status_box(a), Head { summary: format!("{} · {}", a.name, a.host), ..Head::new("Account", "") }, Entry {
-        f: F::Name, label: "Name", val: st.name.as_ref().unwrap_or(&a.name).clone(), example: a.name.clone(), focus: typing, err: String::new(),
+    add!(b, status_box(a), Head { summary: format!("{} · {}", a.name, a.host), ..Head::new(tr!("Account"), "") }, Entry {
+        f: F::Name, label: tr!("Name"), val: st.name.as_ref().unwrap_or(&a.name).clone(), example: a.name.clone(), focus: typing, err: String::new(),
         pending: if typing { st.preedit.clone() } else { String::new() },
     });
     if typing {
-        add!(b, buttons([plain("Cancel", Ui::acc_escape), main("Rename", Ui::acc_rename).when(!st.value(F::Name).trim().is_empty())]));
+        add!(b, buttons([plain(tr!("Cancel"), Ui::acc_escape), main(tr!("Rename"), Ui::acc_rename).when(!st.value(F::Name).trim().is_empty())]));
     }
     let (paused, busy) = (a.paused || s.state == "paused", s.state == "syncing");
-    let last = if s.last_sync > 0 { format!("Last synced {}", ago_when(s.last_sync)) } else { "Not synced yet".into() };
+    let last = if s.last_sync > 0 { tr!("Last synced {when}", when = ago_when(s.last_sync)) } else { tr!("Not synced yet").into() };
     let id = a.id.clone();
-    add!(b, Kv::new("Server", &a.host), Kv::new("Kind", if a.kind == "nextcloud" { "Nextcloud" } else { "Other server" }), list("Sync", ""),
-        Toggle::new("Sync", if paused { "Paused: apps keep working on this device" } else { "Every 15 minutes, and when something changes" }, !paused, move |ui| ui.acc_pause(!paused)),
-        Item::new("Sync now", if paused { "Turn on Sync first" } else if busy { "Syncing now" } else { &last })
-            .button_if("Sync now", (!paused && !busy).then(|| act(move |ui| ui.acc_act(&id, "sync-now", "account")))));
-    for (typ, head) in [("calendar", "Calendars"), ("addressbook", "Address books")] {
+    add!(b, Kv::new(tr!("Server"), &a.host), Kv::new(tr!("Kind"), if a.kind == "nextcloud" { "Nextcloud" } else { tr!("Other server") }), list(tr!("Sync"), ""),
+        Toggle::new(tr!("Sync"), if paused { tr!("Paused: apps keep working on this device") } else { tr!("Every 15 minutes, and when something changes") }, !paused, move |ui| ui.acc_pause(!paused)),
+        Item::new(tr!("Sync now"), if paused { tr!("Turn on Sync first") } else if busy { tr!("Syncing now") } else { &last })
+            .button_if(tr!("Sync now"), (!paused && !busy).then(|| act(move |ui| ui.acc_act(&id, "sync-now", "account")))));
+    for (typ, head) in [("calendar", tr!("Calendars")), ("addressbook", tr!("Address books"))] {
         let its: Vec<_> = a.remote_collections.iter().filter(|r| r.typ == typ).cloned().collect();
         if !its.is_empty() {
             add!(b, list(head, ""));
@@ -717,13 +757,14 @@ fn account(ui: &Ui, mut b: Blocks, a: &Account) -> Page {
     }
     let opens = |i: Item, page, on| if on { i.opens(move |ui| ui.acc_list(page)) } else { i };
     let (w, r, two) = (s.waiting, s.refused, s.conflicts);
-    let both = Item::new("Changed in two places", if two > 0 { "Compare the two versions" } else { "The versions kept for 30 days" });
-    add!(b, Head { summary: format!("{w} waiting · {r} not accepted"), ..Head::new("Changes", "") },
-        opens(Item::new("Waiting", if w > 0 { "Not on the server yet" } else { "Nothing waiting" }).val(w.to_string()), "acc-waiting", w > 0),
-        opens(Item::new("Not accepted", if r > 0 { "Kept on this device" } else { "None" }).val(r.to_string()), "acc-refused", r > 0),
+    let both = Item::new(tr!("Changed in two places"), if two > 0 { tr!("Compare the two versions") } else { tr!("The versions kept for 30 days") });
+    let summary = format!("{} · {}", tr!("{n} waiting", n = w), tr!("{n} not accepted", n = r));
+    add!(b, Head { summary, ..Head::new(tr!("Changes"), "") },
+        opens(Item::new(tr!("Waiting"), if w > 0 { tr!("Not on the server yet") } else { tr!("Nothing waiting") }).val(w.to_string()), "acc-waiting", w > 0),
+        opens(Item::new(tr!("Not accepted"), if r > 0 { tr!("Kept on this device") } else { trc!("entries", "None") }).val(r.to_string()), "acc-refused", r > 0),
         opens(if two > 0 { both.val(two.to_string()) } else { both }, "acc-versions", true),
-        bare(), Item::new("Remove account", "Asks first; the server isn’t changed").button("Remove", Ui::acc_ask_remove));
-    page(st.name.clone().filter(|n| typing && !n.is_empty()).unwrap_or(a.name.clone()), b, to("Accounts", "accounts"))
+        bare(), Item::new(tr!("Remove account"), tr!("Asks first; the server isn’t changed")).button(tr!("Remove"), Ui::acc_ask_remove));
+    page(st.name.clone().filter(|n| typing && !n.is_empty()).unwrap_or(a.name.clone()), b, to(tr!("Accounts"), "accounts"))
 }
 
 fn import(ui: &Ui, mut b: Blocks) -> Page {
@@ -736,29 +777,30 @@ fn import(ui: &Ui, mut b: Blocks) -> Page {
     let running = |label: String, val: String, icon| Running { label, val, icon };
     let failed = match (&i.result, &i.info) { (Some(Err(e)), _) | (_, Some(Err(e))) => Some(e), _ => None };
     if let Some(e) = failed {
-        add!(b, running("Nothing was imported".into(), name.into(), "error"), Para(e.words.clone()), buttons([plain("Back", done), main("Choose another file", Ui::acc_import)]));
+        add!(b, running(tr!("Nothing was imported").into(), name.into(), "error"), Para(e.words.clone()), buttons([plain(tr!("Back"), done), main(tr!("Choose another file"), Ui::acc_import)]));
     } else if let Some(Ok((added, there))) = i.result {
-        add!(b, running(format!("{added} added, {there} {} already there", if there == 1 { "was" } else { "were" }), format!("{name} → {}", st.coll_name(i.to.as_deref().unwrap_or(""))), "check_circle"),
-            Note("The file wasn’t changed. Entries that were already there were left as they are.".into()), buttons([main("Done", done)]));
+        add!(b, running(trn!(there, "{added} added, {n} was already there", "{added} added, {n} were already there", added = added), format!("{name} → {}", st.coll_name(i.to.as_deref().unwrap_or(""))), "check_circle"),
+            Note(tr!("The file wasn’t changed. Entries that were already there were left as they are.").into()), buttons([main(tr!("Done"), done)]));
     } else if let Some(Ok(info)) = &i.info {
-        add!(b, Kv::new("File", name), Kv::new("In it", holds(info)));
+        add!(b, Kv::new(tr!("File"), name), Kv::new(tr!("In it"), holds(info)));
         let (to, takes) = (st.targets(info), kinds_words(&info.kinds));
         if to.is_empty() {
-            add!(b, Para(format!("No calendar or address book here takes {}.", if takes.is_empty() { "these entries" } else { &takes })), buttons([plain("Back", done)]));
+            let none = if takes.is_empty() { tr!("No calendar or address book here takes these entries.").into() } else { tr!("No calendar or address book here takes {kinds}.", kinds = takes) };
+            add!(b, Para(none), buttons([plain(tr!("Back"), done)]));
         } else {
-            add!(b, list("Import into", format!("Takes {}", if takes.is_empty() { "them" } else { &takes })));
+            add!(b, list(tr!("Import into"), if takes.is_empty() { tr!("Takes them").into() } else { tr!("Takes {kinds}", kinds = takes) }));
             for c in to {
-                let on = st.get(&c.account).filter(|_| !c.on_this_device).map_or("On this device".into(), |a| format!("On {}", a.host));
+                let on = st.get(&c.account).filter(|_| !c.on_this_device).map_or(tr!("On this device").into(), |a| tr!("On {host}", host = a.host));
                 let now = i.to.as_ref() == Some(&c.href);
                 add!(b, Radio::new(&c.name, &on, now, move |ui| ui.acc.imp.to = Some(c.href.clone())));
             }
-            add!(b, bare(), Note("Entries already in your calendars are left as they are.".into()),
-                buttons([plain("Cancel", done), main(if i.busy { "Importing…" } else { "Import" }, Ui::acc_do_import).when(!i.busy)]));
+            add!(b, bare(), Note(tr!("Entries already in your calendars are left as they are.").into()),
+                buttons([plain(tr!("Cancel"), done), main(if i.busy { tr!("Importing…") } else { tr!("Import") }, Ui::acc_do_import).when(!i.busy)]));
         }
     } else {
-        add!(b, Kv::new("File", name), Para("Reading the file…".into()));
+        add!(b, Kv::new(tr!("File"), name), Para(tr!("Reading the file…").into()));
     }
-    page("Import a file", b, Back::To("Accounts", act(done)))
+    page(tr!("Import a file"), b, Back::To(tr!("Accounts"), act(done)))
 }
 
 /// remove an account, or stop syncing a collection: the question over the page
@@ -767,8 +809,8 @@ pub fn ask_sheet(ui: &mut Ui) {
     let mut parts: Vec<Box<dyn Part>> = vec![Box::new(Lines(q.lines))];
     parts.extend(q.warn.map(|(title, more)| Box::new(Warn { title, more }) as Box<dyn Part>));
     ui.sheet = Some(Sheet {
-        icon: Some("delete"), parts, extra: Some(("Remove from this device", act(|ui| ui.acc_answer(false)))), on_cancel: Some(act(|ui| ui.acc.ask = None)), ..Sheet::new(q.title, "")
-    }.ok("Keep a copy on this device", |ui| ui.acc_answer(true)));
+        icon: Some("delete"), parts, extra: Some((tr!("Remove from this device"), act(|ui| ui.acc_answer(false)))), on_cancel: Some(act(|ui| ui.acc.ask = None)), ..Sheet::new(q.title, "")
+    }.ok(tr!("Keep a copy on this device"), |ui| ui.acc_answer(true)));
 }
 
 #[cfg(test)]

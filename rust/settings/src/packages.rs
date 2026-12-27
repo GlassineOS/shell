@@ -7,6 +7,7 @@ use crate::backend::{Backend, Post};
 use crate::sys::{at, exists, home, read, run, spawn, write, AUTH_REFUSED, ROOT};
 use crate::typing::{lang_name, model_lang, MODEL_PKG};
 use crate::ui::Ui;
+use glassine_text::{number, tr, trc, trn};
 use std::collections::{BTreeMap, HashSet};
 use std::io::BufRead;
 use std::sync::Arc;
@@ -22,12 +23,12 @@ fn checked_file() -> String { home() + "/.cache/glassine/packages-checked" }
 /// a size: "48 MB", "0.9 MB"
 pub fn mb(b: f64) -> String {
     let m = b / 1e6;
-    if m < 10.0 { format!("{m:.1} MB") } else { format!("{} MB", m.round_ties_even()) }
+    if m < 10.0 { format!("{} MB", number(m, 1)) } else { format!("{} MB", m.round_ties_even()) }
 }
 
 pub fn pretty(n: &str) -> String {
     match (model_lang(n), n) {
-        (Some(l), _) => format!("{} for the keyboard", lang_name(l)),
+        (Some(l), _) => tr!("{lang} for the keyboard", lang = lang_name(l)),
         (_, "retroarch") => "RetroArch".into(),
         _ => n.into(),
     }
@@ -36,7 +37,7 @@ pub fn pretty(n: &str) -> String {
 /// "today at 22:41", "on 30 Oct at 22:41"
 pub fn when(t: Option<i64>) -> String {
     let today = at(t, "%F") == at(None, "%F");
-    at(t, if today { "today at %H:%M" } else { "on %-d %b at %H:%M" })
+    at(t, if today { tr!("today at %H:%M") } else { tr!("on %-d %b at %H:%M") })
 }
 
 #[derive(Clone, Debug, Default)]
@@ -75,8 +76,6 @@ pub struct Plan {
     pub then: Then,
 }
 
-fn plural(n: usize, one: &str, many: &str) -> String { if n == 1 { format!("1 {one}") } else { format!("{n} {many}") } }
-
 impl Plan {
     /// `used`: bytes more on the disk, or fewer for a removal
     fn new(op: Op, name: &str, items: Vec<(String, String)>, download: f64, used: f64) -> Plan {
@@ -88,36 +87,44 @@ impl Plan {
         };
         match op {
             Op::Remove | Op::Uninstall => {
-                (p.title, p.verb) = (format!("Remove {pr}?"), "Removing");
-                p.what = plural(n, "package removed", "packages removed");
-                p.size = if used != 0.0 { format!("Frees {}", mb(used)) } else { String::new() };
-                p.cta = if n == 1 { "Remove".into() } else { format!("Remove {n} packages") };
-                p.done = format!("Removed {pr}") + &if n == 1 { String::new() } else { format!(" ({n} packages)") };
+                (p.title, p.verb) = (tr!("Remove {name}?", name = pr), "Removing");
+                p.what = trn!(n, "{n} package removed", "{n} packages removed");
+                p.size = if used != 0.0 { tr!("Frees {size}", size = mb(used)) } else { String::new() };
+                p.cta = if n == 1 { tr!("Remove").into() } else { trn!(n, "Remove {n} package", "Remove {n} packages") };
+                p.done = if n == 1 { tr!("Removed {name}", name = pr) } else { trn!(n, "Removed {name} ({n} package)", "Removed {name} ({n} packages)", name = pr) };
             }
             Op::Update => {
                 let all = name == "*";
-                (p.title, p.cta, p.done) = if all { (format!("Update {n} packages?"), "Update all".into(), format!("Updated {n} packages")) } else { (format!("Update {pr}?"), "Update".into(), format!("Updated {pr}")) };
-                (p.what, p.verb) = (format!("{n} upgraded"), "Upgrading");
-                p.size = format!("Download {}", mb(download)) + &if used > 0.0 { format!(" · uses {} more", mb(used)) } else { String::new() };
+                (p.title, p.cta, p.done) = if !all {
+                    (tr!("Update {name}?", name = pr), tr!("Update").into(), tr!("Updated {name}", name = pr))
+                } else if n == 1 {
+                    // (the English has always said "1 packages")
+                    (tr!("Update 1 packages?").into(), tr!("Update all").into(), tr!("Updated 1 packages").into())
+                } else {
+                    (trn!(n, "Update {n} package?", "Update {n} packages?"), tr!("Update all").into(), trn!(n, "Updated {n} package", "Updated {n} packages"))
+                };
+                (p.what, p.verb) = (tr!("{n} upgraded", n = n), "Upgrading");
+                p.size = tr!("Download {size}", size = mb(download)) + &if used > 0.0 { format!(" · {}", tr!("uses {size} more", size = mb(used))) } else { String::new() };
             }
             Op::Install | Op::Restore | Op::Downgrade => {
                 let mut parts = Vec::new();
                 if n > up {
-                    parts.push(plural(n - up, "new package", "new packages"));
+                    parts.push(trn!(n - up, "{n} new package", "{n} new packages"));
                 }
                 if up > 0 {
-                    parts.push(format!("{up} upgraded"));
+                    parts.push(tr!("{n} upgraded", n = up));
                 }
-                p.what = if parts.is_empty() { "Nothing to change".into() } else { parts.join(", ") };
-                p.size = if download != 0.0 { format!("Download {} · uses {}", mb(download), mb(used.max(0.0))) } else { String::new() };
+                p.what = if parts.is_empty() { tr!("Nothing to change").into() } else { parts.join(", ") };
+                p.size = if download != 0.0 { tr!("Download {download} · uses {used}", download = mb(download), used = mb(used.max(0.0))) } else { String::new() };
                 (p.title, p.cta, p.done) = match op {
-                    Op::Restore => (format!("Restore {pr}?"), "Restore".into(), format!("Restored {pr}")),
-                    Op::Downgrade => (format!("Restore the system’s {pr}?"), "Restore".into(), format!("Restored the system’s {pr}")),
-                    _ => (format!("Install {pr}?"), "Install".into(), format!("Installed {pr}") + &if n <= 1 { String::new() } else { format!(" ({n} packages)") }),
+                    Op::Restore => (tr!("Restore {name}?", name = pr), tr!("Restore").into(), tr!("Restored {name}", name = pr)),
+                    Op::Downgrade => (tr!("Restore the system’s {name}?", name = pr), tr!("Restore").into(), tr!("Restored the system’s {name}", name = pr)),
+                    _ => (tr!("Install {name}?", name = pr), tr!("Install").into(),
+                        if n <= 1 { tr!("Installed {name}", name = pr) } else { trn!(n, "Installed {name} ({n} package)", "Installed {name} ({n} packages)", name = pr) }),
                 };
                 match op {
-                    Op::Restore => p.what = "Puts the system’s package back".into(),
-                    Op::Downgrade => (p.what, p.verb) = ("Replaces your newer version".into(), "Downgrading"),
+                    Op::Restore => p.what = tr!("Puts the system’s package back").into(),
+                    Op::Downgrade => (p.what, p.verb) = (tr!("Replaces your newer version").into(), "Downgrading"),
                     _ => {}
                 }
             }
@@ -129,36 +136,36 @@ impl Plan {
     /// a package; more than one item keeps its words.
     fn uninstall(name: &str, org: &Origin, size: &str, base: Option<Plan>) -> Plan {
         let tag = match (org.from, &org.pack) {
-            (From::System, _) => "part of the system".into(),
+            (From::System, _) => tr!("part of the system").into(),
             (From::Flatpak, _) => "flatpak".into(),
             (From::Android, _) => "android".into(),
-            (_, Some(p)) => format!("from the {p} pack"),
-            _ => "added by you".to_string(),
+            (_, Some(p)) => tr!("from the {pack} pack", pack = p),
+            _ => tr!("added by you").to_string(),
         };
         let id = org.id.clone();
         let mut p = base.unwrap_or_else(|| Plan::new(Op::Uninstall, name, vec![(id.clone(), tag.clone())], 0.0, 0.0));
-        (p.title, p.done) = (format!("Remove {name}?"), format!("Removed {name}"));
+        (p.title, p.done) = (tr!("Remove {name}?", name = name), tr!("Removed {name}", name = name));
         let single = p.items.len() == 1;
         if single {
-            (p.items, p.cta) = (vec![(id.clone(), tag)], "Remove".into());
+            (p.items, p.cta) = (vec![(id.clone(), tag)], tr!("Remove").into());
         }
         if !size.is_empty() {
-            p.size = format!("Frees {size}");
+            p.size = tr!("Frees {size}", size = size);
         }
         match org.from {
             From::System => {
                 if single {
-                    (p.what, p.sys) = ("1 package removed · part of the system".into(), vec![id]);
+                    (p.what, p.sys) = (tr!("1 package removed · part of the system").into(), vec![id]);
                 }
-                p.warn = Some((format!("{name} is part of the system"), "Restore it any time under Packages › Your changes.".into()));
-                p.after = format!("{name} is gone until you restore it under Packages › Your changes.");
+                p.warn = Some((tr!("{name} is part of the system", name = name), tr!("Restore it any time under Packages › Your changes.").into()));
+                p.after = tr!("{name} is gone until you restore it under Packages › Your changes.", name = name);
             }
-            From::Flatpak => (p.what, p.after) = ("1 Flatpak removed · your documents stay".into(), "Runtimes it shared stay until no other app needs them.".into()),
+            From::Flatpak => (p.what, p.after) = (tr!("1 Flatpak removed · your documents stay").into(), tr!("Runtimes it shared stay until no other app needs them.").into()),
             From::Android => {
-                (p.what, p.sys) = ("1 Android app removed".into(), vec![id]);
-                p.warn = Some(("Its data inside Android is deleted".into(), "Files it saved to the tablet’s own storage stay.".into()));
+                (p.what, p.sys) = (tr!("1 Android app removed").into(), vec![id]);
+                p.warn = Some((tr!("Its data inside Android is deleted").into(), tr!("Files it saved to the tablet’s own storage stay.").into()));
             }
-            _ if single => p.what = "1 package removed · your documents stay".into(),
+            _ if single => p.what = tr!("1 package removed · your documents stay").into(),
             _ => {}
         }
         p
@@ -435,7 +442,7 @@ impl Packages {
             let had = self.inst.get(n).map_or(0.0, |i| i.size);
             if matches!(verb, "Purging" | "Removing") {
                 used += had;
-                items.push((n.to_string(), "removed".to_string()));
+                items.push((n.to_string(), trc!("package change", "removed").to_string()));
                 continue;
             }
             if let Some(i) = self.db.get(n) {
@@ -443,13 +450,13 @@ impl Packages {
                 used += i.size;
             }
             used -= had;
-            items.push((n.into(), if matches!(verb, "Upgrading" | "Downgrading") { ver.replace(" -> ", " → ") } else { "new".into() }));
+            items.push((n.into(), if matches!(verb, "Upgrading" | "Downgrading") { ver.replace(" -> ", " → ") } else { trc!("package change", "new").into() }));
         }
         let mut sys = Vec::new();
         if op == Op::Remove {
             for i in &mut items {
                 if self.world.contains(&i.0) && !self.added.contains(&i.0) && i.0 != name {
-                    i.1 = "part of the system".into();
+                    i.1 = tr!("part of the system").into();
                     sys.push(i.0.clone());
                 }
             }
@@ -463,18 +470,21 @@ impl Packages {
             (Op::Install, "retroarch") => {
                 let order = ["retroarch-joypad-autoconfig", "libretro-core-info", "retroarch-assets", "ffmpeg-libavcodec", "ffmpeg-libavformat", "ffmpeg-libswscale",
                     "ffmpeg-libswresample", "mbedtls", "miniupnpc", "libudev-zero", "retroarch", "mesa-dri-gallium"];
-                let items = order.map(|n| item(n, if n == "mesa-dri-gallium" { "24.2.7 → 24.2.8" } else { "new" }));
-                Plan { done: "Installed RetroArch (12 packages)".into(), after: "RetroArch is in the app drawer under Games.".into(), ..Plan::new(op, name, items.to_vec(), 48e6, 160e6) }
+                let items = order.map(|n| item(n, if n == "mesa-dri-gallium" { "24.2.7 → 24.2.8" } else { trc!("package change", "new") }));
+                Plan { done: trn!(12, "Installed {name} ({n} package)", "Installed {name} ({n} packages)", name = "RetroArch"), after: tr!("RetroArch is in the app drawer under Games.").into(), ..Plan::new(op, name, items.to_vec(), 48e6, 160e6) }
             }
             (Op::Remove, "sdl2") => {
                 let sys = ["koreader", "stellarium", "glassine-games"].map(String::from).to_vec();
                 let items = ["koreader", "stellarium", "glassine-games", "sdl2_ttf", "sdl2_image", "sdl2"]
-                    .map(|n| item(n, if sys.iter().any(|s| s == n) { "part of the system" } else { "removed" }));
-                Plan { sys, after: "KOReader and Stellarium are gone until you restore them under Your changes.".into(), ..Plan::new(op, name, items.to_vec(), 0.0, 182e6) }
+                    .map(|n| item(n, if sys.iter().any(|s| s == n) { tr!("part of the system") } else { trc!("package change", "removed") }));
+                Plan { sys, after: tr!("KOReader and Stellarium are gone until you restore them under Your changes.").into(), ..Plan::new(op, name, items.to_vec(), 0.0, 182e6) }
             }
             (Op::Update, "*") => Plan::new(op, name, self.updates.iter().map(|(n, a, b)| (n.clone(), format!("{a} → {b}"))).collect(), 186e6, 4e6),
             _ => {
-                let tag = match op { Op::Install => "new", Op::Remove | Op::Uninstall => "removed", Op::Restore | Op::Downgrade => "system version", Op::Update => "upgrade" };
+                let tag = match op {
+                    Op::Install => trc!("package change", "new"), Op::Remove | Op::Uninstall => trc!("package change", "removed"),
+                    Op::Restore | Op::Downgrade => trc!("package change", "system version"), Op::Update => trc!("package change", "upgrade"),
+                };
                 Plan::new(op, name, vec![item(name, tag)], 1e6, 3e6)
             }
         }
@@ -523,7 +533,7 @@ fn notes(lines: &[String], names: &[(String, String)]) -> End {
     files.sort();
     files.dedup();
     let desk = names.iter().map(|n| n.0.as_str()).find(|n| matches!(*n, "sway" | "sway-glassine" | "glassine-epdd-desktop" | "glassine-epdd") || n.starts_with("wlroots"));
-    let restart = desk.map_or(String::new(), |d| format!("Restart the desktop to use the new version of {d}."));
+    let restart = desk.map_or(String::new(), |d| tr!("Restart the desktop to use the new version of {name}.", name = d));
     if files.is_empty() && restart.is_empty() { End::Ok } else { End::Notes { files, restart } }
 }
 
@@ -668,7 +678,7 @@ impl Backend {
                 if code == AUTH_REFUSED {
                     return post.send(move |ui| {
                         ui.be.packages.set_run(None);
-                        ui.ask_admin(&format!("To remove {}", pretty(&plan.name)), move |ui| ui.be.change((*plan).clone()));
+                        ui.ask_admin(&tr!("To remove {name}", name = pretty(&plan.name)), move |ui| ui.be.change((*plan).clone()));
                     });
                 }
                 let lines = out.lines().chain(err.lines()).map(String::from).collect();
@@ -697,7 +707,7 @@ impl Backend {
                 if let Some((i, n, verb, item, _)) = step(l).filter(|_| last.is_none_or(|t| t.elapsed() >= Duration::from_secs(1))) {
                     last = Some(Instant::now());
                     let come: f64 = sizes.iter().take(i.saturating_sub(1)).sum();
-                    let note = if plan.download > 0.0 && !plan.removes() { format!("{:.1} of {}", come / 1e6, mb(plan.download)) } else { plan.what.clone() };
+                    let note = if plan.download > 0.0 && !plan.removes() { tr!("{done} of {total}", done = number(come / 1e6, 1), total = mb(plan.download)) } else { plan.what.clone() };
                     let (plan, verb, item) = (plan.clone(), verb.to_string(), item.to_string());
                     post.send(move |ui| ui.be.packages.set_run(Some(Run { plan: Some(plan), i, n, verb, item, note })));
                 }
@@ -713,7 +723,9 @@ impl Backend {
             let n = plan.items.len();
             for (k, (item, tag)) in plan.items.iter().enumerate() {
                 let (i, item, verb) = (k + 1, item.clone(), if tag.contains('→') { "Upgrading" } else { plan.verb });
-                let note = if plan.download > 0.0 { format!("{:.1} of {} MB", plan.download / 1e6 * i as f64 / n as f64, (plan.download / 1e6).round_ties_even()) } else { plan.what.clone() };
+                let note = if plan.download > 0.0 {
+                    tr!("{done} of {total}", done = number(plan.download / 1e6 * i as f64 / n as f64, 1), total = format!("{} MB", (plan.download / 1e6).round_ties_even()))
+                } else { plan.what.clone() };
                 let p = plan.clone();
                 post.send(move |ui| ui.be.packages.set_run(Some(Run { plan: Some(p), i, n, verb: verb.into(), item, note })));
                 std::thread::sleep(Duration::from_secs(1));
@@ -732,7 +744,7 @@ impl Backend {
         if self.demo {
             return self.packages.sample_updates();
         }
-        self.packages.set_run(Some(Run { plan: None, i: 1, n: 1, verb: "Checking".into(), item: "for updates".into(), note: "Fetching the package lists".into() }));
+        self.packages.set_run(Some(Run { plan: None, i: 1, n: 1, verb: "Checking".into(), item: "for updates".into(), note: tr!("Fetching the package lists").into() }));
         let had = self.packages.index_at;
         self.bg(move |post| {
             let (code, out, err) = run(&["doas", ROOT, "apk-update"], 300);
@@ -783,7 +795,7 @@ impl Backend {
 }
 
 pub fn sample_notes() -> End {
-    End::Notes { files: vec!["/etc/xdg/labwc/rc.xml.apk-new".into(), "/etc/conf.d/syncthing.apk-new".into()], restart: "Restart the desktop to use the new version of labwc.".into() }
+    End::Notes { files: vec!["/etc/xdg/labwc/rc.xml.apk-new".into(), "/etc/conf.d/syncthing.apk-new".into()], restart: tr!("Restart the desktop to use the new version of {name}.", name = "labwc") }
 }
 
 #[cfg(test)]

@@ -6,3 +6,45 @@ Bluetooth
 Flatpak
 Flathub
 GlassineOS
+# accounts, packages, keyboard: sample names, and what the calendar service and apk say
+~^(reader@cloud\.example\.org|club@example\.org|school@cloud\.example\.net|archive@files\.example\.org|reader|club)( · cloud\.example\.org)?$
+~^(https?://)?((cloud|dav|nothing|self)\.)?example\.(org|net)$
+~^(Work|Family|Home server|Personal|Contact birthdays|Contacts|Recently contacted|Calendar)$
+~^Synced 5 minutes ago$
+~^Sign in again$
+~^Syncing…( \d+ of \d+)?$
+~^Offline: 3 changes waiting$
+~^Paused$
+~^Can't reach [a-z.]+\. Trying again later\.$
+~^The server's certificate changed$
+~^This address isn't encrypted \(http\)\. Only https addresses can be used\.$
+~^No calendar or contacts service was found at this address\. Type the service's full address\.$
+~^The service for this address is at dav\.example\.net\. Go on with it\?$
+~^The system doesn't trust the certificate of self\.example\.org\. .*$
+~^The server refused the sign-in\. Check the user name and the password\.$
+~^https://cloud\.example\.net/login/v2/flow/\w+$
+~^Nobody signed in within 20 minutes\.
+~^The account couldn't be added: the store didn't make the collection \(507\)\.$
+~^([0-9A-F]{2}[ \n]+)+[0-9A-F]{2}$
+~^(team call|Holiday photos|Scanned letter)$
+~: bring the slides$
+~^Personal · too large$
+~^\d+ entr(y weren't|ies weren't) accepted: too large$
+~^1 entry was changed in two places$
+~^This server doesn't keep app data, such as handwriting, .*$
+~\b(holidays-2027\.ics|members-bad\.vcf)\b
+~^The file isn't an iCalendar or vCard file \(not UTF-8 text\)\.$
+~^(htop|vim|sdl2(_ttf|_image)?|mesa(-dri-gallium)?|firefox|labwc|syncthing|openssl|curl|sqlite-libs|linux-firmware|koreader|stellarium|glassine-games|retroarch(-[a-z-]+)?|ffmpeg-[a-z]+|mbedtls|miniupnpc|libudev-zero|libretro-[a-z0-9-]+|glassine-predict-model-\w+|nano)((, | · )[a-z0-9_-]+)*$
+~^lib[a-z0-9-]+?(-dev|-doc)?$
+~^(Interactive process viewer|Improved vi-style text editor|Small, friendly text editor|Simple DirectMedia Layer: .*|Web browser|Open-source OpenGL and Vulkan drivers|Frontend for emulators, .*|Menu icons, fonts and wallpapers for RetroArch|.* core( \(.*\))?|Information files for libretro cores|Keyboard suggestions: \w+|(Development files|Documentation) for [a-z0-9-]+|[a-z0-9-]+: shared library)$
+~^[0-9][\w.]*-r\d+ · (Interactive process viewer|Improved vi-style text editor|Keyboard suggestions: \w+)$
+~^(htop\.dev|vim\.org|libsdl\.org|nano-editor\.org|mozilla\.org/firefox|mesa3d\.org|retroarch\.com|mgba\.io|pkgs\.alpinelinux\.org|github\.com/[\w./-]+)$
+~^/etc/[\w/.-]+\.apk-new$
+~^apk add retroarch ·
+~^(ERROR: unable to select packages:|fetch https://| +\[cmd:|\napk add retroarch: exit status 1)[\s\S]*$
+~^(flatpak|android)$
+~^(Nextcloud|retro|QWERTZ|QWERTY|AZERTY)$
+~\bEnglish(?=$|,| ·| {2})
+~\b(Deutsch|Español|Français)\b
+~^(~|/)[\w./-]*/glassine/predict$
+~^glassine-predict: the learned words file can't be read$
