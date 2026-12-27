@@ -255,7 +255,17 @@ pub fn join(l: &[&str]) -> String {
 
 pub fn kinds_words(kinds: &[String]) -> String { join(&KINDS.iter().filter(|k| kinds.iter().any(|x| x == k.0)).map(|k| k.1).collect::<Vec<_>>()) }
 
-fn from<T: DeserializeOwned>(v: Value) -> Result<T, Fault> {
+/// The service's answer. It gives some times with a fraction (Python's), the pages count in whole numbers.
+fn from<T: DeserializeOwned>(mut v: Value) -> Result<T, Fault> {
+    fn whole(v: &mut Value) {
+        match v {
+            Value::Number(n) if n.is_f64() => *v = (n.as_f64().unwrap_or(0.0).floor() as i64).into(),
+            Value::Array(l) => l.iter_mut().for_each(whole),
+            Value::Object(o) => o.values_mut().for_each(whole),
+            _ => {}
+        }
+    }
+    whole(&mut v);
     serde_json::from_value(v).map_err(|e| Fault { kind: "failed", words: format!("The calendar and contacts service gave an answer Settings can’t read ({e}).") })
 }
 
@@ -487,19 +497,22 @@ impl Ui {
     }
 
     fn load_accounts(&mut self) {
-        self.pim(To::Accounts, "ListAccounts", json!([]), |ui, r| {
-            let l: Vec<Account> = match r.and_then(from) {
-                Ok(l) => l,
-                Err(e) if matches!(e.kind, "missing" | "method" | "timeout" | "refused") => return (ui.acc.down, ui.acc.msg) = (Some(e), None),
-                Err(e) => return ui.acc.msg = Some(e.words),
-            };
-            (ui.acc.down, ui.acc.loaded, ui.acc.list) = (None, true, l);
-            if OF_ONE.contains(&ui.topic()) && !ui.acc.sel.is_empty() && ui.acc.one().is_none() {
-                ui.acc.note = Some("That account was removed.".into());
-                ui.acc.sel.clear();
-                ui.go("accounts");
-            }
-        });
+        self.pim(To::Accounts, "ListAccounts", json!([]), Ui::accounts_in);
+    }
+
+    fn accounts_in(&mut self, r: Result<Value, Fault>) {
+        let l: Vec<Account> = match r.and_then(from) {
+            Ok(l) => l,
+            // (without any list the page can only say why, and offer to try again)
+            Err(e) if !self.acc.loaded || matches!(e.kind, "missing" | "method" | "timeout" | "refused") => return (self.acc.down, self.acc.msg) = (Some(e), None),
+            Err(e) => return self.acc.msg = Some(e.words),
+        };
+        (self.acc.down, self.acc.loaded, self.acc.list) = (None, true, l);
+        if OF_ONE.contains(&self.topic()) && !self.acc.sel.is_empty() && self.acc.one().is_none() {
+            self.acc.note = Some("That account was removed.".into());
+            self.acc.sel.clear();
+            self.go("accounts");
+        }
     }
 
     fn load_colls(&mut self) {
@@ -1037,5 +1050,32 @@ impl Ui {
         let Some(to) = self.acc.imp.to.clone() else { return };
         self.acc.imp.busy = true;
         self.pim(To::Accounts, "Import", json!([self.acc.imp.path, to]), |ui, r| ui.acc.imp.result = Some(r.and_then(from)));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gio::glib::Variant;
+
+    #[test]
+    fn what_the_service_says() {
+        let v = Variant::parse(None, "([{'id': <'a'>, 'server': <'https://x'>, 'remote_collections': <[{'remote': <'/r/'>, 'linked': <true>}]>, \
+            'status': <{'waiting': <int64 2>, 'last_sync': <1798197448.4843266>, 'notes': <@as []>, 'state': <'waiting'>}>}],)").unwrap();
+        let l: Vec<Account> = from(bus::json(&v)[0].clone()).unwrap();
+        assert_eq!((l[0].status.last_sync, l[0].status.waiting, l[0].remote_collections[0].on), (1798197448, 2, true));
+        assert_eq!(from::<Vec<Account>>(json!([{"id": 3}])).unwrap_err().kind, "failed");
+    }
+
+    #[test]
+    fn a_list_that_can_not_be_read() {
+        let mut ui = Ui::new(crate::backend::Backend::new(true), "white");
+        ui.acc.loaded = false;
+        ui.accounts_in(Err(Fault { kind: "failed", words: "why".into() }));
+        assert_eq!(ui.acc.down.as_ref().map(|e| e.words.as_str()), Some("why"));
+        ui.accounts_in(Ok(json!([])));
+        assert!(ui.acc.loaded && ui.acc.down.is_none());
+        ui.accounts_in(Err(Fault { kind: "failed", words: "why".into() }));
+        assert!(ui.acc.down.is_none() && ui.acc.msg.as_deref() == Some("why"), "the list there is stays");
     }
 }
