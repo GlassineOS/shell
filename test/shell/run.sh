@@ -29,11 +29,13 @@ cp /usr/bin/sway $B/sway             # the package has cap_sys_nice: no exec in 
 # screen's hold; every read logged, "--" after each
 mkfifo /run/glassine-epdd-desktop.ctl
 : > /out/epdd-ctl.log
-# (open for writing too, as the panel daemon has it: never without a reader, so no hint is lost)
+# (open for writing too, as the panel daemon has it: never without a reader, so no hint is lost;
+# and opened here, before caps.sh moves the FIFO away for its own checks)
+exec 9<>/run/glassine-epdd-desktop.ctl
 python3 -c 'import os
-f = os.open("/run/glassine-epdd-desktop.ctl", os.O_RDWR)
 o = os.open("/out/epdd-ctl.log", os.O_WRONLY | os.O_APPEND)
-while True: os.write(o, os.read(f, 65536).rstrip(b"\n") + b"\n--\n")' 2>/dev/null &
+while True: os.write(o, os.read(9, 65536).rstrip(b"\n") + b"\n--\n")' 2>/out/epdd-ctl.err &
+exec 9>&-
 fail=0
 [ -n "${NOCAPS:-}" ] || sh $T/caps.sh || fail=1
 for o in $ORIENTS; do ORIENT=$o sh $T/session.sh || fail=1; done
