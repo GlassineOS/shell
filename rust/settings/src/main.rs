@@ -144,10 +144,10 @@ fn render(a: &Args, mut ui: Ui) -> Result<(), String> {
     }
     if page == "admin-auth" {
         ui.page = "apps".into();
-        ui.ask_admin("To change packages", |_| {});
+        ui.ask_admin(glassine_text::tr!("To change packages"), |_| {});
         ui.pw = a.opt("--pw").unwrap_or("").into();
         if let (Some(q), true) = (&mut ui.auth, a.has("--auth-err")) {
-            q.err = "That isn’t an administrator’s password.";
+            q.err = glassine_text::tr!("That isn’t an administrator’s password.");
         }
     }
     if let (Some(s), "screen-size") = (a.opt("--ppm"), page) {
@@ -175,7 +175,7 @@ fn render(a: &Args, mut ui: Ui) -> Result<(), String> {
         }
         Some("forget-dev") => ui.sheet_forget_dev(),
         Some("pair") => ui.sheet_pair("MX Keys Mini", "482 916".into(), true),
-        Some("error") => ui.error("Could not connect to Bibliothek".into(), "Secrets were required, but not provided.".into()),
+        Some("error") => ui.error(glassine_text::tr!("Could not connect to {name}", name = "Bibliothek"), "Secrets were required, but not provided.".into()),
         _ => {}
     }
     let s = ImageSurface::create(Format::Rgb24, w as i32, h as i32).map_err(|e| e.to_string())?;
@@ -316,7 +316,7 @@ fn main() {
     let r = if a.has("--render") {
         render(&a, ui)
     } else {
-        glassine_window::run("Settings", "glassine-settings", |w: Waker| {
+        glassine_window::run(glassine_text::tr!("Settings"), "glassine-settings", |w: Waker| {
             ui.be.on_news(move || w.wake());
             // (the sample is its own program)
             if !ui.be.demo && start::elsewhere(&a.0, ui.be.post()) {

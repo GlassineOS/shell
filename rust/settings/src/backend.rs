@@ -4,6 +4,7 @@
 //! what it found, to be put in place on the program's own thread.
 use crate::sys::{run, run_with, spawn, AUTH_REFUSED, ROOT};
 use crate::ui::Ui;
+use glassine_text::tr;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 
@@ -183,12 +184,12 @@ impl Backend {
             cmd.extend(args.iter().map(String::as_str));
             let (rc, _, err) = run(&cmd, 60);
             if rc == AUTH_REFUSED {
-                post.send(move |ui| ui.ask_admin("To change this setting", move |ui| {
+                post.send(move |ui| ui.ask_admin(tr!("To change this setting"), move |ui| {
                     let args: Vec<&str> = args.iter().map(String::as_str).collect();
                     ui.be.root_then(&args, then);
                 }));
             } else if rc != 0 {
-                post.error("Could not change the setting", if err.is_empty() { "glassine-settings-root failed".into() } else { err });
+                post.error(tr!("Could not change the setting"), if err.is_empty() { tr!("{program} failed", program = "glassine-settings-root") } else { err });
             } else if !then.is_empty() {
                 run(then, 20);
             }

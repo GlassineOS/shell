@@ -2,6 +2,7 @@
 //! Power and sleep: power.conf (glassine-powerd), the power mode (glassine-ddr), the battery.
 use crate::backend::Backend;
 use crate::sys::{exists, hhmm, read, Conf};
+use glassine_text::tr;
 use std::os::unix::fs::PermissionsExt;
 
 pub const CONF: Conf = Conf::new("/etc/glassine/power.conf", "");
@@ -68,19 +69,31 @@ fn hibernates(helper: &str, deploy: &str) -> bool {
     }
 }
 
+/// the kernel's word for what the battery does, as a person reads it (tools.rs reads it too, in
+/// its own process, which stays English)
+fn state(s: &str) -> String {
+    match s {
+        "" | "Unknown" => tr!("Unknown"),
+        "Charging" => tr!("Charging"),
+        "Discharging" => tr!("Discharging"),
+        "Not charging" => tr!("Not charging"),
+        "Full" => tr!("Full"),
+        s => s,
+    }.into()
+}
+
 fn battery() -> Option<Battery> {
     let mut names: Vec<_> = std::fs::read_dir(crate::device::sysfs().join("class/power_supply")).ok()?.flatten().map(|e| e.path()).collect();
     names.sort();
     // a peripheral's is left alone: reading it waits for Bluetooth
     let p = names.iter().find(|p| read(p.join("type")) == "Battery" && read(p.join("scope")) != "Device")?;
     let n = |keys: [&str; 2]| keys.iter().filter_map(|k| read(p.join(k)).parse::<f64>().ok()).find(|v| *v != 0.0).unwrap_or(0.0);
-    let mut status = read(p.join("status"));
-    if status.is_empty() {
-        status = "Unknown".into();
-    }
+    let raw = read(p.join("status"));
     let left = n(["time_to_empty_now", "time_to_empty_avg"]);
-    if left != 0.0 && status == "Discharging" {
-        status += &if left >= 3600.0 { format!(" · about {} h left", (left / 3600.0).round_ties_even()) } else { format!(" · about {} min left", (left / 60.0).round_ties_even()) };
+    let mut status = state(&raw);
+    if left != 0.0 && raw == "Discharging" {
+        status += " · ";
+        status += &if left >= 3600.0 { tr!("about {n} h left", n = (left / 3600.0).round_ties_even()) } else { tr!("about {n} min left", n = (left / 60.0).round_ties_even()) };
     }
     let (full, new) = (n(["charge_full", "energy_full"]), n(["charge_full_design", "energy_full_design"]));
     let health = if full != 0.0 && new != 0.0 { format!("{} %", (full * 100.0 / new).round_ties_even()) } else { String::new() };
@@ -93,7 +106,7 @@ impl Power {
         let hib = std::env::var("GLASSINE_DEMO_HIB").unwrap_or_default();
         Power {
             sleep: 5, wifi_off: 15, hibernates: hib != "off", hibernate: minutes(if hib == "off" { "" } else { &hib }), mode: "balanced".into(), has_mode: true,
-            battery: Some(Battery { pct: 69, status: "Discharging · about 11 h left".into(), health: "94 %".into(), at: "20:11".into() }), ..Power::default()
+            battery: Some(Battery { pct: 69, status: format!("{} · {}", tr!("Discharging"), tr!("about {n} h left", n = 11)), health: "94 %".into(), at: "20:11".into() }), ..Power::default()
         }
     }
 

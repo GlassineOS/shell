@@ -7,6 +7,7 @@ use crate::theme::Theme;
 use crate::pages;
 use crate::ui::{ornament, tabs, Ui, View, FOCUS};
 use cairo::Context;
+use glassine_text::{tr, trn};
 use serde_json::json;
 use glassine_ui::{decoration_size, DecorationUse, Draw, Metrics, Paint, UnderlayPlace, Voice};
 
@@ -52,7 +53,7 @@ struct Section { head: usize, items: std::ops::Range<usize>, link: bool, row: It
 fn summary(items: &[Box<dyn Block>]) -> String {
     let parts: Vec<String> = items.iter().filter_map(|b| b.summ()).filter(|s| !s.is_empty()).collect();
     let more = parts.len().saturating_sub(3);
-    parts[..parts.len() - more].join(" · ") + &if more > 0 { format!(" · +{more} more") } else { String::new() }
+    parts[..parts.len() - more].join(" · ") + &if more > 0 { format!(" · {}", trn!(more, "+{n} more", "+{n} more")) } else { String::new() }
 }
 
 /// what a page came to: its rows, the pager, the title of the section shown
@@ -224,7 +225,7 @@ pub fn draw(ui: &mut Ui, cr: &Context, w: f64, h: f64, scale: f64, mm: f64) -> V
             pages::Back::None => None,
             pages::Back::To(name, f) => Some((name.to_string(), f)),
             pages::Back::Up => ui.parent(&topic).map(|p| {
-                let name = pages::packages::back(ui, &topic).or(pages::short(p.split('#').next().unwrap_or(""))).unwrap_or("Back");
+                let name = pages::packages::back(ui, &topic).or(pages::short(p.split('#').next().unwrap_or(""))).unwrap_or(tr!("Back"));
                 (name.into(), act(move |ui| ui.go(&p)))
             }),
         }),
@@ -245,7 +246,7 @@ pub fn draw(ui: &mut Ui, cr: &Context, w: f64, h: f64, scale: f64, mm: f64) -> V
         y += h;
     }
     if let Some(p) = pager {
-        let (label, py, h) = if l.compact { (format!("{}/{}", p.n + 1, p.of), cy, l.head_h) } else { (format!("Page {} of {}", p.n + 1, p.of), cy + ch - 1.5 - Pager::H, Pager::H) };
+        let (label, py, h) = if l.compact { (format!("{}/{}", p.n + 1, p.of), cy, l.head_h) } else { (tr!("Page {n} of {of}", n = p.n + 1, of = p.of), cy + ch - 1.5 - Pager::H, Pager::H) };
         if !l.compact {
             p.draw(c, x, py, l.cw, &ui.page);
         }
@@ -295,7 +296,7 @@ fn header(ui: &Ui, c: &mut Ctx, l: &Layout, v: Voice, title: &str, back: Option<
     let gap = if l.labels { 22.0 } else { 8.0 };
     let by = y + (hh - l.pill) / 2.0;
     if !l.compact {
-        let p = Pill { label: "Refresh", icon: Some("refresh"), isz: 22.0, pad: if l.labels { (14.0, 18.0) } else { (12.0, 12.0) }, show: l.labels, bold: false };
+        let p = Pill { label: tr!("Refresh"), icon: Some("refresh"), isz: 22.0, pad: if l.labels { (14.0, 18.0) } else { (12.0, 12.0) }, show: l.labels, bold: false };
         let rw = p.width(c);
         p.draw(c, right - rw, by, l.pill, false, &act(Ui::refresh));
         right -= rw + gap;
@@ -339,7 +340,7 @@ fn draw_tabs(ui: &mut Ui, c: &mut Ctx, l: &Layout, x: f64, y: f64) {
     let t = c.t;
     let top = ui.top_of(&ui.page);
     let all = tabs();
-    let mut tl: Vec<(&str, &str, String, Act)> = all.iter().map(|&(p, i, n)| (p, i, n.to_string(), act(move |ui| ui.go(p)))).collect();
+    let mut tl: Vec<(&str, &str, String, Act)> = all.iter().map(|&(p, i, n)| (p, i, glassine_text::tr(n).to_string(), act(move |ui| ui.go(p)))).collect();
     let mut sub = String::new();
     if tl.len() > l.tab_cap {
         let per = l.tab_cap.saturating_sub(1).max(1);
@@ -349,7 +350,7 @@ fn draw_tabs(ui: &mut Ui, c: &mut Ctx, l: &Layout, x: f64, y: f64) {
         ui.tp = Some(tp);
         sub = format!("{}/{}", tp + 1, np);
         tl = tl.into_iter().skip(tp * per).take(per).collect();
-        tl.push(("", "more_vert", format!("More · {sub}"), act(move |ui| ui.tp = Some((ui.tp.unwrap_or(0) + 1) % np))));
+        tl.push(("", "more_vert", tr!("More · {page}", page = sub), act(move |ui| ui.tp = Some((ui.tp.unwrap_or(0) + 1) % np))));
     }
     let th = l.tab_h;
     for (i, (pid, icon, label, tap)) in tl.into_iter().enumerate() {

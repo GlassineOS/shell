@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Commands, files and the time, as every page needs them.
-use glassine_text::m;
+use glassine_text::{m, tr};
 use pango::glib::DateTime;
 use std::io::{Read, Seek, Write};
 use std::os::fd::AsRawFd;
@@ -40,7 +40,7 @@ pub fn run_with(cmd: &[&str], timeout: u64, input: Option<&str>) -> (i32, String
             _ => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return (127, String::new(), format!("{} did not answer in time.", cmd[0]));
+                return (127, String::new(), tr!("{program} did not answer in time.", program = cmd[0]));
             }
         }
     };
@@ -193,9 +193,9 @@ impl Conf {
         if self.prefix.is_empty() {
             Ok(())
         } else if was && old.is_empty() {
-            Err(format!("{} is empty: not editing it (restore it first)", self.path))
+            Err(tr!("{path} is empty: not editing it (restore it first)", path = self.path))
         } else if globals(old) && !globals(new) {
-            Err(format!("{}: the edit would drop every global and the '*' line: refused", self.path))
+            Err(tr!("{path}: the edit would drop every global and the '*' line: refused", path = self.path))
         } else {
             Ok(())
         }

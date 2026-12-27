@@ -7,6 +7,7 @@ use crate::sys::hhmm;
 use crate::ui::{Sheet, Ui};
 use gio::glib::{prelude::*, Variant};
 use gio::{DBusConnection, DBusMethodInvocation, DBusNodeInfo};
+use glassine_text::{m, tr};
 use std::cell::RefCell;
 use std::sync::mpsc::channel;
 use std::sync::Mutex;
@@ -59,16 +60,16 @@ const AGENT: &str = "<node><interface name='org.bluez.Agent1'>
 /// BlueZ's icon: ours, and the kind of device
 fn kind(icon: &str) -> (&'static str, &'static str) {
     match icon {
-        "input-keyboard" => ("keyboard", "Keyboard"),
-        "input-mouse" => ("mouse", "Mouse"),
-        "input-tablet" => ("draw", "Pen"),
-        "input-gaming" => ("gamepad", "Game controller"),
-        "audio-headset" => ("headset", "Headset"),
-        "audio-headphones" => ("headphones", "Headphones"),
-        "audio-card" => ("speaker", "Speaker"),
-        "phone" => ("smartphone", "Phone"),
-        "computer" => ("computer", "Computer"),
-        _ => ("bluetooth", "Device"),
+        "input-keyboard" => ("keyboard", m!("Keyboard")),
+        "input-mouse" => ("mouse", m!("Mouse")),
+        "input-tablet" => ("draw", m!("Pen")),
+        "input-gaming" => ("gamepad", m!("Game controller")),
+        "audio-headset" => ("headset", m!("Headset")),
+        "audio-headphones" => ("headphones", m!("Headphones")),
+        "audio-card" => ("speaker", m!("Speaker")),
+        "phone" => ("smartphone", m!("Phone")),
+        "computer" => ("computer", m!("Computer")),
+        _ => ("bluetooth", m!("Device")),
     }
 }
 
@@ -195,7 +196,7 @@ impl Backend {
             return;
         }
         let id = id.to_string();
-        self.bt_do(if on { "Could not connect" } else { "Could not disconnect" }, move || call(&id, DEVICE, if on { "Connect" } else { "Disconnect" }, None, 30));
+        self.bt_do(if on { tr!("Could not connect") } else { tr!("Could not disconnect") }, move || call(&id, DEVICE, if on { "Connect" } else { "Disconnect" }, None, 30));
     }
 
     pub fn dev_forget(&mut self, id: &str) {
@@ -204,14 +205,14 @@ impl Backend {
             return;
         }
         let (id, a) = (id.to_string(), self.bt.adapter.clone().unwrap_or_default());
-        self.bt_do("Could not forget the device", move || call(&a, ADAPTER, "RemoveDevice", Some((bus::object(&id)?,).to_variant()), 25));
+        self.bt_do(tr!("Could not forget the device"), move || call(&a, ADAPTER, "RemoveDevice", Some((bus::object(&id)?,).to_variant()), 25));
     }
 
     pub fn set_trusted(&mut self, id: &str, on: bool) {
         self.bt.dev(id).into_iter().for_each(|d| d.trusted = on);
         if !self.demo {
             let id = id.to_string();
-            self.bt_do("Could not change the setting", move || set(&id, DEVICE, "Trusted", on));
+            self.bt_do(tr!("Could not change the setting"), move || set(&id, DEVICE, "Trusted", on));
         }
     }
 
@@ -318,7 +319,7 @@ fn answer(yes: bool) {
 impl Ui {
     pub fn sheet_forget_dev(&mut self) {
         let Some(d) = self.be.bt.dev(&self.dev).cloned() else { return };
-        self.sheet = Some(Sheet::new(format!("Forget {}?", d.name), "The device is unpaired. Pair it again from Add device to use it.").ok("Forget", move |ui| {
+        self.sheet = Some(Sheet::new(tr!("Forget {name}?", name = d.name), tr!("The device is unpaired. Pair it again from Add device to use it.")).ok(tr!("Forget"), move |ui| {
             ui.be.dev_forget(&d.id);
             ui.go("bt");
         }));
@@ -330,7 +331,7 @@ impl Ui {
         if self.be.demo {
             return self.agent(if d.kind == "Keyboard" { Ask::Show } else { Ask::Confirm }, id, "482 916".into());
         }
-        self.sheet = Some(Sheet { on_cancel: Some(crate::blocks::act(Ui::unpair)), ..Sheet::new(format!("Pairing with {}", d.name), "Waiting for the device…") });
+        self.sheet = Some(Sheet { on_cancel: Some(crate::blocks::act(Ui::unpair)), ..Sheet::new(tr!("Pairing with {name}", name = d.name), tr!("Waiting for the device…")) });
         self.be.pair(id);
     }
 
@@ -342,12 +343,14 @@ impl Ui {
         }
     }
 
-    pub fn sheet_pair(&mut self, name: &str, code: String, show: bool) {
-        let body = if show { "Type this code on the keyboard, then press Enter." } else { "Check that the device shows the same code." };
-        let s = Sheet { code: Some(code), on_cancel: Some(crate::blocks::act(Ui::unpair)), ..Sheet::new(format!("Pair with {name}?"), body) };
+    pub fn sheet_pair(&mut self, name: &str, code: String, show: bool) { self.pair_sheet(tr!("Pair with {name}?", name = name), code, show) }
+
+    fn pair_sheet(&mut self, title: String, code: String, show: bool) {
+        let body = if show { tr!("Type this code on the keyboard, then press Enter.") } else { tr!("Check that the device shows the same code.") };
+        let s = Sheet { code: Some(code), on_cancel: Some(crate::blocks::act(Ui::unpair)), ..Sheet::new(title, body) };
         // a code that is typed there needs no answer here (but for the sample's keyboard, which nobody types on)
         let sample = self.be.demo && self.pairing.is_some();
-        self.sheet = Some(if show && !sample { s } else { s.ok("Pair", |ui| if ui.be.demo { ui.sample_paired() } else { answer(true) }) });
+        self.sheet = Some(if show && !sample { s } else { s.ok(tr!("Pair"), |ui| if ui.be.demo { ui.sample_paired() } else { answer(true) }) });
     }
 
     fn agent(&mut self, ask: Ask, id: &str, code: String) {
@@ -356,8 +359,9 @@ impl Ui {
             return answer(false);
         }
         let bt = &self.be.bt;
-        let name = bt.near.iter().chain(&bt.devs).find(|d| d.id == id).map_or("the device".into(), |d| d.name.clone());
-        self.sheet_pair(&name, code, ask == Ask::Show);
+        let name = bt.near.iter().chain(&bt.devs).find(|d| d.id == id).map(|d| d.name.clone());
+        let title = name.map_or_else(|| tr!("Pair with the device?").into(), |name| tr!("Pair with {name}?", name = name));
+        self.pair_sheet(title, code, ask == Ask::Show);
     }
 
     fn sample_paired(&mut self) {
@@ -378,7 +382,7 @@ impl Ui {
             self.go("bt");
         }
         if let Err(e) = r {
-            self.error("Pairing failed".into(), e);
+            self.error(tr!("Pairing failed").into(), e);
         }
     }
 }

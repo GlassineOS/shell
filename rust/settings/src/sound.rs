@@ -2,6 +2,7 @@
 //! Sound: PipeWire through wpctl.
 use crate::backend::Backend;
 use crate::sys::{out, run};
+use glassine_text::tr;
 
 const SINK: &str = "@DEFAULT_AUDIO_SINK@";
 const SOURCE: &str = "@DEFAULT_AUDIO_SOURCE@";
@@ -19,7 +20,7 @@ impl Default for Sound {
 impl Sound {
     pub fn sample() -> Sound {
         let o = |id: &str, name: &str, sub: &str, ok| Out { id: id.into(), name: name.into(), sub: sub.into(), ok };
-        Sound { ok: true, vol: 50, mute: false, mic: 60, out: "spk".into(), outs: vec![o("spk", "Speaker", "Built in", true), o("hp", "Sony WH-1000XM4", "Not connected", false)] }
+        Sound { ok: true, vol: 50, mute: false, mic: 60, out: "spk".into(), outs: vec![o("spk", tr!("Speaker"), tr!("Built in"), true), o("hp", "Sony WH-1000XM4", tr!("Not connected"), false)] }
     }
 }
 
@@ -77,7 +78,7 @@ impl crate::ui::Ui {
     /// an output's sub line: one of the paired devices, or the device's own
     pub fn output_kind<'a>(&self, o: &'a Out) -> &'a str {
         let n = o.name.to_lowercase();
-        if !o.sub.is_empty() { &o.sub } else if n.contains("bluez") || self.be.bt.devs.iter().any(|d| n.contains(&d.name.to_lowercase())) { "Bluetooth" } else { "Built in" }
+        if !o.sub.is_empty() { &o.sub } else if n.contains("bluez") || self.be.bt.devs.iter().any(|d| n.contains(&d.name.to_lowercase())) { "Bluetooth" } else { tr!("Built in") }
     }
 }
 
