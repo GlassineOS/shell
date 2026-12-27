@@ -203,12 +203,13 @@ fn owners() -> HashMap<String, String> {
 }
 
 /// the packages of the packs chosen at the first start
-fn packs() -> HashMap<String, String> {
-    let setup = read("/etc/glassine/setup.conf");
+fn packs() -> HashMap<String, String> { packs_in(&read("/etc/glassine/setup.conf"), &read("/usr/share/glassine/setup/packs.conf")) }
+
+fn packs_in(setup: &str, all: &str) -> HashMap<String, String> {
     let chosen = setup.lines().filter_map(|l| l.split_once('=')).find(|l| l.0.trim() == "packs").map_or("", |l| l.1);
     let chosen: Vec<&str> = chosen.split([',', ' ', '\t']).collect();
     let (mut of, mut id, mut name, mut found) = (HashMap::new(), "".to_string(), HashMap::new(), Vec::new());
-    for l in read("/usr/share/glassine/setup/packs.conf").lines().map(str::trim) {
+    for l in all.lines().map(str::trim) {
         if let Some(i) = l.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
             id = i.into();
         } else if let Some((k, v)) = l.split_once('=') {
@@ -497,6 +498,28 @@ mod tests {
         let t = with_mode(&t, "org.koreader.KOReader", false).unwrap();
         assert_eq!(t, "# kept\norg.other.App immersive\n");
         assert_eq!(with_mode(&t, "org.other.App", false), None, "nothing is left");
+    }
+
+    #[test]
+    fn where_an_app_is_from() {
+        let packs = packs_in("lang = de\npacks = web, dev\n", include_str!("../../../rootfs/usr/share/glassine/setup/packs.conf"));
+        let first = packs.keys().next().expect("a pack's package").clone();
+        assert!(packs_in("packs =", include_str!("../../../rootfs/usr/share/glassine/setup/packs.conf")).is_empty());
+        let mut b = Backend::new(false);
+        b.apps.owners = Some([("ff", "firefox"), ("foot", "foot"), ("mine", "mine"), ("packed", first.as_str())].map(|(a, p)| (a.to_string(), p.to_string())).into());
+        b.apps.packs = Some(packs.clone());
+        b.packages.added = ["mine".to_string()].into_iter().collect();
+        let mut from = |id: &str, flatpak: &'static str| {
+            let o = b.origin(&App { flatpak: flatpak.into(), ..App::new(id, id, "") });
+            (o.from, o.id, o.pack)
+        };
+        assert_eq!(from("ff", ""), (From::System, "firefox".into(), None));
+        assert_eq!(from("foot", "").0, From::Core);
+        assert_eq!(from("mine", ""), (From::Package, "mine".into(), None));
+        assert_eq!(from("overlay-kit", "").0, From::Core);
+        assert_eq!(from("org.x", "user").0, From::Flatpak);
+        assert_eq!(from("waydroid.com.a", ""), (From::Android, "com.a".into(), None));
+        assert_eq!(from("packed", ""), (From::Package, first.clone(), packs.get(&first).cloned()));
     }
 
     #[test]

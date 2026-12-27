@@ -235,12 +235,14 @@ impl Ui {
         self.sync_osk();
     }
 
-    /// a sheet, then a step back
+    /// a sheet, the keyboard, then a step back
     pub fn escape(&mut self) {
         if self.sheet.is_some() {
             self.close_sheet();
         } else if crate::accounts::is(topic(&self.page)) && self.page != "accounts" {
             self.acc_escape();
+        } else if std::mem::take(&mut self.pk.kb) {
+            self.sync_osk();
         } else if self.ppm.take().is_some() {
             self.ppm_err = false;
             self.sync_osk();

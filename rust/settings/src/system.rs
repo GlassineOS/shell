@@ -218,9 +218,12 @@ fn space(path: &str) -> Option<(f64, f64)> {
     Some(((all - free) * block, all * block))
 }
 
-fn model() -> String {
+fn model() -> String { model_of([read("/sys/class/dmi/id/product_name"), read("/proc/device-tree/model")]) }
+
+/// a PC's own name, else the device tree's
+fn model_of(names: [String; 2]) -> String {
     let odd = ["default string", "to be filled by o.e.m.", "system product name", ""];
-    ["/sys/class/dmi/id/product_name", "/proc/device-tree/model"].iter().map(|p| read(p).replace('\0', "").trim().to_string())
+    names.iter().map(|n| n.replace('\0', "").trim().to_string())
         .find(|m| !odd.contains(&m.to_lowercase().as_str())).unwrap_or("–".into())
 }
 
@@ -366,6 +369,13 @@ mod tests {
     #[test]
     fn sizes() {
         assert_eq!([size(900.0), size(4.3e6), size(3.8e8), gb(52e9), gb(18.2e9)], ["1 KB", "4.3 MB", "380 MB", "52 GB", "18.2 GB"]);
+    }
+
+    #[test]
+    fn the_model() {
+        for (pc, tree, is) in [("Surface Go 3\n", "Reader\0", "Surface Go 3"), ("", "Reader\0", "Reader"), ("Default string\n", "Reader\0", "Reader"), ("", "", "–")] {
+            assert_eq!(model_of([pc.into(), tree.into()]), is);
+        }
     }
 
     #[test]

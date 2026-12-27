@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Accounts by hand, with the sample's service: adding one in each of its turns, leaving at every
 //! step, an account's page, the lists, a file, a service that isn't there or lacks a call.
-//! Against the real service: test/rust-settings/pim.py.
+//! Against the real service: test/rust-settings/real_pim.py.
 use super::*;
 use crate::finger::Finger;
 use gio::glib::Variant;

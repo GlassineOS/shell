@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""live.py OUT PROGRAM measure|flow|hand|bt|acc|start|setup WxH SCALE: both Settings in a headless sway.
+"""live.py OUT PROGRAM measure|flow|hand|bt|acc|start|setup|fraction WxH SCALE: both Settings in a headless sway.
 measure: time from start to the first picture, pictures drawn while starting, memory with the page open.
 flow: the same taps and keys in both, a screenshot after each step, compared.
 hand: the Rust one alone: writing in the pen's area, and copying.
@@ -90,6 +90,22 @@ try:
                              pictures=[x[1] for x in t], **{k + "_mb": round(statistics.median(x[k] for x in m), 1) for k in m[0]})
         json.dump(res, open("%s/measure-%s.json" % (out, mode), "w"), indent=1)
         print(mode, scale, json.dumps(res, indent=1))
+    elif what == "fraction":
+        # on the output's own pixels: what is on it is the page as it is drawn without a display
+        import cairo
+        p = subprocess.Popen(RS + ["wifi", "--demo"], env=env, stderr=subprocess.DEVNULL)
+        subprocess.run(RS + ["--demo", "--render", out + "/fraction-want.png", "--page", "wifi", "--px", mode, "--factor", scale], env=env, check=True)
+        want = cairo.ImageSurface.create_from_png(out + "/fraction-want.png")
+        for _ in range(20):
+            time.sleep(.5)
+            subprocess.run(["grim", out + "/fraction.png"], env=env, check=True)
+            got = cairo.ImageSurface.create_from_png(out + "/fraction.png")
+            n = sum(abs(a - b) > 1 for a, b in zip(bytes(got.get_data()), bytes(want.get_data()))) if got.get_width() == want.get_width() else -1
+            if n == 0:
+                break
+        stop(p)
+        print("%s a window at scale %s is the page pixel for pixel (%d values differ)" % ("FAIL" if n else "ok  ", scale, n))
+        sys.exit(1 if n else 0)
     elif what in ("hand", "bt", "acc", "start", "setup"):
         import cairo
         import numpy as np
@@ -432,7 +448,7 @@ try:
         print("ok   the same nmcli calls (%d)" % len(l[0]) if l[0] == l[1] else "FAIL nmcli calls:\n%s\n%s" % tuple(l))
         sys.exit(1 if bad or l[0] != l[1] else 0)
 finally:
-    if what != "measure":
+    if what not in ("measure", "fraction"):
         ptr.kill()
     sway.send_signal(signal.SIGTERM)
     sway.wait()

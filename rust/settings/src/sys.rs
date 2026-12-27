@@ -3,6 +3,7 @@
 use pango::glib::DateTime;
 use std::io::{Read, Seek, Write};
 use std::os::fd::AsRawFd;
+use std::os::unix::fs::OpenOptionsExt;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -75,7 +76,16 @@ pub fn write(path: &str, text: &str) -> std::io::Result<()> {
 /// the same for a file others read at any time: it is replaced whole
 pub fn replace(path: &str, text: &str) -> std::io::Result<()> {
     let tmp = format!("{path}.tmp");
-    write(&tmp, text)?;
+    match std::fs::metadata(path) {
+        // (who may read it stays, also while it is written)
+        Ok(m) => {
+            let _ = std::fs::remove_file(&tmp);
+            let mut f = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&tmp)?;
+            f.set_permissions(m.permissions())?;
+            std::io::Write::write_all(&mut f, text.as_bytes())?;
+        }
+        Err(_) => write(&tmp, text)?,
+    }
     std::fs::rename(tmp, path)
 }
 

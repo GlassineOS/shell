@@ -1,6 +1,6 @@
 #!/bin/sh
 # The Accounts page of the Rust Settings against a real glassine-pim and test calendar servers, in
-# test/accounts' container.   pim.sh DRIVER PROGRAM [PART...]
+# test/accounts' container.   real_pim.sh DRIVER PROGRAM [PART...]
 #   DRIVER   the settings crate's test program, PROGRAM glassine-settings: both under rust/target
 set -eu
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
@@ -14,7 +14,7 @@ IMG=$(docker build -q "$REPO/test/accounts")
 one() {
     docker run --rm -v "$REPO":/src:ro -v "$PIM":/pim:ro -v "$N/pim":/out -v "$N/stage":/s/stage:ro -e LD_LIBRARY_PATH=/s/stage/lib "$IMG" sh -euc '
         adduser -D -u '"$(id -u)"' tester
-        exec su tester -c "sh /src/test/rust-settings/pim-run.sh '"$driver $program $1"'"' > "$N/pim/$1.log" 2>&1
+        exec su tester -c "sh /src/test/rust-settings/real_pim-run.sh '"$driver $program $1"'"' > "$N/pim/$1.log" 2>&1
 }
 fail=0 pids=
 for part; do one "$part" & pids="$pids $!"; done

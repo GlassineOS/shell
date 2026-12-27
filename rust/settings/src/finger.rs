@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! For the tests: Settings used by hand. A page is drawn, a text on it is found and tapped where it
-//! is, as the window does it. `drive` is the same for a test in another language (test/rust-settings/pim.py).
+//! is, as the window does it. `drive` is the same for a test in another language (test/rust-settings/real_pim.py).
 use crate::backend::Backend;
 use crate::blocks::{Hit, Rect, Tap};
 use crate::ui::Ui;
@@ -56,7 +56,11 @@ impl Finger {
     /// taps a text; false: there is none, or nothing happens there
     pub fn tap(&mut self, s: &str) -> bool {
         self.look();
-        let Some((r, tap)) = self.texts.iter().filter(|t| t.0 == s).find_map(|t| Some((t.1, self.hit(t.1)?.tap.clone()))) else { return false };
+        let mut there: Vec<_> = self.texts.iter().filter(|t| t.0 == s).collect();
+        if self.ui.sheet.is_some() {
+            there.reverse();        // (the question lies over the page)
+        }
+        let Some((r, tap)) = there.into_iter().find_map(|t| Some((t.1, self.hit(t.1)?.tap.clone()))) else { return false };
         match tap { Tap::Do(f) => f(&mut self.ui), Tap::At(f, _) => f(&mut self.ui, r.0 + r.2 / 2.0, r.1 + r.3 / 2.0) }
         true
     }
@@ -84,7 +88,7 @@ impl Finger {
 
 /// One command a line from stdin, the page after it as a line of JSON on stdout.
 #[test]
-#[ignore = "run by test/rust-settings/pim.py"]
+#[ignore = "run by test/rust-settings/real_pim.py"]
 fn drive() {
     let mut f = Finger::on(false);
     for line in std::io::stdin().lines() {

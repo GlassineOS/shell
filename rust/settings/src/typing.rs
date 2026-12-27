@@ -26,6 +26,8 @@ pub const LAYOUTS: &[(&str, &str, &str)] = &[
 ];
 
 fn config(name: &str) -> String { format!("{}/.config/glassine/{name}", home()) }
+/// the word suggestions' file, where glassine-predict looks for it
+fn predict_conf() -> String { std::env::var("XDG_CONFIG_HOME").ok().filter(|d| d.starts_with('/')).unwrap_or(home() + "/.config") + "/glassine/predict.conf" }
 
 fn is_lang(c: &str) -> bool {
     let (l, r) = c.split_once(['-', '_']).map_or((c, None), |p| (p.0, Some(p.1)));
@@ -224,7 +226,18 @@ impl Typing {
         self.shortcuts = shortcuts(&read(p));
     }
 
+    /// predict.conf's lines
+    fn read_choices(&mut self, text: &str) {
+        let get = |k: &str| text.lines().filter_map(conf_line).rfind(|l| l.0 == k).map(|l| l.1);
+        let on = |k: &str| !matches!(get(k), Some("off" | "false" | "0"));
+        (self.suggest, self.handwriting, self.learn) = (on("suggestions"), on("handwriting"), on("learning"));
+        self.addresses = get("addresses").filter(|a| matches!(*a, "off" | "learn")).unwrap_or("suggest").into();
+        self.langs = get("languages").map(|v| v.split(',').map(|l| l.trim().to_string()).collect::<Vec<_>>())
+            .filter(|l| l.len() <= MAX_LANGS && l.iter().all(|c| is_lang(c)) && (1..l.len()).all(|i| !l[..i].contains(&l[i])));
+    }
+
     pub fn read(&mut self) {
+        self.read_choices(&read(predict_conf()));
         let mut layers = read(config("osk-layers"));
         if layers.is_empty() {
             layers = read("/etc/glassine/osk-layers");
@@ -233,13 +246,6 @@ impl Typing {
         self.auto = !exists(config("osk-no-auto"));
         let l = read(config("kbd-layout"));
         self.layout = if LAYOUTS.iter().any(|k| k.0 == l) { l } else { String::new() };
-        let text = read(config("predict.conf"));
-        let get = |k: &str| text.lines().filter_map(conf_line).rfind(|l| l.0 == k).map(|l| l.1);
-        let on = |k: &str| !matches!(get(k), Some("off" | "false" | "0"));
-        (self.suggest, self.handwriting, self.learn) = (on("suggestions"), on("handwriting"), on("learning"));
-        self.addresses = get("addresses").filter(|a| matches!(*a, "off" | "learn")).unwrap_or("suggest").into();
-        self.langs = get("languages").map(|v| v.split(',').map(|l| l.trim().to_string()).collect::<Vec<_>>())
-            .filter(|l| l.len() <= MAX_LANGS && l.iter().all(|c| is_lang(c)) && (1..l.len()).all(|i| !l[..i].contains(&l[i])));
         self.models = models();
         if self.shortcuts.is_empty() {
             self.read_shortcuts();
@@ -332,10 +338,10 @@ fn with_key(text: &str, key: &str, val: &str) -> String {
 impl Backend {
     fn predict_set(&mut self, key: &str, val: &str) {
         if !self.demo {
-            let p = config("predict.conf");
+            let p = predict_conf();
             let old = match std::fs::read(&p) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => return self.saved(Err(why(&e))),
-                r => String::from_utf8_lossy(&r.unwrap_or_default()).into_owned(),
+                r => match String::from_utf8(r.unwrap_or_default()) { Ok(t) => t, Err(_) => return self.saved(Err(format!("{p} is not a text file."))) },
             };
             self.saved(replace(&p, &with_key(&old, key, val)).map_err(|e| why(&e)));
         }
@@ -455,6 +461,7 @@ impl Backend {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::finger::Finger;
 
     #[test]
     fn languages_and_their_packages() {
@@ -489,5 +496,105 @@ mod tests {
     fn shortcuts_have_readable_keys() {
         let s = shortcuts("## Close the window\nbindsym --no-repeat $mod+q kill\n## 3 fingers = Swipe\nbindsym x y\n## Lost\nset $a b\nbindsym $mod+z z\n");
         assert_eq!(s, [("Super+Q".into(), "Close the window".into()), ("3 fingers".into(), "Swipe".into())]);
+    }
+
+    #[test]
+    fn every_shortcut_of_the_session() {
+        let conf = include_str!("../../../rootfs/usr/share/glassine/sway/keys.conf");
+        let n = conf.lines().filter(|l| l.starts_with("## ")).count();
+        assert!(n >= 15);
+        assert_eq!(shortcuts(conf).len(), n);
+    }
+
+    #[test]
+    fn the_choices() {
+        let mut t = Typing::default();
+        t.read_choices("");
+        assert_eq!((t.suggest, t.handwriting, t.learn, t.addresses.as_str(), &t.langs), (true, true, true, "suggest", &None));
+        t.read_choices("# my settings\n  learning = off  \nlanguagesx = no\nsuggestions = false\nhandwriting=0\naddresses=learn\nlearning = on\nlearningfoo = 1");
+        assert_eq!((t.suggest, t.handwriting, t.learn, t.addresses.as_str(), &t.langs), (false, false, true, "learn", &None));
+        for (v, l) in [("en, de", Some(vec!["en", "de"])), ("en,en", None), ("", None), ("en,de,fr,es,it", None), ("EN", None), ("pt-BR", Some(vec!["pt-BR"]))] {
+            t.read_choices(&format!("languages = {v}\naddresses = x"));
+            assert_eq!((t.langs.clone(), t.addresses.as_str()), (l.map(|l| l.iter().map(|c| c.to_string()).collect()), "suggest"), "{v}");
+        }
+    }
+
+    #[test]
+    fn the_languages_in_use() {
+        let with = |l: &[&str]| l.iter().map(|c| (c.to_string(), 1000)).collect::<BTreeMap<_, _>>();
+        let mut t = Typing { german: true, models: with(&["en"]), ..Typing::default() };
+        assert_eq!((t.active(), t.dictionaries()), (vec!["en".to_string()], vec!["en".to_string()]));
+        let pkgs = ["fr", "en", "de", "es"].map(|c| format!("{MODEL_PKG}{c}"));
+        let add = |t: &Typing, p: &[String]| t.to_add(p).into_iter().map(|a| (a.0, a.1.is_some(), a.2)).collect::<Vec<_>>();
+        assert_eq!(add(&t, &pkgs), [("de".into(), true, "Your keyboard layout"), ("es".into(), true, ""), ("fr".into(), true, "")]);
+        assert_eq!(add(&t, &[]), [("de".into(), false, "Your keyboard layout")]);
+        t.models = with(&["nl", "fr", "en", "es", "it"]);
+        assert_eq!(t.active(), ["en", "es", "fr", "it"], "at most four, by code");
+        t.models = BTreeMap::new();
+        assert_eq!((t.active(), t.dictionaries().len()), (vec!["de".to_string()], 0));
+        t.models = with(&["sv", "nl", "it", "es", "en", "de"]);
+        assert_eq!(t.switches().into_iter().map(|s| (s.0, s.2)).collect::<Vec<_>>(), [("de", true), ("en", false), ("es", false), ("it", false), ("nl", false), ("sv", false)].map(|s| (s.0.to_string(), s.1)));
+        // chosen, one of them not installed any more
+        t.langs = Some(vec!["fr".into(), "en".into()]);
+        assert_eq!(t.dictionaries(), ["en"]);
+        assert_eq!(add(&t, &pkgs)[0], ("fr".into(), true, "Turned on, not installed"));
+    }
+
+    #[test]
+    fn four_languages_at_most() {
+        let mut b = Backend::new(true);
+        b.typing.models.extend(["es", "it", "nl"].map(|c| (c.to_string(), 1000)));
+        b.typing.langs = Some(vec!["en".into()]);
+        ["nl", "es", "it"].iter().for_each(|c| b.toggle_lang(c));
+        assert_eq!(b.typing.active(), ["en", "es", "it", "nl"], "as the rows are");
+        b.toggle_lang("de");
+        assert_eq!(b.typing.active(), ["en", "es", "it", "nl"]);
+    }
+
+    #[test]
+    fn counted_by_language() {
+        let w = |c: &str, d| (c.to_string(), d);
+        let mut t = Typing { langs: Some(vec!["en".into(), "de".into()]), models: [("en".into(), 1), ("fr".into(), 1)].into(), ..Typing::default() };
+        t.learned = Learned::Words { words: vec![w("en", Some(20406)), w("de", Some(20410)), w("es", None), w("en", Some(20400))], removed: 0 };
+        assert_eq!(t.by_lang(), ([("en", 2), ("de", 1), ("es", 1), ("fr", 0)].map(|l| (l.0.to_string(), l.1)).to_vec(), Some(20410)));
+        assert_eq!([day(today()), day(today() - 1), day(20404)], ["Today", "Yesterday", "12 November 2025"]);
+        assert_eq!([count(0), count(2140)], ["None", "2,140 words"]);
+    }
+
+    #[test]
+    fn a_file_stays_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let p = std::env::temp_dir().join(format!("predict-{}.conf", std::process::id()));
+        std::fs::write(&p, "a = 1\n").unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o600)).unwrap();
+        replace(p.to_str().unwrap(), "a = 2\n").unwrap();
+        assert_eq!((std::fs::read_to_string(&p).unwrap().as_str(), std::fs::metadata(&p).unwrap().permissions().mode() & 0o777), ("a = 2\n", 0o600));
+        std::fs::remove_file(p).unwrap();
+    }
+
+    #[test]
+    fn a_language_is_installed_from_its_page() {
+        let mut f = Finger::at("kb-langs");
+        assert_eq!(f.of("tog"), ["English", "Deutsch"]);
+        assert_eq!(f.of("item"), ["Español", "Français", "All keyboard languages"]);
+        assert!(f.sees("Download 2.8 MB"));
+        f.ui.be.typing.german = true;
+        f.ui.be.typing.models.remove("de");
+        f.ui.be.typing.langs = None;
+        assert_eq!(f.of("item")[0], "Deutsch");
+        assert!(f.sees("Your keyboard layout · Download 3.0 MB") && !f.sees("only from learned words"));
+        f.ui.go("keyboard");
+        assert!(f.sees("No dictionary for Deutsch") && f.sees("Suggestions in English for now · Download 3.0 MB"));
+        f.ui.be.typing.german = false;
+        assert!(!f.sees("No dictionary for"));
+        f.ui.be.typing.langs = Some(vec!["fr".into()]);
+        assert!(f.sees("No dictionary · learned words only"));
+        f.ui.go("kb-langs");
+        assert!(f.sees("Install one below or turn on an installed one.") && f.sees("Turned on, not installed · Download 2.8 MB"));
+        f.does("Install");
+        assert!(f.sees("Before your first change"), "{:?}", f.texts);
+        f.ui.sheet = None;
+        f.does("All keyboard languages");
+        assert_eq!((f.ui.page.as_str(), f.ui.pk.q.as_str()), ("pkg-search", "glassine-predict-model"));
     }
 }

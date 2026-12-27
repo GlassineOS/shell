@@ -38,6 +38,8 @@ mod sys;
 mod system;
 mod theme;
 mod typing;
+#[cfg(test)]
+mod tests;
 mod ui;
 mod wifi;
 

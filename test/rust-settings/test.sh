@@ -1,6 +1,6 @@
 #!/bin/sh
 # The trial of specs/025-rust-settings: builds the Rust Settings and holds it against the Python one.
-# test.sh [compare|flow|hand|bt|acc|start|setup|helpers|sizes|pim|measure ...] (all without an argument; measure runs alone, after the others)
+# test.sh [compare|flow|hand|bt|acc|start|setup|helpers|sizes|pim|words|fraction|measure ...] (all without an argument; measure runs alone, after the others)
 #   compare  every page: four voices, 17 windows in greys, four in colour; and every step of the setup
 #   flow     the same taps and keys in both windows, with sample data and a stand-in nmcli
 #   hand     writing in the pen's area, and copying
@@ -11,6 +11,8 @@
 #   helpers  the network's password agent, the update notice, the password check, applying the setup
 #   sizes    every page at the interface and text sizes: rules on whole device pixels, tap targets
 #   pim      the Accounts page against the real calendar service and test servers
+#   words    the word suggestions, with this repository's glassine-predict
+#   fraction a window on an output of a fractional scale
 #   measure  time to the first picture and memory, on a tablet's and a reader's screen
 # Everything is kept in rust/target/trial; the pictures that differ are in its cmp/ and live/.
 set -eu
@@ -18,7 +20,7 @@ D=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$D/../.." && pwd)
 N=$REPO/rust/target/trial
 UI=$(sh "$REPO/test/ui.sh")
-WHAT=${*:-compare flow hand bt acc start setup helpers sizes pim measure}
+WHAT=${*:-compare flow hand bt acc start setup helpers sizes pim words fraction measure}
 mkdir -p "$N/home/.local/share/fonts" "$N/home/.local/share/icons" "$N/live"
 IMG=$(docker build -q "$D")
 [ -d "$N/ui" ] && [ "$(git -C "$N/ui" rev-parse HEAD)" = "$(git -C "$UI" rev-parse HEAD)" ] || { rm -rf "$N/ui"; cp -r "$UI" "$N/ui"; }
@@ -63,10 +65,15 @@ case " $WHAT " in *" sizes "*)
         sizes="${sizes:-} $!"
     done ;;
 esac
+case " $WHAT " in *" pim "*|*" words "*)
+    # (the test program with the driver in it)
+    d=$(in_ "cargo test --locked --release --no-run -p glassine-settings 2>&1" | sed -n 's/.*Executable.*(\(.*\)).*/\1/p')
+    [ -n "$d" ] || exit 1 ;;
+esac
+case " $WHAT " in *" words "*) in_ "python3 /src/test/rust-settings/words.py /src/rust/$d" > "$N/words.log" 2>&1 & words=$! ;; esac
+case " $WHAT " in *" fraction "*) in_ "python3 /src/test/rust-settings/live.py /s/live $P fraction 1872x1400 1.6" > "$N/fraction.log" 2>&1 & fraction=$! ;; esac
 case " $WHAT " in *" pim "*)
-    # (the test program is the newest one with the driver in it)
-    { d=$(in_ "cargo test --locked --release --no-run -p glassine-settings 2>&1" | sed -n 's/.*Executable.*(\(.*\)).*/\1/p') && [ -n "$d" ] &&
-      sh "$D/pim.sh" "$REPO/rust/$d" "$REPO/rust/target/release/glassine-settings"; } > "$N/pim.log" 2>&1 & pim=$! ;;
+    { sh "$D/real_pim.sh" "$REPO/rust/$d" "$REPO/rust/target/release/glassine-settings"; } > "$N/pim.log" 2>&1 & pim=$! ;;
 esac
 case " $WHAT " in *" flow "*) in_ "python3 /src/test/rust-settings/live.py /s/live $P flow 1404x1768 2" > "$N/flow.log" 2>&1 & flow=$! ;; esac
 case " $WHAT " in *" hand "*) in_ "python3 /src/test/rust-settings/live.py /s/live $P hand 1404x1768 2" > "$N/hand.log" 2>&1 & hand=$! ;; esac
@@ -86,6 +93,8 @@ for p in $pids; do wait "$p" || fail=1; done
 [ -z "${acc:-}" ] || { wait "$acc" || fail=1; cat "$N/acc.log"; }
 [ -z "${setup:-}" ] || { wait "$setup" || fail=1; cat "$N/setup.log"; }
 [ -z "${start:-}" ] || { wait "$start" || fail=1; cat "$N/start.log"; }
+[ -z "${words:-}" ] || { wait "$words" || fail=1; cat "$N/words.log"; }
+[ -z "${fraction:-}" ] || { wait "$fraction" || fail=1; cat "$N/fraction.log"; }
 [ -z "${pim:-}" ] || { wait "$pim" || fail=1; cat "$N/pim.log"; }
 for p in ${sizes:-}; do wait "$p" || fail=1; done
 [ -z "${sizes:-}" ] || cat "$N"/sizes-[0-7].log
