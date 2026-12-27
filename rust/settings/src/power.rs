@@ -69,8 +69,7 @@ fn hibernates(helper: &str, deploy: &str) -> bool {
 }
 
 fn battery() -> Option<Battery> {
-    let base = "/sys/class/power_supply";
-    let mut names: Vec<_> = std::fs::read_dir(base).ok()?.flatten().map(|e| e.path()).collect();
+    let mut names: Vec<_> = std::fs::read_dir(crate::device::sysfs().join("class/power_supply")).ok()?.flatten().map(|e| e.path()).collect();
     names.sort();
     // a peripheral's is left alone: reading it waits for Bluetooth
     let p = names.iter().find(|p| read(p.join("type")) == "Battery" && read(p.join("scope")) != "Device")?;
