@@ -38,6 +38,7 @@ while True: os.write(o, os.read(9, 65536).rstrip(b"\n") + b"\n--\n")' 2>/out/epd
 exec 9>&-
 fail=0
 [ -n "${NOCAPS:-}" ] || sh $T/caps.sh || fail=1
+[ -n "${NONARROW:-}" ] || sh $T/narrow.sh || fail=1
 for o in $ORIENTS; do ORIENT=$o sh $T/session.sh || fail=1; done
 n=$(ls /out/shots/*.png 2>/dev/null | wc -l)
 [ $fail = 0 ] && echo "shell test: all checks passed, $n shots in out/shots" || echo "shell test: FAILED (see above), $n shots in out/shots"
