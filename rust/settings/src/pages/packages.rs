@@ -7,11 +7,12 @@ use crate::blocks::*;
 use crate::css::{self, border_w, ls_em, T};
 use crate::packages::{mb, pretty, sample_notes, when, End, Op, Output, Plan, Run, Then, Updates, LIMIT};
 use crate::ui::{Sheet, Stage, Ui};
+use glassine_text::{m, number, tr, trc, trn};
 use std::borrow::Cow;
 use std::rc::Rc;
 use std::sync::Arc;
 
-pub const BUSY: &str = "Another change is running";
+pub const BUSY: &str = m!("Another change is running");
 const MONO: &str = "400 13px/21px 'IBM Plex Mono',monospace";
 const NAMES: &str = "400 13.5px/1.4 'IBM Plex Mono',monospace";
 /// a plan's packages on one page of its sheet
@@ -39,14 +40,14 @@ pub fn is(page: &str) -> bool { page == "packages" || page.split('-').next() == 
 struct Search { val: String, focus: bool }
 
 impl Block for Search {
-    fn mark(&self) -> (&'static str, Cow<'_, str>) { ("search", "Search".into()) }
+    fn mark(&self) -> (&'static str, Cow<'_, str>) { ("search", tr!("Search").into()) }
     fn height(&self, _: &Ctx, _: f64) -> f64 { 14.0 + 52.0 + 14.0 }
     fn draw(&self, c: &mut Ctx, x: f64, y: f64, w: f64) {
         let (t, fy) = (c.t, y + 14.0);
-        let (sw, sh) = c.m("Search", t.rowFont, T::default());
+        let (sw, sh) = c.m(tr!("Search"), t.rowFont, T::default());
         let bw = sw + 40.0;
         c.boxed((x + w - bw, fy, bw, 52.0), t.trayR, "", "", &format!("{}{}", t.keyline, t.ink));
-        c.txt("Search", t.rowFont, x + w - bw + 20.0, fy + (52.0 - sh) / 2.0, t.ink, T::default());
+        c.txt(tr!("Search"), t.rowFont, x + w - bw + 20.0, fy + (52.0 - sh) / 2.0, t.ink, T::default());
         c.hit((x + w - bw, fy, bw, 52.0), &act(Ui::pkg_search));
         let w = w - bw - 10.0;
         let ring = if self.focus { format!(",0 0 0 2px {},0 0 0 4px {}", t.paper, t.ink) } else { String::new() };
@@ -54,7 +55,7 @@ impl Block for Search {
         c.icon("search", 22.0, x + 14.0 + 11.0, fy + 26.0, t.ink);
         let tx = x + 14.0 + 22.0 + 10.0;
         let o = T { maxw: Some(w - (tx - x) - 20.0), ..T::default() };
-        let (s, col) = if self.val.is_empty() { ("Package name or words from its description", t.sub) } else { (self.val.as_str(), t.ink) };
+        let (s, col) = if self.val.is_empty() { (tr!("Package name or words from its description"), t.sub) } else { (self.val.as_str(), t.ink) };
         let (tw, th) = c.m(s, t.rowFont, o);
         c.txt(s, t.rowFont, tx, fy + (52.0 - th) / 2.0, col, o);
         if self.focus {
@@ -85,12 +86,13 @@ impl Block for Pkg {
         let mut pill = 0.0;
         if self.installed {
             let lbl = T { caps: Some((t.lblVar, t.lblCase)), ..T::default() };
-            let (lw, lh) = c.m("Installed", t.onLblFont, lbl);
-            pill = 5.0 + 16.0 + 3.0 + lw + 9.0 * 0.08 * css::drawn_px(t.onLblFont) + 9.0;
+            let word = tr!("Installed");
+            let (lw, lh) = c.m(word, t.onLblFont, lbl);
+            pill = 5.0 + 16.0 + 3.0 + lw + word.chars().count() as f64 * 0.08 * css::drawn_px(t.onLblFont) + 9.0;
             let px = x + tw - pill;
             c.boxed((px, y + 12.0 + (h1 - 24.0) / 2.0, pill, 24.0), "999px", "", "", &format!("{}{}", t.keyline, t.ink));
             c.icon("check", 16.0, px + 5.0 + 8.0, y + 12.0 + h1 / 2.0, t.ink);
-            c.txt("Installed", t.onLblFont, px + 5.0 + 16.0 + 3.0, y + 12.0 + (h1 - lh) / 2.0, t.ink, T { ls: 0.08, ..lbl });
+            c.txt(word, t.onLblFont, px + 5.0 + 16.0 + 3.0, y + 12.0 + (h1 - lh) / 2.0, t.ink, T { ls: 0.08, ..lbl });
             pill += 10.0;
         }
         let (vw, vh) = if self.version.is_empty() { (0.0, 0.0) } else { c.m(&self.version, VER, T::default()) };
@@ -198,7 +200,7 @@ impl Part for PlanList {
     fn draw(&self, c: &mut Ctx, x: f64, y: f64, w: f64) -> f64 {
         const NAME: &str = "400 14.5px/1.3 'IBM Plex Mono',monospace";
         let (t, p) = (c.t, &self.plan);
-        let head = if p.removes() { "Removed" } else { "What comes along" };
+        let head = if p.removes() { tr!("Removed") } else { tr!("What comes along") };
         let of = p.items.len().div_ceil(PER);
         c.rule(x, y, w, t.sepSoft);
         let mut yy = y + border_w(t.sepSoft);
@@ -248,8 +250,8 @@ impl Part for Files {
     fn draw(&self, c: &mut Ctx, x: f64, y: f64, w: f64) -> f64 {
         const FILE: &str = "400 13.5px/1.5 'IBM Plex Mono',monospace";
         let (t, o) = (c.t, wrap(w - 32.0));
-        let head = format!("{} settings file{} kept", self.0.len(), if self.0.len() == 1 { "" } else { "s" });
-        let text = "Your version stays; the new default was saved next to it as …apk-new.";
+        let head = trn!(self.0.len(), "{n} settings file kept", "{n} settings files kept");
+        let text = tr!("Your version stays; the new default was saved next to it as …apk-new.");
         let b = T { weight: Some(600), ..T::default() };
         let (hh, th) = (c.m(&head, t.rowFont, b).1, c.m(text, t.dateFont, o).1);
         let h = 12.0 + hh + 6.0 + th + self.0.iter().map(|f| 6.0 + c.m(f, FILE, o).1).sum::<f64>() + 12.0;
@@ -293,15 +295,45 @@ impl Part for MonoBox {
 
 // ---- a change ----
 
-fn done_word(op: Op) -> &'static str { match op { Op::Remove | Op::Uninstall => "removed", Op::Update => "updated", _ => "installed" } }
-fn subject(p: &Plan) -> String { if p.name == "*" { "The updates".into() } else { pretty(&p.name) } }
+/// a change that can't be made (`*`: all the updates)
+fn cant(p: &Plan) -> String {
+    let name = pretty(&p.name);
+    match p.op {
+        _ if p.name == "*" => tr!("The updates can’t be updated").into(),
+        Op::Remove | Op::Uninstall => tr!("{name} can’t be removed", name = name),
+        Op::Update => tr!("{name} can’t be updated", name = name),
+        _ => tr!("{name} can’t be installed", name = name),
+    }
+}
+/// a change that failed
+fn wasnt(p: &Plan) -> String {
+    let name = pretty(&p.name);
+    match p.op {
+        _ if p.name == "*" => tr!("The updates wasn’t updated").into(),
+        Op::Remove | Op::Uninstall => tr!("{name} wasn’t removed", name = name),
+        Op::Update => tr!("{name} wasn’t updated", name = name),
+        _ => tr!("{name} wasn’t installed", name = name),
+    }
+}
 /// the end of a long message
 fn tail(s: &str, n: usize) -> String { s.chars().skip(s.chars().count().saturating_sub(n)).collect() }
 
 /// the running change's row
 pub fn status(ui: &Ui, b: &mut Blocks) {
     if let Some(r) = &ui.be.packages.run {
-        let what = format!("{} {}", r.verb, r.item);
+        // (apk's verbs, and ours)
+        let item = &r.item;
+        let what = match r.verb.as_str() {
+            "Installing" => tr!("Installing {name}", name = item),
+            "Upgrading" => tr!("Upgrading {name}", name = item),
+            "Downgrading" => tr!("Downgrading {name}", name = item),
+            "Replacing" => tr!("Replacing {name}", name = item),
+            "Reinstalling" => tr!("Reinstalling {name}", name = item),
+            "Purging" => tr!("Purging {name}", name = item),
+            "Removing" => tr!("Removing {name}", name = item),
+            "Checking" => tr!("Checking for updates").into(),
+            verb => format!("{verb} {item}"),
+        };
         add!(b, Status { label: if r.plan.is_some() { format!("({}/{}) {what}", r.i, r.n) } else { what }, val: r.note.clone(), icon: "pending" });
     }
 }
@@ -309,7 +341,7 @@ pub fn status(ui: &Ui, b: &mut Blocks) {
 /// a row whose button changes a package; none while another change runs
 pub fn button(ui: &Ui, label: impl Into<String>, sub: impl Into<String>, word: &str, f: impl Fn(&mut Ui) + 'static) -> Item {
     let busy = ui.be.packages.run.is_some();
-    Item::new(label, if busy { BUSY.into() } else { sub.into() }).button_if(word, (!busy).then(|| act(f)))
+    Item::new(label, if busy { glassine_text::tr(BUSY).into() } else { sub.into() }).button_if(word, (!busy).then(|| act(f)))
 }
 
 /// what such a button does
@@ -345,15 +377,15 @@ impl Ui {
         if !self.be.packages.acked() {
             let name = name.to_string();
             self.sheet = Some(Sheet { icon: Some("info"), parts: vec![Box::new(Lines(vec![
-                ("Packages you add or remove are kept when the system updates. Manual edits of the system are not.".into(), false),
-                ("This note appears only once.".into(), true)]))], ..Sheet::new("Before your first change", "") }.ok("OK", move |ui| {
+                (tr!("Packages you add or remove are kept when the system updates. Manual edits of the system are not.").into(), false),
+                (tr!("This note appears only once.").into(), true)]))], ..Sheet::new(tr!("Before your first change"), "") }.ok(tr!("OK"), move |ui| {
                 ui.be.ack_packages();
                 ui.ask_change(op, &name, then.clone());
             }));
             return;
         }
         self.pk.plan_pg = 0;
-        self.sheet = Some(Sheet { icon: Some("pending"), stage: Stage::Wait, parts: vec![quiet("apk is reading the package lists.")], ..Sheet::new("Working out what changes…", "") });
+        self.sheet = Some(Sheet { icon: Some("pending"), stage: Stage::Wait, parts: vec![quiet(tr!("apk is reading the package lists."))], ..Sheet::new(tr!("Working out what changes…"), "") });
         let show = |ui: &mut Ui, p: Plan| if ui.sheet.as_ref().is_some_and(|s| s.stage == Stage::Wait) { ui.show_plan(Arc::new(p)) };
         if op != Op::Uninstall {
             return self.be.plan(op, name, move |ui, p| show(ui, Plan { then, ..p }));
@@ -366,17 +398,17 @@ impl Ui {
 
     fn show_plan(&mut self, p: Arc<Plan>) {
         if p.err.is_some() || p.items.is_empty() {
-            let mut parts = vec![line(if p.err.is_some() { "apk said:" } else { "Nothing would change." })];
+            let mut parts = vec![line(if p.err.is_some() { tr!("apk said:") } else { tr!("Nothing would change.") })];
             parts.extend(p.err.as_ref().map(|e| Box::new(MonoBox(tail(e, 700))) as Box<dyn Part>));
-            self.sheet = Some(Sheet { icon: Some("error"), cancel: "Close", parts, ..Sheet::new(format!("{} can’t be {}", subject(&p), done_word(p.op)), "") });
+            self.sheet = Some(Sheet { icon: Some("error"), cancel: tr!("Close"), parts, ..Sheet::new(cant(&p), "") });
             return;
         }
         let mut parts = vec![line(&p.what)];
         if let Some((title, names)) = &p.warn {
             parts.push(Box::new(Warn { title: title.clone(), names: names.clone() }));
         } else if !p.sys.is_empty() {
-            let (s, are) = if p.sys.len() == 1 { ("", "is") } else { ("s", "are") };
-            parts.push(Box::new(Warn { title: format!("Also removes {} package{s} that {are} part of the system", p.sys.len()), names: p.sys.join(", ") }));
+            let title = trn!(p.sys.len(), "Also removes {n} package that is part of the system", "Also removes {n} packages that are part of the system");
+            parts.push(Box::new(Warn { title, names: p.sys.join(", ") }));
         }
         parts.push(Box::new(PlanList { plan: p.clone(), pg: self.pk.plan_pg.min(p.items.len().div_ceil(PER) - 1) }));
         let icon = if p.removes() { "delete" } else { "download" };
@@ -389,7 +421,7 @@ impl Ui {
         if !p.cmd.is_empty() {
             return self.be.change((*p).clone());
         }
-        self.be.admin_ok(move |ui, ok| if ok { ui.be.change((*p).clone()) } else { ui.ask_admin("To change packages", move |ui| ui.be.change((*p).clone())) });
+        self.be.admin_ok(move |ui, ok| if ok { ui.be.change((*p).clone()) } else { ui.ask_admin(tr!("To change packages"), move |ui| ui.be.change((*p).clone())) });
     }
 
     /// a change ended; without a plan: the check for updates
@@ -402,25 +434,25 @@ impl Ui {
             }
         }
         let title = p.as_ref().map_or(String::new(), |p| p.done.clone());
-        let done = |parts| Sheet { icon: Some("check_circle"), cancel: "", parts, ..Sheet::new(&title, "") }.ok("Done", |_| {});
+        let done = |parts| Sheet { icon: Some("check_circle"), cancel: "", parts, ..Sheet::new(&title, "") }.ok(tr!("Done"), |_| {});
         self.sheet = Some(match end {
             End::Ok => done(p.iter().filter(|p| !p.after.is_empty()).map(|p| line(&p.after)).collect()),
             End::Notes { files, restart } => {
                 let two = !files.is_empty() && !restart.is_empty();
-                let mut parts = vec![line(format!("Done, with {} to know.", if two { "two things" } else { "one thing" }))];
+                let mut parts = vec![line(if two { tr!("Done, with two things to know.") } else { tr!("Done, with one thing to know.") })];
                 if !files.is_empty() {
                     parts.push(Box::new(Files(files)));
                 }
                 if restart.is_empty() { done(parts) } else {
                     parts.push(Box::new(Boxed("restart_alt", restart)));
-                    Sheet { cancel: "Later", ..done(parts) }.ok("Restart desktop", |ui| ui.be.restart_desktop())
+                    Sheet { cancel: tr!("Later"), ..done(parts) }.ok(tr!("Restart desktop"), |ui| ui.be.restart_desktop())
                 }
             }
             End::Failed(said) => {
                 let who = p.as_ref().and_then(|p| p.cmd.first()).map_or("apk", |c| if c == "waydroid" { "Waydroid" } else { "Flatpak" });
-                let title = p.map_or("Checking for updates failed".into(), |p| format!("{} wasn’t {}", subject(&p), done_word(p.op)));
-                let parts = vec![line(format!("{who} stopped with this message. Nothing was changed.")), Box::new(MonoBox(if said.is_empty() { "(no message)".into() } else { said }))];
-                Sheet { icon: Some("error"), cancel: "Details", other: Some(act(|ui| { ui.sheet = None; ui.go("pkg-output") })), parts, ..Sheet::new(title, "") }.ok("Close", |_| {})
+                let title = p.map_or(tr!("Checking for updates failed").into(), |p| wasnt(&p));
+                let parts = vec![line(tr!("{program} stopped with this message. Nothing was changed.", program = who)), Box::new(MonoBox(if said.is_empty() { tr!("(no message)").into() } else { said }))];
+                Sheet { icon: Some("error"), cancel: tr!("Details"), other: Some(act(|ui| { ui.sheet = None; ui.go("pkg-output") })), parts, ..Sheet::new(title, "") }.ok(tr!("Close"), |_| {})
             }
         });
         self.sync_osk();
@@ -432,10 +464,10 @@ impl Ui {
 /// the name of the page behind one of these
 pub fn back<'a>(ui: &'a Ui, page: &str) -> Option<&'a str> {
     Some(match page {
-        "pkg" => match ui.pk.from.as_str() { "pkg-changes" => "Your changes", "pkg-updates" => "Updates", _ => "Results" },
-        "packages" => "Apps",
+        "pkg" => match ui.pk.from.as_str() { "pkg-changes" => tr!("Your changes"), "pkg-updates" => tr!("Updates"), _ => tr!("Results") },
+        "packages" => tr!("Apps"),
         "pkg-output" if !ui.pk.sel.is_empty() => &ui.pk.sel,
-        p if is(p) => "Packages",
+        p if is(p) => tr!("Packages"),
         _ => return None,
     })
 }
@@ -461,105 +493,117 @@ pub fn build(ui: &Ui, page: &str) -> Page {
     let b = &mut b;
     let title = match page {
         "packages" => {
-            add!(b, Head::new("Search", ""), Search { val: ui.pk.q.clone(), focus: ui.pk.kb },
-                Note("Alpine packages, including software without a store page, such as RetroArch. Flatpaks are in Software.".into()), Head::new("Your changes", ""));
+            add!(b, Head::new(tr!("Search"), ""), Search { val: ui.pk.q.clone(), focus: ui.pk.kb },
+                Note(tr!("Alpine packages, including software without a store page, such as RetroArch. Flatpaks are in Software.").into()), Head::new(tr!("Your changes"), ""));
             let newer: Vec<String> = d.newer.iter().map(|n| n.0.clone()).collect();
-            for (label, l) in [("Added by you", &d.added), ("Removed by you", &d.removed), ("Newer than the system", &newer)] {
-                add!(b, Item::new(label, if l.is_empty() { "None".into() } else { l.join(", ") }).val(l.len().to_string()).goes("pkg-changes"));
+            for (label, l) in [(tr!("Added by you"), &d.added), (tr!("Removed by you"), &d.removed), (tr!("Newer than the system"), &newer)] {
+                add!(b, Item::new(label, if l.is_empty() { trc!("packages", "None").into() } else { l.join(", ") }).val(l.len().to_string()).goes("pkg-changes"));
             }
-            add!(b, Head::new("Updates", ""));
+            add!(b, Head::new(tr!("Updates"), ""));
             if d.state == Updates::List {
-                add!(b, Item::new(format!("{} updates available", d.updates.len()), format!("Last checked {}", when(d.checked))).icon("system_update").goes("pkg-updates"));
+                // (the English has always said "1 updates")
+                let n = d.updates.len();
+                let title = if n == 1 { tr!("1 updates available").into() } else { trn!(n, "{n} update available", "{n} updates available") };
+                add!(b, Item::new(title, tr!("Last checked {when}", when = when(d.checked))).icon("system_update").goes("pkg-updates"));
             } else {
-                let sub = if d.state == Updates::None { format!("Up to date · last checked {}", when(d.checked)) } else { "Never checked. Nothing is fetched until you tap Check.".into() };
-                add!(b, button(ui, "Check for updates", sub, "Check", |ui| { ui.be.check_updates(); ui.go("pkg-updates") }));
+                let sub = if d.state == Updates::None { format!("{} · {}", tr!("Up to date"), tr!("last checked {when}", when = when(d.checked))) } else { tr!("Never checked. Nothing is fetched until you tap Check.").into() };
+                add!(b, button(ui, tr!("Check for updates"), sub, tr!("Check"), |ui| { ui.be.check_updates(); ui.go("pkg-updates") }));
             }
-            "Packages".into()
+            tr!("Packages").into()
         }
         "pkg-search" => {
             let (q, total, names) = &ui.pk.found;
             let many = *total > LIMIT;
-            add!(b, Head::new(format!("{total} result{}", if *total == 1 { "" } else { "s" }), if many { format!("Showing {LIMIT}") } else { "Alpine packages".into() }));
+            add!(b, Head::new(trn!(*total, "{n} result", "{n} results"), if many { tr!("Showing {n}", n = LIMIT) } else { tr!("Alpine packages").into() }));
             if many {
-                add!(b, Note(format!("More than {LIMIT} results; the first {LIMIT} are shown. Refine your search to see the rest.")));
+                add!(b, Note(tr!("More than {limit} results; the first {limit} are shown. Refine your search to see the rest.", limit = LIMIT)));
             }
             if names.is_empty() {
-                add!(b, Note("No package matches. Try part of the name, or a word from its description.".into()));
+                add!(b, Note(tr!("No package matches. Try part of the name, or a word from its description.").into()));
             }
             for n in names {
                 let i = d.info(n);
                 add!(b, Pkg { name: n.clone(), version: i.version, text: i.text, installed: d.installed(n) });
             }
-            format!("“{q}”")
+            tr!("“{query}”", query = q)
         }
         "pkg" => {
             let n = &ui.pk.sel;
             let (i, inst) = (d.info(n), d.installed(n));
-            let status = if !inst { "Not installed" } else if d.added.contains(n) { "Installed · added by you" } else { "Installed" };
-            let (word, op, goes) = if inst { ("Remove", Op::Remove, "goes with it") } else { ("Install", Op::Install, "comes along") };
-            add!(b, Para(i.text), Head::new("Package", ""), Kv::new("Version", or_dash(i.version)), Kv::new("Status", status),
-                Kv::new("Download", or_dash(amount(i.download))), Kv::new("Installed size", or_dash(amount(i.size))), Kv::new("Homepage", or_dash(i.url)),
-                button(ui, format!("{word} {}", pretty(n)), format!("Shows what {goes} before anything changes"), word, ask(op, n, Then::Nothing)));
+            let status = if !inst { tr!("Not installed").to_string() } else if d.added.contains(n) { format!("{} · {}", tr!("Installed"), tr!("added by you")) } else { tr!("Installed").into() };
+            let (word, label, op, shows) = if inst {
+                (tr!("Remove"), tr!("Remove {name}", name = pretty(n)), Op::Remove, tr!("Shows what goes with it before anything changes"))
+            } else {
+                (tr!("Install"), tr!("Install {name}", name = pretty(n)), Op::Install, tr!("Shows what comes along before anything changes"))
+            };
+            add!(b, Para(i.text), Head::new(tr!("Package"), ""), Kv::new(tr!("Version"), or_dash(i.version)), Kv::new(tr!("Status"), status),
+                Kv::new(tr!("Download"), or_dash(amount(i.download))), Kv::new(tr!("Installed size"), or_dash(amount(i.size))), Kv::new(tr!("Homepage"), or_dash(i.url)),
+                button(ui, label, shows, word, ask(op, n, Then::Nothing)));
             n.clone()
         }
         "pkg-changes" => {
-            let nothing = || Kv::new("Nothing yet", "");
-            add!(b, Note(if d.no_base { "This system was not started from a deployment: there is no system to compare with." } else { "Kept when the system updates. Manual edits of the system are not." }.into()),
-                Head::new("Added by you", format!("{} packages", d.added.len())));
+            let nothing = || Kv::new(tr!("Nothing yet"), "");
+            // (the English has always said "1 packages")
+            let n = d.added.len();
+            let count = if n == 1 { tr!("1 packages").into() } else { trn!(n, "{n} package", "{n} packages") };
+            add!(b, Note(if d.no_base { tr!("This system was not started from a deployment: there is no system to compare with.") } else { tr!("Kept when the system updates. Manual edits of the system are not.") }.into()),
+                Head::new(tr!("Added by you"), count));
             for n in &d.added {
                 let i = d.info(n);
-                add!(b, button(ui, n, format!("{} · {}", i.version, i.text), "Remove", ask(Op::Remove, n, Then::Nothing)));
+                add!(b, button(ui, n, format!("{} · {}", i.version, i.text), tr!("Remove"), ask(Op::Remove, n, Then::Nothing)));
             }
             if d.added.is_empty() {
                 add!(b, nothing());
             }
-            add!(b, Head::new("Removed by you", ""));
+            add!(b, Head::new(tr!("Removed by you"), ""));
             for n in &d.removed {
-                add!(b, button(ui, n, "Part of the system · removed by you", "Restore", ask(Op::Restore, n, Then::Nothing)));
+                add!(b, button(ui, n, tr!("Part of the system · removed by you"), tr!("Restore"), ask(Op::Restore, n, Then::Nothing)));
             }
             if d.removed.is_empty() {
                 add!(b, nothing());
             }
-            add!(b, Head::new("Newer than the system", ""));
+            add!(b, Head::new(tr!("Newer than the system"), ""));
             for (n, v, base, how) in &d.newer {
-                let sub = if how == "lowered" { format!("{v} · older than the system’s {base}") } else { format!("{v} · the system has {base}") };
-                add!(b, button(ui, n, sub, "Restore", ask(Op::Downgrade, n, Then::Nothing)));
+                let sub = if how == "lowered" { tr!("{version} · older than the system’s {base}", version = v, base = base) } else { tr!("{version} · the system has {base}", version = v, base = base) };
+                add!(b, button(ui, n, sub, tr!("Restore"), ask(Op::Downgrade, n, Then::Nothing)));
             }
             if d.newer.is_empty() {
                 add!(b, nothing());
             }
-            "Your changes".into()
+            tr!("Your changes").into()
         }
         "pkg-updates" => {
-            let check = |label: &str, sub: &str| button(ui, label, sub, "Check", |ui| ui.be.check_updates());
+            let check = |label: &str, sub: &str| button(ui, label, sub, tr!("Check"), |ui| ui.be.check_updates());
             match d.state {
-                Updates::Never => add!(b, Note("GlassineOS never checks on its own. Checking fetches the package lists, about 2 MB; nothing is installed.".into()),
-                    check("Check for updates", "Never checked")),
+                Updates::Never => add!(b, Note(tr!("GlassineOS never checks on its own. Checking fetches the package lists, about 2 MB; nothing is installed.").into()),
+                    check(tr!("Check for updates"), tr!("Never checked"))),
                 Updates::None => {
                     let w = when(d.checked);
                     let first: String = w.chars().take(1).flat_map(char::to_uppercase).chain(w.chars().skip(1)).collect();
-                    add!(b, Kv::new("Status", "Up to date"), Kv::new("Last checked", first), check("Check again", "Fetches the package lists, about 2 MB"));
+                    add!(b, Kv::new(tr!("Status"), tr!("Up to date")), Kv::new(tr!("Last checked"), first), check(tr!("Check again"), tr!("Fetches the package lists, about 2 MB")));
                 }
                 Updates::List => {
-                    add!(b, button(ui, format!("{} updates", d.updates.len()), format!("Download {} · last checked {}", mb(d.updates_size), when(d.checked)), "Update all",
-                        ask(Op::Update, "*", Then::Nothing)), Head::new("Available", ""));
+                    let n = d.updates.len();
+                    let title = if n == 1 { tr!("1 updates").into() } else { trn!(n, "{n} update", "{n} updates") };
+                    let sub = format!("{} · {}", tr!("Download {size}", size = mb(d.updates_size)), tr!("last checked {when}", when = when(d.checked)));
+                    add!(b, button(ui, title, sub, tr!("Update all"), ask(Op::Update, "*", Then::Nothing)), Head::new(tr!("Available"), ""));
                     for (n, from, to) in &d.updates {
-                        add!(b, button(ui, n, format!("{from} → {to}"), "Update", ask(Op::Update, n, Then::Nothing)));
+                        add!(b, button(ui, n, format!("{from} → {to}"), tr!("Update"), ask(Op::Update, n, Then::Nothing)));
                     }
                 }
             }
-            "Updates".into()
+            tr!("Updates").into()
         }
         _ => {
             if let Some(o) = &d.output {
-                add!(b, Note(format!("{} · {} · exit status {}", o.cmd, when(o.when), o.code)));
+                add!(b, Note(format!("{} · {} · {}", o.cmd, when(o.when), tr!("exit status {code}", code = o.code))));
                 for l in o.lines.chunks(6) {
                     add!(b, Mono(l.join("\n")));
                 }
             } else {
-                add!(b, Note("No output yet: a failed change shows its full apk output here.".into()));
+                add!(b, Note(tr!("No output yet: a failed change shows its full apk output here.").into()));
             }
-            "apk output".into()
+            tr!("apk output").into()
         }
     };
     Page { title, blocks: std::mem::take(b), back: super::Back::Up }
@@ -613,7 +657,8 @@ pub fn preset(ui: &mut Ui, name: &str) {
             show(ui, "vim", "pkg-changes");
             plan(ui, Op::Install, "retroarch", Rc::new(|ui, p| {
                 let item = p.items[2].0.clone();
-                ui.be.packages.run = Some(Run { plan: Some(p), i: 3, n: 12, verb: "Installing".into(), item, note: "12.4 of 48 MB".into() });
+                let note = tr!("{done} of {total}", done = number(12.4, 1), total = "48 MB");
+                ui.be.packages.run = Some(Run { plan: Some(p), i: 3, n: 12, verb: "Installing".into(), item, note });
             }));
         }
         "notes" => {

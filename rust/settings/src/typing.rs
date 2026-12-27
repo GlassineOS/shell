@@ -3,7 +3,8 @@
 //! suggestions (docs/predictor.md): predict.conf, the languages installed, the learned words, which
 //! only `glassine-predict words` reads.
 use crate::backend::Backend;
-use crate::sys::{exists, home, read, remove, replace, run, spawn, why, write};
+use crate::sys::{at, exists, home, read, remove, replace, run, spawn, why, write};
+use glassine_text::{m, tr, trc, trn};
 use pango::glib::DateTime;
 use std::collections::BTreeMap;
 
@@ -17,13 +18,28 @@ const NAMES: [(&str, &str); 14] = [
 ];
 /// layouts of a connected keyboard: code, name, kind
 pub const LAYOUTS: &[(&str, &str, &str)] = &[
-    ("de", "German", "QWERTZ"),
-    ("de nodeadkeys", "German, no dead keys", "QWERTZ"),
-    ("us", "English (US)", "QWERTY"),
-    ("gb", "English (UK)", "QWERTY"),
-    ("fr", "French", "AZERTY"),
-    ("no", "Norwegian", "QWERTY"),
+    ("de", m!("German"), "QWERTZ"),
+    ("de nodeadkeys", m!("German, no dead keys"), "QWERTZ"),
+    ("us", m!("English (US)"), "QWERTY"),
+    ("gb", m!("English (UK)"), "QWERTY"),
+    ("fr", m!("French"), "AZERTY"),
+    ("no", m!("Norwegian"), "QWERTY"),
 ];
+/// the words of the shipped sway session's keys.conf, and the names of keys
+const KEY_WORDS: &[&str] = &[
+    m!("Terminal"), m!("Close the window"), m!("End the session (sway exits)"), m!("Home"), m!("Super, Super+Space"),
+    m!("Alt+Tab, Super+Tab"), m!("Overview of screens and apps"), m!("Super+arrows"), m!("Focus the window that way"), m!("Super+Shift+arrows"), m!("Swap with the window that way"),
+    m!("Workspace 1–9"), m!("Immersive on/off"), m!("Sleep"), m!("Power menu"), m!("Refresh the whole screen (clears ghosting)"), m!("Print"),
+    m!("Screenshot to Pictures/Screenshots"), m!("Volume keys"), m!("Louder, quieter, mute"), m!("Mic mute key"), m!("Microphone on/off"), m!("Media keys"),
+    m!("Play/pause, next, previous, stop"), m!("Brightness keys"), m!("Front light brighter, darker"), m!("Shift+brightness keys"), m!("Warmer, cooler"),
+    m!("Super"), m!("Alt"), m!("Ctrl"), m!("Shift"), m!("Space"), m!("Enter"), m!("Del"),
+];
+
+/// a shortcut's words or its keys as shown: what isn't ours stays as it is
+pub fn key_words(s: &str) -> String {
+    let ours = |s: &str| KEY_WORDS.iter().find(|w| **w == s).map(|w| glassine_text::tr(w));
+    ours(s).map_or_else(|| s.split('+').map(|k| ours(k).unwrap_or(k)).collect::<Vec<_>>().join("+"), String::from)
+}
 
 fn config(name: &str) -> String { format!("{}/.config/glassine/{name}", home()) }
 /// the word suggestions' file, where glassine-predict looks for it
@@ -50,24 +66,28 @@ fn thousands(n: usize) -> String {
     let mut out = String::new();
     for (i, c) in s.chars().enumerate() {
         if i > 0 && (s.len() - i).is_multiple_of(3) {
-            out.push(',');
+            out.push(if glassine_text::german() { '.' } else { ',' });
         }
         out.push(c);
     }
     out
 }
 
-pub fn words(n: usize) -> String { format!("{} words", thousands(n)) }
-pub fn count(n: usize) -> String { match n { 0 => "None".into(), 1 => "1 word".into(), n => words(n) } }
+pub fn words(n: usize) -> String { trn!(n, "{words} word", "{words} words", words = thousands(n)) }
+pub fn count(n: usize) -> String { match n { 0 => trc!("words", "None").into(), n => words(n) } }
 
 fn today() -> i64 { DateTime::now_utc().map_or(0, |t| t.to_unix() / 86400) }
 
 /// a day since 1970 as the page says it
 pub fn day(d: i64) -> String {
     match today() - d {
-        0 => "Today".into(),
-        1 => "Yesterday".into(),
-        _ => DateTime::from_unix_utc(d * 86400).and_then(|t| t.format("%-d %B %Y")).map(String::from).unwrap_or_default(),
+        0 => tr!("Today").into(),
+        1 => tr!("Yesterday").into(),
+        _ => DateTime::from_unix_utc(d * 86400).and_then(|t| {
+            // (the month's name from the 15th: the same day of the calendar in every time zone)
+            let month = at(Some((d - i64::from(t.day_of_month()) + 15) * 86400 + 43200), "%B");
+            t.format(&tr!("%-d %B %Y").replace("%B", &month))
+        }).map(String::from).unwrap_or_default(),
     }
 }
 
@@ -177,8 +197,8 @@ fn predict(verb: &str) -> Result<String, String> {
     let (rc, out, err) = run(&["glassine-predict", "words", verb], 15);
     match rc {
         0 => Ok(out),
-        127 if !err.contains("in time") => Err("Word suggestions aren’t installed on this system.".into()),
-        _ => Err(err.lines().last().map(String::from).unwrap_or(format!("glassine-predict words {verb} stopped with status {rc}."))),
+        127 if !err.contains("in time") => Err(tr!("Word suggestions aren’t installed on this system.").into()),
+        _ => Err(err.lines().last().map(String::from).unwrap_or(tr!("glassine-predict words {verb} stopped with status {status}.", verb = verb, status = rc))),
     }
 }
 
@@ -215,7 +235,7 @@ impl Typing {
                 (t.german, t.langs) = (true, None);
                 t.models.remove("de");
             }
-            "missing" => (t.learned, t.dir_there) = (Learned::Failed("Word suggestions aren’t installed on this system.".into()), false),
+            "missing" => (t.learned, t.dir_there) = (Learned::Failed(tr!("Word suggestions aren’t installed on this system.").into()), false),
             _ => {}
         }
         t
@@ -294,7 +314,7 @@ impl Typing {
         rest.sort_by(|a, b| Self::by_name(a, b));
         codes.extend(rest);
         codes.into_iter().map(|c| {
-            let why = if c == lay { "Your keyboard layout" } else if on.contains(&c) { "Turned on, not installed" } else { "" };
+            let why = if c == lay { tr!("Your keyboard layout") } else if on.contains(&c) { tr!("Turned on, not installed") } else { "" };
             (c.clone(), have.get(c.as_str()).map(|p| p.to_string()), why)
         }).collect()
     }
@@ -341,7 +361,7 @@ impl Backend {
             let p = predict_conf();
             let old = match std::fs::read(&p) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => return self.saved(Err(why(&e))),
-                r => match String::from_utf8(r.unwrap_or_default()) { Ok(t) => t, Err(_) => return self.saved(Err(format!("{p} is not a text file."))) },
+                r => match String::from_utf8(r.unwrap_or_default()) { Ok(t) => t, Err(_) => return self.saved(Err(tr!("{file} is not a text file.", file = p))) },
             };
             self.saved(replace(&p, &with_key(&old, key, val)).map_err(|e| why(&e)));
         }
@@ -359,9 +379,9 @@ impl Backend {
         let n = rows.iter().filter(|r| r.2).count();
         let no = |b: &mut Backend, t: &'static str, x: &'static str| b.bg(move |post| post.error(t, x));
         if was && n == 1 {
-            return no(self, "At least one language", "Suggestions need a language. To have none, turn Suggestions off on the Keyboard page.");
+            return no(self, tr!("At least one language"), tr!("Suggestions need a language. To have none, turn Suggestions off on the Keyboard page."));
         } else if !was && n >= MAX_LANGS {
-            return no(self, "At most 4 languages", "Turn another language off first.");
+            return no(self, tr!("At most 4 languages"), tr!("Turn another language off first."));
         }
         let new: Vec<String> = rows.into_iter().filter(|r| r.2 != (r.0 == code)).map(|r| r.0).collect();
         self.predict_set("languages", &new.join(","));
@@ -401,14 +421,14 @@ impl Backend {
             return;
         }
         self.bg(move |post| {
-            let title = if ink { "Could not erase what was learned" } else { "Could not forget the learned words" };
+            let title = if ink { tr!("Could not erase what was learned") } else { tr!("Could not forget the learned words") };
             if let Err(e) = predict("erase") {
                 post.error(title, e);
             }
             if ink {
                 let (rc, _, err) = run(&["glassine-handwriting", "samples", "erase"], 60);
                 if rc != 0 && rc != 127 {
-                    post.error(title, err.lines().last().map(String::from).unwrap_or(format!("glassine-handwriting samples erase stopped with status {rc}.")));
+                    post.error(title, err.lines().last().map(String::from).unwrap_or(tr!("glassine-handwriting samples erase stopped with status {status}.", status = rc)));
                 }
             }
             post.send(|ui| ui.be.read_words());

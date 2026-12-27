@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! An entry as text: iCalendar and vCard, for the page that compares two versions.
+use crate::sys::at;
 use gio::glib::DateTime;
+use glassine_text::{m, tr};
 use std::collections::HashMap;
 
 /// "today at 20:11", "on 3 Dec at 9:00"
 pub fn ago_when(t: i64) -> String {
     let day = |t| crate::sys::at(t, "%Y%m%d");
-    crate::sys::at(Some(t), if day(Some(t)) == day(None) { "today at %H:%M" } else { "on %-d %b at %H:%M" })
+    crate::sys::at(Some(t), if day(Some(t)) == day(None) { tr!("today at %H:%M") } else { tr!("on %-d %b at %H:%M") })
 }
 
 fn unescape(v: &str) -> String {
@@ -31,8 +33,13 @@ fn moment(v: &str) -> Option<DateTime> {
 
 fn shown(v: &str) -> String {
     let v = v.trim();
-    let f = if v.len() == 8 { "%a %-d %b %Y" } else { "%a %-d %b %Y · %H:%M" };
-    match moment(v).and_then(|t| t.format(f).ok()) { Some(s) => format!("{s}{}", if v.ends_with('Z') { " UTC" } else { "" }), None => v.into() }
+    let f = if v.len() == 8 { tr!("%a %-d %b %Y") } else { tr!("%a %-d %b %Y · %H:%M") };
+    let format = |t: DateTime| {
+        // (the names from local noon of that day: the same day of the calendar in every time zone)
+        let noon = DateTime::from_local(t.year(), t.month(), t.day_of_month(), 12, 0, 0.0).ok()?.to_unix();
+        t.format(&f.replace("%a", &at(Some(noon), "%a")).replace("%b", &at(Some(noon), "%b"))).ok()
+    };
+    match moment(v).and_then(format) { Some(s) => format!("{s}{}", if v.ends_with('Z') { " UTC" } else { "" }), None => v.into() }
 }
 
 /// an entry's lines, its title first, and when it was changed (0: it doesn't say)
@@ -51,7 +58,7 @@ pub fn item_text(text: &str) -> (Vec<String>, i64) {
         }
     }
     let get = |k: &str| props.get(k).filter(|v| !v.is_empty());
-    let mut l = vec![get("SUMMARY").or(get("FN")).map_or("(no title)", |s| s).to_string()];
+    let mut l = vec![get("SUMMARY").or(get("FN")).map_or(tr!("(no title)"), |s| s).to_string()];
     if let Some(from) = get("DTSTART") {
         let to = match get("DTEND") {
             Some(e) if e.len() > 12 && e.get(..8) == from.get(..8) => format!(" – {}:{}", &e[9..11], &e[11..13]),
@@ -60,9 +67,9 @@ pub fn item_text(text: &str) -> (Vec<String>, i64) {
         };
         l.push(shown(from) + &to);
     }
-    l.extend(get("DUE").map(|d| format!("Due {}", shown(d))));
-    for (k, name) in [("LOCATION", "Place"), ("ORG", "Organisation"), ("EMAIL", "Email"), ("TEL", "Phone"), ("DESCRIPTION", "Notes"), ("NOTE", "Notes")] {
-        l.extend(get(k).map(|v| format!("{name}: {v}")));
+    l.extend(get("DUE").map(|d| tr!("Due {when}", when = shown(d))));
+    for (k, name) in [("LOCATION", m!("Place")), ("ORG", m!("Organisation")), ("EMAIL", m!("Email")), ("TEL", m!("Phone")), ("DESCRIPTION", m!("Notes")), ("NOTE", m!("Notes"))] {
+        l.extend(get(k).map(|v| format!("{}: {v}", glassine_text::tr(name))));
     }
     let t = ["LAST-MODIFIED", "DTSTAMP", "REV"].iter().filter_map(|k| get(k)).find_map(|v| moment(v)).map_or(0, |t| t.to_unix());
     (l, t)
