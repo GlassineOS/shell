@@ -78,7 +78,9 @@ exec sh -c '[ -n "$FLATPAK_GL_DRIVERS" ] && exec dbus-update-activation-environm
 # agent for Devices), Bluetooth media keys.
 # (glassine-pipewire: pipewire-launcher + the speaker volume kept across restarts)
 exec /usr/bin/glassine-pipewire
-exec blueman-applet
+# The Bluetooth programs wait for Bluetooth: a device without it (an e-book reader) never
+# runs them, and an adapter that comes late or is plugged in still gets them.
+exec sh -c 'until [ -e /sys/class/bluetooth ]; do sleep 10; done; exec blueman-applet'
 # NetworkManager's secret agent: a network that needs a
 # new password gets a notice that opens glassine-settings on it
 exec sh -c 'until /usr/bin/glassine-nm-agent; do sleep 5; done'
@@ -87,8 +89,8 @@ exec sh -c 'until /usr/bin/glassine-nm-agent; do sleep 5; done'
 exec sh -c 'until /usr/bin/glassine-update-notice; do sleep 5; done'
 # a device that becomes paired is trusted, whoever paired it (BlueZ turns away
 # an untrusted device that reconnects itself, e.g. a gamepad; )
-exec sh -c '[ ! -x /usr/bin/python3 ] || until /usr/bin/glassine-bt-trust; do sleep 5; done'
-exec /usr/bin/mpris-proxy
+exec sh -c '[ ! -x /usr/bin/python3 ] || { until [ -e /sys/class/bluetooth ]; do sleep 10; done; until /usr/bin/glassine-bt-trust; do sleep 5; done; }'
+exec sh -c 'until [ -e /sys/class/bluetooth ]; do sleep 10; done; exec /usr/bin/mpris-proxy'
 # per-app render profiles (glassine-settings > Apps > an app > Rendering):
 # re-generate the wrapped .desktop/D-Bus copies from the current app files
 exec sh -c '[ ! -x /usr/bin/python3 ] || exec /usr/bin/glassine-app-render refresh'
