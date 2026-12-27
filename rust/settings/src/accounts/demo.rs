@@ -27,6 +27,11 @@ pub struct Demo {
     waiting: BTreeMap<String, Vec<Value>>,
     n: u32,
     now: i64,
+    /// what was asked, and what it does not have ("*": it isn't there)
+    #[cfg(test)]
+    pub calls: Vec<(String, Value)>,
+    #[cfg(test)]
+    pub lacks: Vec<&'static str>,
 }
 
 /// what a waiting step goes on with
@@ -72,6 +77,10 @@ impl Demo {
             browser: std::env::var("GLASSINE_DEMO_BROWSER").map_or(true, |v| v != "none"), auto: false, accounts: vec![], flow: None, next_file: "/tmp/demo/holidays-2027.ics".into(), out: vec![], links: vec![],
             colls: vec![own("/me/calendar/", "calendar", "Calendar", &["event", "todo", "journal"], 182), own("/me/contacts/", "addressbook", "Contacts", &["contact"], 48)],
             versions: BTreeMap::new(), refused: BTreeMap::new(), waiting: BTreeMap::new(), n: 0, now,
+            #[cfg(test)]
+            calls: vec![],
+            #[cfg(test)]
+            lacks: vec![],
         };
         d.add("nc", "nextcloud", "reader@cloud.example.org", "cloud.example.org", "reader", Status { last_sync: now - 300, ..status("synced", "Synced 5 minutes ago", "sync-now") }, None);
         d.add("club", "other", "club@example.org", "dav.example.org", "club", Status { waiting: 2, last_sync: now - 86400, ..status("sign-in", "Sign in again", "sign-in") }, None);
@@ -176,6 +185,10 @@ impl Demo {
         }
     }
 
+    /// (for the tests) that collection has no entries
+    #[cfg(test)]
+    pub fn empty(&mut self, name: &str) { self.colls.iter_mut().filter(|c| c.name == name).for_each(|c| c.count = 0) }
+
     fn emit(&mut self, name: &'static str) { self.out.push((name, json!([]))) }
 
     fn set_status(&mut self, id: &str, st: Status) -> Answer {
@@ -202,6 +215,15 @@ impl Demo {
 
     /// a call to the service
     pub fn call(&mut self, method: &str, a: &Value) -> Answer {
+        #[cfg(test)]
+        {
+            self.calls.push((method.into(), a.clone()));
+            if self.lacks.contains(&"*") {
+                return Err(fault("missing", super::MISSING));
+            } else if self.lacks.contains(&method) {
+                return Err(super::lacks(method));
+            }
+        }
         let s = |i: usize| a[i].as_str().unwrap_or("");
         let id = s(0);
         let list = |m: &BTreeMap<String, Vec<Value>>| Ok(m.get(id).cloned().unwrap_or_default().into());
@@ -276,6 +298,8 @@ impl Demo {
     /// a call to a flow
     pub fn call_flow(&mut self, path: &str, method: &str, a: &Value) -> Answer {
         let Some(f) = self.flow.as_mut().filter(|f| f.path == path) else { return Err(super::lacks(method)) };
+        #[cfg(test)]
+        self.calls.push((method.into(), a.clone()));
         if method == "GetState" {
             return Ok(json!(f.state));
         }
@@ -363,6 +387,9 @@ impl Demo {
 const INPUTS: [&str; 7] = ["address", "confirm-host", "certificate", "browser", "password", "choose", "leaves"];
 
 impl DemoFlow {
+    #[cfg(test)]
+    pub fn keeps_nothing(&self) -> bool { self.pw.is_empty() }
+
     fn go(&mut self, state: &str, words: &str) {
         let s = &mut self.state;
         if INPUTS.contains(&s.state.as_str()) && state != s.state && INPUTS.contains(&state) {
@@ -467,6 +494,7 @@ impl DemoFlow {
             }
             "Cancel" => {
                 self.wait = None;
+                self.pw.clear();
                 self.go("cancelled", "");
             }
             _ => return Err(super::lacks(method)),

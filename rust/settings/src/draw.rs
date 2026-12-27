@@ -328,6 +328,8 @@ fn header(ui: &Ui, c: &mut Ctx, l: &Layout, v: Voice, title: &str, back: Option<
         let tw = c.m(shown, &f, T { caps, ls, ..T::default() }).0;
         if hx + tw + 16.0 + dw <= right {
             Paint::new(c.cr, v).decoration(DecorationUse::AccentSmall, ornament(&ui.page), hx + tw + 16.0, y + (hh - dh) / 2.0);
+            #[cfg(test)]
+            crate::finger::drawn(c.cr, "", hx + tw + 16.0, y + (hh - dh) / 2.0, dw, dh);
         }
     }
     c.rule(x, y + hh, w, t.headRule);

@@ -23,6 +23,8 @@ mod dots;
 mod draw;
 mod eink;
 mod favourites;
+#[cfg(test)]
+mod finger;
 mod gestures;
 mod light;
 mod packages;

@@ -6,6 +6,8 @@
 mod demo;
 mod entry;
 mod preset;
+#[cfg(test)]
+mod tests;
 
 use crate::backend::{Backend, Post};
 use crate::bus;
@@ -1050,32 +1052,5 @@ impl Ui {
         let Some(to) = self.acc.imp.to.clone() else { return };
         self.acc.imp.busy = true;
         self.pim(To::Accounts, "Import", json!([self.acc.imp.path, to]), |ui, r| ui.acc.imp.result = Some(r.and_then(from)));
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use gio::glib::Variant;
-
-    #[test]
-    fn what_the_service_says() {
-        let v = Variant::parse(None, "([{'id': <'a'>, 'server': <'https://x'>, 'remote_collections': <[{'remote': <'/r/'>, 'linked': <true>}]>, \
-            'status': <{'waiting': <int64 2>, 'last_sync': <1798197448.4843266>, 'notes': <@as []>, 'state': <'waiting'>}>}],)").unwrap();
-        let l: Vec<Account> = from(bus::json(&v)[0].clone()).unwrap();
-        assert_eq!((l[0].status.last_sync, l[0].status.waiting, l[0].remote_collections[0].on), (1798197448, 2, true));
-        assert_eq!(from::<Vec<Account>>(json!([{"id": 3}])).unwrap_err().kind, "failed");
-    }
-
-    #[test]
-    fn a_list_that_can_not_be_read() {
-        let mut ui = Ui::new(crate::backend::Backend::new(true), "white");
-        ui.acc.loaded = false;
-        ui.accounts_in(Err(Fault { kind: "failed", words: "why".into() }));
-        assert_eq!(ui.acc.down.as_ref().map(|e| e.words.as_str()), Some("why"));
-        ui.accounts_in(Ok(json!([])));
-        assert!(ui.acc.loaded && ui.acc.down.is_none());
-        ui.accounts_in(Err(Fault { kind: "failed", words: "why".into() }));
-        assert!(ui.acc.down.is_none() && ui.acc.msg.as_deref() == Some("why"), "the list there is stays");
     }
 }

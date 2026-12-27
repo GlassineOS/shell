@@ -549,6 +549,11 @@ pub fn text(cr: &Context, s: &str, f: &str, x: f64, y: f64, col: &str, o: T) -> 
                 cr.move_to(left(*w), y + base);
                 pangocairo::functions::show_layout_line(cr, line);
             }
+            #[cfg(test)]
+            {
+                let w = lines.iter().map(|l| l.1).fold(0.0, f64::max);
+                crate::finger::drawn(cr, s, left(w), y, w, h);
+            }
         }
         return (lines.iter().map(|l| l.1).fold(0.0, f64::max), h);
     }
@@ -560,6 +565,8 @@ pub fn text(cr: &Context, s: &str, f: &str, x: f64, y: f64, col: &str, o: T) -> 
     if c.is_some() {
         cr.move_to(left(w), y);
         pangocairo::functions::show_layout(cr, &l.lo);
+        #[cfg(test)]
+        crate::finger::drawn(cr, s, left(w), y, w, h);
     }
     (w, h)
 }
