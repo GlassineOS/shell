@@ -3,6 +3,7 @@
 use std::borrow::Cow;
 use super::packages::{Lines, Mono, Para, Status as Running};
 use super::{Back, Page};
+use crate::accounts::service::said;
 use crate::accounts::{ago_when, host_of, item_text, join, kinds_words, Account, Asked, At, Info, Status, What, F};
 use crate::blocks::*;
 use crate::css::{self, border_w, gh, ls_em, T};
@@ -340,7 +341,7 @@ fn icon(state: &str) -> &'static str {
     }
 }
 
-fn words(s: &Status) -> String { if s.words.is_empty() { tr!("Status unknown").into() } else { s.words.clone() } }
+fn words(s: &Status) -> String { if s.words.is_empty() { tr!("Status unknown").into() } else { said(&s.words) } }
 
 /// what can be done about a status: (the word, the action)
 fn actions(s: &Status) -> Vec<(&'static str, &'static str)> {
@@ -378,7 +379,7 @@ fn status_box(a: &Account) -> StatusBox {
         "conflict" => Some(tr!("The later change is in use; the other is kept for 30 days.")),
         _ => None,
     }.map(String::from));
-    more.extend(s.notes.iter().cloned());
+    more.extend(s.notes.iter().map(|n| said(n)));
     if s.last_sync > 0 && matches!(s.state.as_str(), "waiting" | "sign-in" | "unreachable" | "certificate") {
         more.push(tr!("Last synced {when}.", when = ago_when(s.last_sync)));
     }
@@ -703,7 +704,7 @@ fn of_one(ui: &Ui, mut b: Blocks, p: &str, a: &Account) -> Page {
             }
             let or = |a: &str, b: &str| if a.is_empty() { b.to_string() } else { a.into() };
             for e in l {
-                add!(b, Item::new(or(&e.title, tr!("(no title)")), format!("{} · {}", or(&e.collection_name, "—"), or(&e.words, &e.reason))));
+                add!(b, Item::new(or(&e.title, tr!("(no title)")), format!("{} · {}", or(&e.collection_name, "—"), said(&or(&e.words, &e.reason)))));
             }
             page(tr!("Not accepted"), b, back)
         }

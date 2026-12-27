@@ -295,38 +295,59 @@ fn header(ui: &Ui, c: &mut Ctx, l: &Layout, v: Voice, title: &str, back: Option<
     let (mut hx, mut right) = (x + l.pad_x, x + w - l.pad_x);
     let gap = if l.labels { 22.0 } else { 8.0 };
     let by = y + (hh - l.pill) / 2.0;
+    let caps = Some((t.headVar, "none"));
+    let mut f = if l.compact { font_at(t.headFont, if l.labels { "22px" } else { "19px" }) } else { t.headFont.into() };
+    let ls = ls_em(t.headLs);
+    let shown = if title.is_empty() { " " } else { title };
+    let mut tw = c.m(shown, &f, T { caps, ls, ..T::default() }).0;
+    let back = back.map(|(name, go)| {
+        let p = Pill { label: "", icon: Some("chevron_left"), isz: 24.0, pad: if l.labels { (12.0, 20.0) } else { (12.0, 12.0) }, show: l.labels, bold: false };
+        // (its name isn't cut off: the arrow alone says it too)
+        let p = Pill { label: &name, ..p };
+        let show = l.labels && p.width(c) <= 0.45 * (w - 2.0 * l.pad_x);
+        let bw = Pill { show, pad: if show { p.pad } else { (12.0, 12.0) }, ..p }.width(c);
+        (name, go, bw, show)
+    });
     if !l.compact {
-        let p = Pill { label: tr!("Refresh"), icon: Some("refresh"), isz: 22.0, pad: if l.labels { (14.0, 18.0) } else { (12.0, 12.0) }, show: l.labels, bold: false };
+        let mut p = Pill { label: tr!("Refresh"), icon: Some("refresh"), isz: 22.0, pad: if l.labels { (14.0, 18.0) } else { (12.0, 12.0) }, show: l.labels, bold: false };
+        // its icon alone where the page's title would be cut off beside its label
+        let rest = right - hx - back.as_ref().map_or(0.0, |b| b.2 + gap) - pager.as_ref().map_or(0.0, |_| 150.0);
+        if l.labels && tw > rest - p.width(c) - gap {
+            (p.pad, p.show) = ((12.0, 12.0), false);
+        }
         let rw = p.width(c);
         p.draw(c, right - rw, by, l.pill, false, &act(Ui::refresh));
         right -= rw + gap;
     }
     if let Some(p) = pager {
-        right -= p.small(c, right, y + (hh - 48.0) / 2.0, &ui.page) + gap;
+        // (its number goes before the title is cut off)
+        let least = c.m(shown, &font_at(&f, "13px"), T { caps, ls, ..T::default() }).0;
+        let number = least <= right - hx - back.as_ref().map_or(0.0, |b| b.2 + gap) - p.small_w(c, true) - gap;
+        right -= p.small(c, right, y + (hh - 48.0) / 2.0, &ui.page, number) + gap;
     }
-    if let Some((name, go)) = &back {
-        let pad = if l.labels { (12.0, 20.0) } else { (12.0, 12.0) };
-        let p = Pill { label: name, icon: Some("chevron_left"), isz: 24.0, pad, show: l.labels, bold: false };
-        let (bw, most) = (p.width(c), 0.45 * (w - 2.0 * l.pad_x));
-        if bw > most {
-            c.boxed((hx, by, most, l.pill), "999px", t.btnBg, t.btnSh, "");
-            c.icon("chevron_left", 24.0, hx + pad.0 + 12.0, by + l.pill / 2.0, t.ink);
-            let lh = c.m(name, t.rowFont, T::default()).1;
-            c.txt(name, t.rowFont, hx + pad.0 + 30.0, by + (l.pill - lh) / 2.0, t.ink, T { maxw: Some(most - (pad.0 + 24.0 + 6.0 + pad.1)), ..T::default() });
-            c.hit((hx, by, most, l.pill), go);
-        } else {
-            p.draw(c, hx, by, l.pill, false, go);
-        }
-        hx += bw.min(most) + gap;
+    if let Some((name, go, bw, show)) = &back {
+        Pill { label: name, icon: Some("chevron_left"), isz: 24.0, pad: if *show { (12.0, 20.0) } else { (12.0, 12.0) }, show: *show, bold: false }
+            .draw(c, hx, by, l.pill, false, go);
+        hx += bw + gap;
     }
-    let caps = Some((t.headVar, "none"));
-    let f = if l.compact { font_at(t.headFont, if l.labels { "22px" } else { "19px" }) } else { t.headFont.into() };
-    let ls = ls_em(t.headLs);
-    let shown = if title.is_empty() { " " } else { title };
-    let th = c.m(shown, &f, T { caps, ..T::default() }).1;
-    c.txt(title, &f, hx, y + (hh - th) / 2.0, t.ink, T { caps, ls, maxw: Some(right - hx), ..T::default() });
+    // a long title gets smaller before it is cut off
+    let mut size = css::font_px(&f);
+    while tw > right - hx && size > 12.0 {
+        size -= 1.0;
+        f = font_at(&f, &format!("{size}px"));
+        tw = c.m(shown, &f, T { caps, ls, ..T::default() }).0;
+    }
+    // (and takes two lines in the narrowest window)
+    let two = T { caps, ls, maxw: Some(right - hx), wrap: true, ..T::default() };
+    let fits = tw <= right - hx;
+    let tall = c.m(shown, &f, two).1;
+    if !fits && title.contains(' ') && tall <= hh - 8.0 {
+        c.txt(title, &f, hx, y + (hh - tall) / 2.0, t.ink, two);
+    } else {
+        let th = c.m(shown, &f, T { caps, ..T::default() }).1;
+        c.txt(title, &f, hx, y + (hh - th) / 2.0, t.ink, T { caps, ls, maxw: Some(right - hx), ..T::default() });
+    }
     if let (Some((dw, dh)), None, false) = (decoration_size(v, DecorationUse::AccentSmall, ornament(&ui.page)), &back, l.compact) {
-        let tw = c.m(shown, &f, T { caps, ls, ..T::default() }).0;
         if hx + tw + 16.0 + dw <= right {
             Paint::new(c.cr, v).decoration(DecorationUse::AccentSmall, ornament(&ui.page), hx + tw + 16.0, y + (hh - dh) / 2.0);
             #[cfg(test)]

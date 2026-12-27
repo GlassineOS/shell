@@ -65,6 +65,28 @@ impl Backend {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::finger::Finger;
+
+    /// (alone in its process: the language is the whole program's)
+    #[test]
+    #[ignore = "run by test/settings/test.sh languages, with the catalogues"]
+    fn chosen_on_its_page() {
+        let mut f = Finger::at("language");
+        assert!(f.sees("Apps only") && !f.offers("Restart"));
+        f.does("Deutsch");
+        assert!(f.offers("Sprache") && f.offers("Neu starten") && !f.sees("Language"), "{:?}", f.texts);
+        f.does("Formate").does("English (UK)");
+        assert_eq!((f.ui.be.language.code.as_str(), f.ui.be.language.formats.as_str()), ("de", "en-GB"));
+        f.ui.go("time");
+        assert!(f.sees("Zeitzone") && f.sees("Europa / Berlin"));
+        // a language the desktop isn't translated into, and back
+        f.ui.go("language");
+        f.does("Français");
+        assert!(f.offers("Language"));
+        f.does("English (UK)");
+        assert_eq!((f.ui.be.language.code.as_str(), f.ui.be.language.formats.as_str()), ("en-GB", ""));
+        assert!(f.offers("Restart"));
+    }
 
     #[test]
     fn what_the_file_says() {

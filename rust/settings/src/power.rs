@@ -10,7 +10,7 @@ pub const CONF: Conf = Conf::new("/etc/glassine/power.conf", "");
 const HIBERNATE_AFTER: i32 = 4320;
 
 #[derive(Clone, Debug, Default)]
-pub struct Battery { pub pct: i32, pub status: String, /** "94 %" */ pub health: String, pub at: String }
+pub struct Battery { pub pct: i32, /** the kernel's word: "Charging" */ pub raw: String, pub status: String, /** "94 %" */ pub health: String, pub at: String }
 
 #[derive(Clone, Debug)]
 pub struct Power {
@@ -69,8 +69,7 @@ fn hibernates(helper: &str, deploy: &str) -> bool {
     }
 }
 
-/// the kernel's word for what the battery does, as a person reads it (tools.rs reads it too, in
-/// its own process, which stays English)
+/// the kernel's word for what the battery does, as a person reads it
 fn state(s: &str) -> String {
     match s {
         "" | "Unknown" => tr!("Unknown"),
@@ -97,7 +96,7 @@ fn battery() -> Option<Battery> {
     }
     let (full, new) = (n(["charge_full", "energy_full"]), n(["charge_full_design", "energy_full_design"]));
     let health = if full != 0.0 && new != 0.0 { format!("{} %", (full * 100.0 / new).round_ties_even()) } else { String::new() };
-    Some(Battery { pct: read(p.join("capacity")).parse().unwrap_or(-1), status, health, at: hhmm() })
+    Some(Battery { pct: read(p.join("capacity")).parse().unwrap_or(-1), raw, status, health, at: hhmm() })
 }
 
 impl Power {
@@ -106,7 +105,7 @@ impl Power {
         let hib = std::env::var("GLASSINE_DEMO_HIB").unwrap_or_default();
         Power {
             sleep: 5, wifi_off: 15, hibernates: hib != "off", hibernate: minutes(if hib == "off" { "" } else { &hib }), mode: "balanced".into(), has_mode: true,
-            battery: Some(Battery { pct: 69, status: format!("{} · {}", tr!("Discharging"), tr!("about {n} h left", n = 11)), health: "94 %".into(), at: "20:11".into() }), ..Power::default()
+            battery: Some(Battery { pct: 69, raw: "Discharging".into(), status: format!("{} · {}", tr!("Discharging"), tr!("about {n} h left", n = 11)), health: "94 %".into(), at: "20:11".into() }), ..Power::default()
         }
     }
 

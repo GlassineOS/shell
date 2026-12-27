@@ -3,6 +3,7 @@
 //! session bus. Settings makes no network request of its own: it shows what the service says and
 //! passes on what the person types. The service answers changes only to this program itself, and a
 //! flow only to the connection that began it.
+pub mod service;
 mod demo;
 mod entry;
 mod preset;
@@ -146,7 +147,7 @@ fn lacks(method: &str) -> Fault { Fault { kind: "method", words: tr!("The calend
 
 fn fault(e: glib::Error, method: &str) -> Fault {
     let name = gio::DBusError::remote_error(&e).map(String::from).unwrap_or_default();
-    let said = bus::msg(e.clone());
+    let said = service::said(&bus::msg(e.clone()));
     let say = |kind, words: &str| Fault { kind, words: words.into() };
     match name.strip_prefix("org.freedesktop.DBus.Error.").unwrap_or("") {
         "ServiceUnknown" | "NameHasNoOwner" => return say("missing", tr(MISSING)),
@@ -747,7 +748,7 @@ impl Ui {
         let typed = if again { "acc-password" } else { "acc-address" };
         let page = match s.state.as_str() {
             "address" => {
-                a.err = (!s.words.is_empty()).then(|| (At::Addr, s.words.clone()));
+                a.err = (!s.words.is_empty()).then(|| (At::Addr, service::said(&s.words)));
                 typed
             }
             "finding" => "acc-finding",
@@ -761,7 +762,7 @@ impl Ui {
             }
             "password" => {
                 if a.submitted && !s.words.is_empty() {
-                    (a.err, a.submitted) = (Some((At::Pw, s.words.clone())), false);
+                    (a.err, a.submitted) = (Some((At::Pw, service::said(&s.words))), false);
                     a.pw.clear();
                 } else if a.other && !again && !a.user.trim().is_empty() && !a.pw.is_empty() && !a.submitted && prev != "password" {
                     // typed with the address already

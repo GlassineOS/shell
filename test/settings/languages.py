@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
 """languages.py PROGRAM TOPIC[,TOPIC...]: (specs/028-languages) the pages' states (pages.py) in the test
-language, in which every translated text stands between ⟦ and ⟧: what is not between them is a name (NAMES),
-or is reported. Then in German: no text may be cut off that is not cut in English.
+language at three window sizes, in which every translated text stands between ⟦ and ⟧: what is not between them is a name (NAMES),
+or is reported. Then in German at every size: no text may be cut off that is not cut in English.
 SHARD=I/N does every Nth state only."""
 import json
 import os
@@ -49,11 +49,12 @@ for st in list(chosen)[i::n]:
         for t, _ in texts("zz_ZZ.UTF-8", st, z):
             if bare(t):
                 miss.setdefault(t, st)
+    for z in SIZES:
         en, de = (sorted(t for t, c in texts(l, st, z) if c) for l in ("en_GB.UTF-8", "de_DE.UTF-8"))
         if len(de) > len(en):
             for t in de:
                 if t not in en:
-                    cut.setdefault(t, "%s %s" % (st, z[1]))
+                    cut.setdefault(t, "%s %s" % (st, " ".join(z)))
 for t, st in miss.items():
     print("FAIL not translated: %r (%s)" % (t, st))
 for t, st in cut.items():

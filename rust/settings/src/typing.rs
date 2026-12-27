@@ -524,6 +524,9 @@ mod tests {
         let n = conf.lines().filter(|l| l.starts_with("## ")).count();
         assert!(n >= 15);
         assert_eq!(shortcuts(conf).len(), n);
+        // each in every language
+        let missing: Vec<_> = shortcuts(conf).into_iter().map(|s| s.1).filter(|w| !KEY_WORDS.contains(&w.as_str())).collect();
+        assert_eq!(missing, Vec::<String>::new());
     }
 
     #[test]

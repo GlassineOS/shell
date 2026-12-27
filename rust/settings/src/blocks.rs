@@ -804,13 +804,22 @@ impl Pager {
         c.txt(&s, c.t.pageFont, x + w / 2.0, by + (48.0 - sh) / 2.0, c.t.ink, centred());
     }
 
-    /// in the compact header, its right edge at `right`: the width it takes
-    pub fn small(&self, c: &mut Ctx, right: f64, by: f64, page: &str) -> f64 {
-        let f = "500 13px 'IBM Plex Mono',monospace";
+    /// the width `small` takes
+    pub fn small_w(&self, c: &Ctx, number: bool) -> f64 {
+        if number { 104.0 + c.m(&format!("{}/{}", self.n + 1, self.of), Self::SMALL, T::default()).0 } else { 100.0 }
+    }
+    const SMALL: &str = "500 13px 'IBM Plex Mono',monospace";
+    /// in the compact header, its right edge at `right`, with the page's number or the arrows alone:
+    /// the width it takes
+    pub fn small(&self, c: &mut Ctx, right: f64, by: f64, page: &str, number: bool) -> f64 {
+        let f = Self::SMALL;
         let s = format!("{}/{}", self.n + 1, self.of);
-        let (tw, th) = c.m(&s, f, T::default());
-        let total = 48.0 + 4.0 + tw + 4.0 + 48.0;
+        let th = c.m(&s, f, T::default()).1;
+        let total = self.small_w(c, number);
         self.arrows(c, right - total, right - 48.0, by, page);
+        if !number {
+            return total;
+        }
         c.txt(&s, f, right - total + 48.0 + 4.0, by + (48.0 - th) / 2.0, c.t.ink, T::default());
         total
     }

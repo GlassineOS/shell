@@ -131,7 +131,7 @@ def write(path, head, words, notes, found):
 
 
 def holes(s):
-    return sorted(re.findall(r"\{\w+\}", s)), re.findall(r"%[-+ 0#]*[\d.*]*l*[a-zA-Z%]", s)
+    return sorted(re.findall(r"\{\w+\}", s)), re.findall(r"%[-+0#]*[\d.*]*l*[a-zA-Z%]", s)
 
 
 def compile_(to, words):

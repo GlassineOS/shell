@@ -313,10 +313,12 @@ impl Pen<'_> {
     }
 
     fn software(&mut self, x: f64, y: f64, w: f64) {
-        let (k, a, cw) = (self.k, self.a, (w - 12.0) / 2.0);
+        // (one below the other on a narrow screen)
+        let cols = if w < 560.0 { 1 } else { 2 };
+        let (k, a, cw) = (self.k, self.a, (w - 12.0 * (cols - 1) as f64) / cols as f64);
         let (pf, sf, af, caps) = (self.f(k.packF), self.f(k.sub), self.f(k.appsF), Some((k.packVar, "none")));
         for (i, p) in a.packs.iter().enumerate() {
-            let (cx, cy) = (x + (i % 2) as f64 * (cw + 12.0), y + (i / 2) as f64 * 112.0);
+            let (cx, cy) = (x + (i % cols) as f64 * (cw + 12.0), y + (i / cols) as f64 * 112.0);
             let on = a.s.chosen.contains(&p.id);
             let (name, desc) = (given(&p.name), given(&p.desc));
             self.boxed((cx, cy, cw, 100.0), k.cardR, if on { k.cardOnBg } else { k.paper }, if on { k.cardOnSh } else { k.cardFlat });
@@ -350,7 +352,7 @@ impl Pen<'_> {
             let id = p.id.clone();
             self.hit((cx, cy, cw, 100.0), act(move |a| a.toggle_pack(&id)));
         }
-        let y = y + a.packs.len().div_ceil(2) as f64 * 112.0 + 4.0;
+        let y = y + a.packs.len().div_ceil(cols) as f64 * 112.0 + 4.0;
         self.txt(tr!("Packs install after setup and can be added or removed any time in Software. Containers start only when you use them, so they don’t cost battery while the tablet sleeps."), &sf, x, y, k.soft, wrap(w));
     }
 

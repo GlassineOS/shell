@@ -15,21 +15,21 @@ const ALL: [(&str, &str); 13] = [
 
 /// what a swipe can do: id, name, what that is ("#": a group's head)
 pub const ACTIONS: [[&str; 3]; 22] = [
-    ["nothing", "Nothing", "The swipe is ignored"], ["refresh", "Full refresh", "Flashes the panel to clear ghosting"],
-    ["#", "Screens", ""],
-    ["screen-next", "Next screen", "Shows the screen to the right"], ["screen-prev", "Previous screen", "Shows the screen to the left"],
-    ["move-next", "Window to next screen", "Moves the window under your fingers and follows it"],
-    ["move-prev", "Window to previous screen", "Moves the window under your fingers and follows it"], ["overview", "Overview", "Opens the screen switcher"],
-    ["#", "Window", ""],
-    ["minimize", "Minimize window", "Hides it until you reopen it. An immersive window leaves immersive first"],
-    ["fullscreen", "Immersive", "The window covers the whole screen, the top bar too"],
-    ["unfullscreen", "Leave immersive", "Brings the top bar and the other windows of the screen back"],
-    ["show-bar", "Show bar", "The top bar over an immersive app for a few seconds"], ["swap", "Swap tiled windows", "Trades places with its neighbour"],
-    ["close", "Close app", "Closes the window under your fingers"],
-    ["#", "Keys", ""],
-    ["page-up", "Page up", "Scrolls the window under your fingers up a page"], ["page-down", "Page down", "Scrolls the window under your fingers down a page"],
-    ["#", "Open", ""],
-    ["home", "Home", "Shows or hides Home"], ["quick", "Quick settings", "The quick settings popup"], ["notices", "Notifications", "Your notices"],
+    ["nothing", m!("Nothing"), m!("The swipe is ignored")], ["refresh", m!("Full refresh"), m!("Flashes the panel to clear ghosting")],
+    ["#", m!("Screens"), ""],
+    ["screen-next", m!("Next screen"), m!("Shows the screen to the right")], ["screen-prev", m!("Previous screen"), m!("Shows the screen to the left")],
+    ["move-next", m!("Window to next screen"), m!("Moves the window under your fingers and follows it")],
+    ["move-prev", m!("Window to previous screen"), m!("Moves the window under your fingers and follows it")], ["overview", m!("Overview"), m!("Opens the screen switcher")],
+    ["#", m!("Window"), ""],
+    ["minimize", m!("Minimize window"), m!("Hides it until you reopen it. An immersive window leaves immersive first")],
+    ["fullscreen", m!("Immersive"), m!("The window covers the whole screen, the top bar too")],
+    ["unfullscreen", m!("Leave immersive"), m!("Brings the top bar and the other windows of the screen back")],
+    ["show-bar", m!("Show bar"), m!("The top bar over an immersive app for a few seconds")], ["swap", m!("Swap tiled windows"), m!("Trades places with its neighbour")],
+    ["close", m!("Close app"), m!("Closes the window under your fingers")],
+    ["#", m!("Keys"), ""],
+    ["page-up", m!("Page up"), m!("Scrolls the window under your fingers up a page")], ["page-down", m!("Page down"), m!("Scrolls the window under your fingers down a page")],
+    ["#", m!("Open"), ""],
+    ["home", m!("Home"), m!("Shows or hides Home")], ["quick", m!("Quick settings"), m!("The quick settings popup")], ["notices", m!("Notifications"), m!("Your notices")],
 ];
 
 /// a two-finger tap can also be a right click

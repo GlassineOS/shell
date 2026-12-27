@@ -321,10 +321,13 @@ impl Pen<'_> {
         };
         let (bh, sh) = (self.size("GlassineOS", k.brand, T { caps, ..T::default() }).1, self.size(sub, k.hsub, T::default()).1);
         let ty = (h - bh - 1.0 - sh) / 2.0;
-        self.txt("GlassineOS", k.brand, 72.0, ty, k.brandC, T { caps, ls: ls_em(k.brandLs), ..T::default() });
-        self.txt(sub, k.hsub, 72.0, ty + bh + 1.0, k.headFg, T::default());
         let (right, cy) = (w - 24.0, h / 2.0);
+        let brand = |p: &mut Self| {
+            p.txt("GlassineOS", k.brand, 72.0, ty, k.brandC, T { caps, ls: ls_em(k.brandLs), ..T::default() });
+            p.txt(sub, k.hsub, 72.0, ty + bh + 1.0, k.headFg, T::default());
+        };
         let Some(at) = a.at() else {
+            brand(self);
             let b = a.battery();
             if !b.is_empty() {
                 let bw = self.size(&b, k.mono, T::default()).0;
@@ -336,6 +339,11 @@ impl Pen<'_> {
         let nums = &k.nums[..a.steps.len().min(k.nums.len())];
         let ws: Vec<f64> = nums.iter().map(|n| (self.size(n, k.stepFont, T::default()).0 + 8.0).max(px(k.stepW))).collect();
         let mut x = right - ws.iter().sum::<f64>() - 6.0 * 7.0;
+        // the steps' numbers go before the words, where both don't fit
+        let bw = self.size("GlassineOS", k.brand, T { caps, ls: ls_em(k.brandLs), ..T::default() }).0.max(self.size(sub, k.hsub, T::default()).0);
+        if 72.0 + bw + 12.0 <= x {
+            brand(self);
+        }
         for (i, (n, nw)) in nums.iter().zip(ws).enumerate() {
             let st = if i == at { &k.stepOn } else if i < at { &k.stepDone } else { &k.stepTodo };
             self.boxed((x, cy - 16.0, nw, 32.0), k.stepR, if st.bg == "transparent" { k.headBg } else { st.bg }, st.sh);

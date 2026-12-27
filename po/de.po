@@ -31,11 +31,11 @@ msgstr "Ein Reddit-Leser, auf E-Ink abgestimmt"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "Editors, debuggers and version control"
-msgstr "Editoren, Debugger und Versionsverwaltung"
+msgstr "Editoren, Debugger, Versionen"
 
 #: rootfs/usr/share/glassine/setup/packs.conf
 msgid "Chess · Sudoku · Solitaire · Crosswords"
-msgstr "Schach · Sudoku · Solitär · Kreuzworträtsel"
+msgstr "Schach · Sudoku · Solitär · Rätsel"
 
 #: rust/agents/src/bin/glassine-nm-agent.rs
 msgid "{network} needs your login"
@@ -100,6 +100,398 @@ msgstr "Systemupdate"
 #: rust/agents/src/bin/glassine-update-notice.rs
 msgid "Open Settings"
 msgstr "Einstellungen öffnen"
+
+#: rust/settings/src/accounts.rs
+msgid "The calendar and contacts service isn’t running, so accounts can’t be shown or changed here."
+msgstr "Der Dienst für Kalender und Kontakte läuft nicht. Konten lassen sich hier weder zeigen noch ändern."
+
+#: rust/settings/src/accounts.rs
+msgid "events"
+msgstr "Termine"
+
+#: rust/settings/src/accounts.rs
+msgid "to-dos"
+msgstr "Aufgaben"
+
+#: rust/settings/src/accounts.rs
+msgid "notes"
+msgstr "Notizen"
+
+#: rust/settings/src/accounts.rs
+msgid "contacts"
+msgstr "Kontakte"
+
+#: rust/settings/src/accounts.rs
+msgid "The calendar and contacts service on this system can’t do this (it has no {method})."
+msgstr "Der Dienst für Kalender und Kontakte auf diesem System kann das nicht (ihm fehlt {method})."
+
+#: rust/settings/src/accounts.rs
+msgid "The calendar and contacts service didn’t answer."
+msgstr "Der Dienst für Kalender und Kontakte hat nicht geantwortet."
+
+#: rust/settings/src/accounts.rs
+msgid "The calendar and contacts service only answers Settings itself."
+msgstr "Der Dienst für Kalender und Kontakte antwortet nur den Einstellungen selbst."
+
+#: rust/settings/src/accounts.rs
+msgid "That didn’t work."
+msgstr "Das hat nicht geklappt."
+
+#: rust/settings/src/accounts.rs
+msgid "{first} and {last}"
+msgstr "{first} und {last}"
+
+#: rust/settings/src/accounts.rs
+msgid "The calendar and contacts service gave an answer Settings can’t read ({error})."
+msgstr "Die Antwort des Dienstes für Kalender und Kontakte ist nicht lesbar ({error})."
+
+#: rust/settings/src/accounts.rs rust/settings/src/pages/accounts.rs
+msgid "On this device"
+msgstr "Auf diesem Gerät"
+
+#: rust/settings/src/accounts.rs
+msgid "{name} holds {n} entry."
+msgstr "{name} enthält {n} Eintrag."
+
+#: rust/settings/src/accounts.rs
+msgid "{name} holds {n} entries."
+msgstr "{name} enthält {n} Einträge."
+
+#: rust/settings/src/accounts.rs
+msgid "{name} may hold entries."
+msgstr "{name} kann Einträge enthalten."
+
+#: rust/settings/src/accounts.rs
+msgid "Stop syncing {name}?"
+msgstr "{name} nicht mehr abgleichen?"
+
+#: rust/settings/src/accounts.rs
+msgid "Keep a copy, and they stay on this device as an address book of their own."
+msgstr "Mit einer Kopie bleiben sie als eigenes Adressbuch auf diesem Gerät."
+
+#: rust/settings/src/accounts.rs
+msgid "Keep a copy, and they stay on this device as a calendar of their own."
+msgstr "Mit einer Kopie bleiben sie als eigener Kalender auf diesem Gerät."
+
+#: rust/settings/src/accounts.rs
+msgid "{name} on {host} is not changed."
+msgstr "{name} auf {host} bleibt unverändert."
+
+#: rust/settings/src/accounts.rs
+msgid "{name} on the server is not changed."
+msgstr "{name} auf dem Server bleibt unverändert."
+
+#: rust/settings/src/accounts.rs
+msgid "Remove this account?"
+msgstr "Dieses Konto entfernen?"
+
+#: rust/settings/src/accounts.rs
+msgid "Its calendars and address books stop syncing. Keep a copy, and their entries stay on this device."
+msgstr "Seine Kalender und Adressbücher werden nicht mehr abgeglichen. Mit einer Kopie bleiben die Einträge auf diesem Gerät."
+
+#: rust/settings/src/accounts.rs
+msgid "Nothing on {host} is changed."
+msgstr "Auf {host} ändert sich nichts."
+
+#: rust/settings/src/accounts.rs
+msgid "Nothing on the server is changed."
+msgstr "Auf dem Server ändert sich nichts."
+
+#: rust/settings/src/accounts.rs
+msgid "{n} change hasn’t reached the server yet"
+msgstr "{n} Änderung ist noch nicht auf dem Server"
+
+#: rust/settings/src/accounts.rs
+msgid "{n} changes haven’t reached the server yet"
+msgstr "{n} Änderungen sind noch nicht auf dem Server"
+
+#: rust/settings/src/accounts.rs
+msgid "They stay only in the copy on this device."
+msgstr "Sie bleiben nur in der Kopie auf diesem Gerät."
+
+#: rust/settings/src/accounts.rs
+msgid "Choose"
+msgstr "Auswählen"
+
+#: rust/settings/src/accounts.rs
+msgid "Calendar and contacts files"
+msgstr "Kalender- und Kontaktdateien"
+
+#: rust/settings/src/accounts.rs rust/settings/src/pages/accounts.rs
+msgid "Import a file"
+msgstr "Datei importieren"
+
+#: rust/settings/src/accounts.rs
+msgid "That account was removed."
+msgstr "Dieses Konto wurde entfernt."
+
+#: rust/settings/src/accounts.rs
+msgid "This account is already on this device."
+msgstr "Dieses Konto ist schon auf diesem Gerät."
+
+#: rust/settings/src/accounts.rs
+msgid "Its calendars and address books stay on this device."
+msgstr "Seine Kalender und Adressbücher bleiben auf diesem Gerät."
+
+#: rust/settings/src/accounts.rs
+msgid "{name} was removed."
+msgstr "{name} wurde entfernt."
+
+#: rust/settings/src/accounts/entry.rs rust/settings/src/packages.rs
+msgid "today at %H:%M"
+msgstr "heute um %H:%M"
+
+#: rust/settings/src/accounts/entry.rs rust/settings/src/packages.rs
+msgid "on %-d %b at %H:%M"
+msgstr "am %-d. %b um %H:%M"
+
+#: rust/settings/src/accounts/entry.rs
+msgid "%a %-d %b %Y"
+msgstr "%a, %-d. %b %Y"
+
+#: rust/settings/src/accounts/entry.rs
+msgid "%a %-d %b %Y · %H:%M"
+msgstr "%a, %-d. %b %Y · %H:%M"
+
+#: rust/settings/src/accounts/entry.rs rust/settings/src/pages/accounts.rs
+msgid "(no title)"
+msgstr "(ohne Titel)"
+
+#: rust/settings/src/accounts/entry.rs
+msgid "Due {when}"
+msgstr "Fällig {when}"
+
+#: rust/settings/src/accounts/entry.rs
+msgid "Place"
+msgstr "Ort"
+
+#: rust/settings/src/accounts/entry.rs
+msgid "Organisation"
+msgstr "Organisation"
+
+#: rust/settings/src/accounts/entry.rs
+msgid "Email"
+msgstr "E-Mail"
+
+#: rust/settings/src/accounts/entry.rs rust/settings/src/bt.rs
+msgid "Phone"
+msgstr "Telefon"
+
+#: rust/settings/src/accounts/entry.rs
+msgid "Notes"
+msgstr "Notizen"
+
+#: rust/settings/src/accounts/service.rs
+msgid "Synced just now"
+msgstr "Gerade eben abgeglichen"
+
+#: rust/settings/src/accounts/service.rs
+msgid "Synced {n} minute ago"
+msgstr "Vor {n} Minute abgeglichen"
+
+#: rust/settings/src/accounts/service.rs
+msgid "Synced {n} minutes ago"
+msgstr "Vor {n} Minuten abgeglichen"
+
+#: rust/settings/src/accounts/service.rs
+msgid "Synced {n} hour ago"
+msgstr "Vor {n} Stunde abgeglichen"
+
+#: rust/settings/src/accounts/service.rs
+msgid "Synced {n} hours ago"
+msgstr "Vor {n} Stunden abgeglichen"
+
+#: rust/settings/src/accounts/service.rs
+msgid "Synced {n} day ago"
+msgstr "Vor {n} Tag abgeglichen"
+
+#: rust/settings/src/accounts/service.rs
+msgid "Synced {n} days ago"
+msgstr "Vor {n} Tagen abgeglichen"
+
+#: rust/settings/src/accounts/service.rs
+msgid "Syncing…"
+msgstr "Wird abgeglichen …"
+
+#: rust/settings/src/accounts/service.rs
+msgid "Syncing… {done} of {total}"
+msgstr "Wird abgeglichen … {done} von {total}"
+
+#: rust/settings/src/accounts/service.rs rust/settings/src/pages/accounts.rs
+msgid "Not synced yet"
+msgstr "Noch nicht abgeglichen"
+
+#: rust/settings/src/accounts/service.rs rust/settings/src/pages/accounts.rs
+msgid "Sign in again"
+msgstr "Neu anmelden"
+
+#: rust/settings/src/accounts/service.rs
+msgid "The server's certificate changed"
+msgstr "Das Zertifikat des Servers hat sich geändert"
+
+#: rust/settings/src/accounts/service.rs
+msgid "Paused"
+msgstr "Pausiert"
+
+#: rust/settings/src/accounts/service.rs
+msgid "Offline: nothing waiting"
+msgstr "Offline: nichts wartet"
+
+#: rust/settings/src/accounts/service.rs
+msgid "Offline: {n} change waiting"
+msgstr "Offline: {n} Änderung wartet"
+
+#: rust/settings/src/accounts/service.rs
+msgid "Offline: {n} changes waiting"
+msgstr "Offline: {n} Änderungen warten"
+
+#: rust/settings/src/accounts/service.rs
+msgid "Can't reach {host}. Trying again later."
+msgstr "{host} ist nicht erreichbar. Neuer Versuch später."
+
+#: rust/settings/src/accounts/service.rs
+msgid "Syncing with {host} didn't work. Trying again later."
+msgstr "Der Abgleich mit {host} hat nicht geklappt. Neuer Versuch später."
+
+#: rust/settings/src/accounts/service.rs
+msgid "{n} entry was changed in two places"
+msgstr "{n} Eintrag wurde an zwei Orten geändert"
+
+#: rust/settings/src/accounts/service.rs
+msgid "{n} entries were changed in two places"
+msgstr "{n} Einträge wurden an zwei Orten geändert"
+
+#: rust/settings/src/accounts/service.rs
+msgid "{n} entry wasn't accepted: {why}"
+msgstr "{n} Eintrag nicht angenommen: {why}"
+
+#: rust/settings/src/accounts/service.rs
+msgid "{n} entries weren't accepted: {why}"
+msgstr "{n} Einträge nicht angenommen: {why}"
+
+#: rust/settings/src/accounts/service.rs
+msgid "too large"
+msgstr "zu groß"
+
+#: rust/settings/src/accounts/service.rs
+msgid "the server's storage is full"
+msgstr "der Speicher des Servers ist voll"
+
+#: rust/settings/src/accounts/service.rs
+msgid "this calendar doesn't take this kind of entry"
+msgstr "dieser Kalender nimmt diese Art von Eintrag nicht auf"
+
+#: rust/settings/src/accounts/service.rs
+msgid "the server says they aren't valid"
+msgstr "laut Server ungültig"
+
+#: rust/settings/src/accounts/service.rs
+msgid "the server refused them"
+msgstr "vom Server abgelehnt"
+
+#: rust/settings/src/accounts/service.rs
+msgid "for several reasons"
+msgstr "aus mehreren Gründen"
+
+#: rust/settings/src/accounts/service.rs
+msgid "This server doesn't keep app data, such as handwriting, so other devices syncing with it won't get it."
+msgstr "Dieser Server speichert keine App-Daten wie Handschrift. Andere Geräte erhalten sie über ihn nicht."
+
+#: rust/settings/src/accounts/service.rs
+msgid "A calendar or address book was removed on the server; its entries stay on this device."
+msgstr "Ein Kalender oder Adressbuch wurde auf dem Server entfernt, seine Einträge bleiben auf diesem Gerät."
+
+#: rust/settings/src/accounts/service.rs
+msgid "This address isn't encrypted (http). Only https addresses can be used."
+msgstr "Diese Adresse ist nicht verschlüsselt (http). Nur https-Adressen sind möglich."
+
+#: rust/settings/src/accounts/service.rs
+msgid "That isn't an address. Type the server's address, such as example.org."
+msgstr "Das ist keine Adresse. Gib die Adresse des Servers ein, etwa example.org."
+
+#: rust/settings/src/accounts/service.rs
+msgid "Type the user name and the password."
+msgstr "Gib Benutzername und Passwort ein."
+
+#: rust/settings/src/accounts/service.rs
+msgid "Turn on at least one calendar or address book."
+msgstr "Schalte mindestens einen Kalender oder ein Adressbuch ein."
+
+#: rust/settings/src/accounts/service.rs
+msgid "The account couldn't be added: {why}."
+msgstr "Das Konto konnte nicht hinzugefügt werden: {why}."
+
+#: rust/settings/src/accounts/service.rs
+msgid "Can't reach {host}."
+msgstr "{host} ist nicht erreichbar."
+
+#: rust/settings/src/accounts/service.rs
+msgid "No calendar or contacts service was found at this address. Type the service's full address."
+msgstr "Unter dieser Adresse gibt es keinen Dienst für Kalender oder Kontakte. Gib die vollständige Adresse des Dienstes ein."
+
+#: rust/settings/src/accounts/service.rs
+msgid "Something went wrong: {why}."
+msgstr "Etwas ist schiefgegangen: {why}."
+
+#: rust/settings/src/accounts/service.rs
+msgid "An app password is better than your main password, where your provider offers one."
+msgstr "Ein App-Passwort ist besser als dein Hauptpasswort, falls dein Anbieter es anbietet."
+
+#: rust/settings/src/accounts/service.rs
+msgid "This doesn't look like a Nextcloud server. Choose “Other server” for other servers."
+msgstr "Das sieht nicht nach einem Nextcloud-Server aus. Wähle für andere Server „Anderer Server“."
+
+#: rust/settings/src/accounts/service.rs
+msgid "Nobody signed in within 20 minutes."
+msgstr "Innerhalb von 20 Minuten hat sich niemand angemeldet."
+
+#: rust/settings/src/accounts/service.rs
+msgid "The server refused the app password it gave."
+msgstr "Der Server hat sein eigenes App-Passwort abgelehnt."
+
+#: rust/settings/src/accounts/service.rs
+msgid "The server refused the sign-in. Check the user name and the password."
+msgstr "Der Server hat die Anmeldung abgelehnt. Prüfe Benutzername und Passwort."
+
+#: rust/settings/src/accounts/service.rs
+msgid "This account is already there."
+msgstr "Dieses Konto ist schon da."
+
+#: rust/settings/src/accounts/service.rs
+msgid "This account has no calendars or address books."
+msgstr "Dieses Konto hat keine Kalender oder Adressbücher."
+
+#: rust/settings/src/accounts/service.rs
+msgid "There's no such account."
+msgstr "Dieses Konto gibt es nicht."
+
+#: rust/settings/src/accounts/service.rs
+msgid "The name can't be empty."
+msgstr "Der Name darf nicht leer sein."
+
+#: rust/settings/src/accounts/service.rs
+msgid "That collection doesn't take this kind of entry."
+msgstr "Diese Sammlung nimmt diese Art von Eintrag nicht auf."
+
+#: rust/settings/src/accounts/service.rs
+msgid "That version isn't kept any more."
+msgstr "Diese Version ist nicht mehr vorhanden."
+
+#: rust/settings/src/accounts/service.rs
+msgid "The file holds no entries."
+msgstr "Die Datei enthält keine Einträge."
+
+#: rust/settings/src/accounts/service.rs
+msgid "The file can't be read: {why}."
+msgstr "Die Datei ist nicht lesbar: {why}."
+
+#: rust/settings/src/accounts/service.rs
+msgid "The file isn't an iCalendar or vCard file (not UTF-8 text)."
+msgstr "Die Datei ist keine iCalendar- oder vCard-Datei (kein UTF-8-Text)."
+
+#: rust/settings/src/accounts/service.rs
+msgid "The file isn't an iCalendar or vCard file ({why})."
+msgstr "Die Datei ist keine iCalendar- oder vCard-Datei ({why})."
 
 #: rust/settings/src/apps.rs rust/settings/src/backend.rs rust/settings/src/bt.rs
 msgid "Could not change the setting"
@@ -181,15 +573,15 @@ msgstr "Aufrecht"
 
 #: rust/settings/src/blocks.rs src/glassine-shell.c
 msgid "Turned right"
-msgstr "Nach rechts gedreht"
+msgstr "Rechts"
 
 #: rust/settings/src/blocks.rs src/glassine-shell.c
 msgid "Upside down"
-msgstr "Auf dem Kopf"
+msgstr "Kopfüber"
 
 #: rust/settings/src/blocks.rs src/glassine-shell.c
 msgid "Turned left"
-msgstr "Nach links gedreht"
+msgstr "Links"
 
 #: rust/settings/src/blocks.rs
 msgid "Top at the top"
@@ -247,7 +639,7 @@ msgstr "Zum Verwenden antippen"
 msgid "Reset"
 msgstr "Zurücksetzen"
 
-#: rust/settings/src/bt.rs rust/settings/src/pages.rs rust/settings/src/setup.rs rust/settings/src/setup/steps.rs rust/settings/src/ui.rs
+#: rust/settings/src/bt.rs rust/settings/src/pages.rs rust/settings/src/pages/typing.rs rust/settings/src/setup.rs rust/settings/src/setup/steps.rs rust/settings/src/ui.rs
 msgid "Keyboard"
 msgstr "Tastatur"
 
@@ -274,10 +666,6 @@ msgstr "Kopfhörer"
 #: rust/settings/src/bt.rs rust/settings/src/sound.rs
 msgid "Speaker"
 msgstr "Lautsprecher"
-
-#: rust/settings/src/bt.rs
-msgid "Phone"
-msgstr "Telefon"
 
 #: rust/settings/src/bt.rs
 msgid "Computer"
@@ -307,7 +695,7 @@ msgstr "{name} vergessen?"
 msgid "The device is unpaired. Pair it again from Add device to use it."
 msgstr "Die Kopplung wird gelöst. Zum Verwenden unter „Gerät hinzufügen“ neu koppeln."
 
-#: rust/settings/src/bt.rs rust/settings/src/pages/appearance.rs rust/settings/src/ui.rs
+#: rust/settings/src/bt.rs rust/settings/src/pages/appearance.rs rust/settings/src/pages/typing.rs rust/settings/src/ui.rs
 msgid "Forget"
 msgstr "Vergessen"
 
@@ -441,7 +829,7 @@ msgstr "Einstellungen sind hier"
 
 #: rust/settings/src/display.rs
 msgid "Built-in panel"
-msgstr "Eingebauter Bildschirm"
+msgstr "Eingebaut"
 
 #: rust/settings/src/display.rs
 msgid "The font couldn’t be kept: {why}"
@@ -471,7 +859,7 @@ msgstr "Schrift"
 msgid "+{n} more"
 msgstr "+{n} weitere"
 
-#: rust/settings/src/draw.rs rust/settings/src/setup/draw.rs
+#: rust/settings/src/draw.rs rust/settings/src/pages/accounts.rs rust/settings/src/setup/draw.rs
 msgid "Back"
 msgstr "Zurück"
 
@@ -507,6 +895,162 @@ msgstr "kein Dokument"
 msgid "no folder"
 msgstr "kein Ordner"
 
+#: rust/settings/src/gestures.rs rust/settings/src/pages.rs
+msgid "Nothing"
+msgstr "Nichts"
+
+#: rust/settings/src/gestures.rs
+msgid "The swipe is ignored"
+msgstr "Das Wischen wird ignoriert"
+
+#: rust/settings/src/gestures.rs
+msgid "Full refresh"
+msgstr "Voll auffrischen"
+
+#: rust/settings/src/gestures.rs
+msgid "Flashes the panel to clear ghosting"
+msgstr "Lässt den Bildschirm aufblitzen und entfernt Geisterbilder"
+
+#: rust/settings/src/gestures.rs
+msgid "Screens"
+msgstr "Bildschirme"
+
+#: rust/settings/src/gestures.rs
+msgid "Next screen"
+msgstr "Nächster Bildschirm"
+
+#: rust/settings/src/gestures.rs
+msgid "Shows the screen to the right"
+msgstr "Zeigt den Bildschirm rechts"
+
+#: rust/settings/src/gestures.rs
+msgid "Previous screen"
+msgstr "Voriger Bildschirm"
+
+#: rust/settings/src/gestures.rs
+msgid "Shows the screen to the left"
+msgstr "Zeigt den Bildschirm links"
+
+#: rust/settings/src/gestures.rs
+msgid "Window to next screen"
+msgstr "Fenster zum nächsten Bildschirm"
+
+#: rust/settings/src/gestures.rs
+msgid "Moves the window under your fingers and follows it"
+msgstr "Verschiebt das Fenster unter deinen Fingern und folgt ihm"
+
+#: rust/settings/src/gestures.rs
+msgid "Window to previous screen"
+msgstr "Fenster zum vorigen Bildschirm"
+
+#: rust/settings/src/gestures.rs src/glassine-shell.c
+msgid "Overview"
+msgstr "Übersicht"
+
+#: rust/settings/src/gestures.rs
+msgid "Opens the screen switcher"
+msgstr "Öffnet die Bildschirmübersicht"
+
+#: rust/settings/src/gestures.rs rust/settings/src/pages/apps.rs
+msgid "Window"
+msgstr "Fenster"
+
+#: rust/settings/src/gestures.rs
+msgid "Minimize window"
+msgstr "Fenster minimieren"
+
+#: rust/settings/src/gestures.rs
+msgid "Hides it until you reopen it. An immersive window leaves immersive first"
+msgstr "Verbirgt es, bis du es wieder öffnest. Ein Vollbild wird zuerst verlassen"
+
+#: rust/settings/src/gestures.rs rust/settings/src/pages/apps.rs
+msgid "Immersive"
+msgstr "Vollbild"
+
+#: rust/settings/src/gestures.rs
+msgid "The window covers the whole screen, the top bar too"
+msgstr "Das Fenster füllt den ganzen Bildschirm, auch die Leiste"
+
+#: rust/settings/src/gestures.rs
+msgid "Leave immersive"
+msgstr "Vollbild verlassen"
+
+#: rust/settings/src/gestures.rs
+msgid "Brings the top bar and the other windows of the screen back"
+msgstr "Holt die Leiste und die anderen Fenster zurück"
+
+#: rust/settings/src/gestures.rs
+msgid "Show bar"
+msgstr "Leiste zeigen"
+
+#: rust/settings/src/gestures.rs
+msgid "The top bar over an immersive app for a few seconds"
+msgstr "Die Leiste für einige Sekunden über einem Vollbild"
+
+#: rust/settings/src/gestures.rs
+msgid "Swap tiled windows"
+msgstr "Kacheln tauschen"
+
+#: rust/settings/src/gestures.rs
+msgid "Trades places with its neighbour"
+msgstr "Tauscht den Platz mit dem Nachbarn"
+
+#: rust/settings/src/gestures.rs
+msgid "Close app"
+msgstr "App schließen"
+
+#: rust/settings/src/gestures.rs
+msgid "Closes the window under your fingers"
+msgstr "Schließt das Fenster unter deinen Fingern"
+
+#: rust/settings/src/gestures.rs
+msgid "Keys"
+msgstr "Tasten"
+
+#: rust/settings/src/gestures.rs
+msgid "Page up"
+msgstr "Seite nach oben"
+
+#: rust/settings/src/gestures.rs
+msgid "Scrolls the window under your fingers up a page"
+msgstr "Blättert im Fenster unter deinen Fingern eine Seite hoch"
+
+#: rust/settings/src/gestures.rs
+msgid "Page down"
+msgstr "Seite nach unten"
+
+#: rust/settings/src/gestures.rs
+msgid "Scrolls the window under your fingers down a page"
+msgstr "Blättert im Fenster unter deinen Fingern eine Seite runter"
+
+#: rust/settings/src/gestures.rs
+msgid "Open"
+msgstr "Öffnen"
+
+#: rust/settings/src/gestures.rs rust/settings/src/pages/apps.rs rust/settings/src/typing.rs
+msgid "Home"
+msgstr "Startseite"
+
+#: rust/settings/src/gestures.rs
+msgid "Shows or hides Home"
+msgstr "Zeigt oder verbirgt die Startseite"
+
+#: rust/settings/src/gestures.rs src/glassine-shell.c
+msgid "Quick settings"
+msgstr "Schnelleinstellungen"
+
+#: rust/settings/src/gestures.rs
+msgid "The quick settings popup"
+msgstr "Die Schnelleinstellungen"
+
+#: rust/settings/src/gestures.rs src/glassine-shell.c
+msgid "Notifications"
+msgstr "Mitteilungen"
+
+#: rust/settings/src/gestures.rs
+msgid "Your notices"
+msgstr "Deine Mitteilungen"
+
 #: rust/settings/src/gestures.rs
 msgid "Right click"
 msgstr "Rechtsklick"
@@ -519,7 +1063,7 @@ msgstr "Öffnet das Menü, das eine App beim Rechtsklick zeigt"
 msgid "The tap is ignored"
 msgstr "Das Tippen wird ignoriert"
 
-#: rust/settings/src/main.rs
+#: rust/settings/src/main.rs rust/settings/src/pages/packages.rs
 msgid "To change packages"
 msgstr "Um Pakete zu ändern"
 
@@ -535,7 +1079,263 @@ msgstr "Keine Verbindung zu {name}"
 msgid "Settings"
 msgstr "Einstellungen"
 
-#: rust/settings/src/pages.rs rust/settings/src/pages/apps.rs rust/settings/src/pages/language.rs rust/settings/src/ui.rs
+#: rust/settings/src/packages.rs
+msgid "{lang} for the keyboard"
+msgstr "{lang} für die Tastatur"
+
+#: rust/settings/src/packages.rs
+msgid "Remove {name}?"
+msgstr "{name} entfernen?"
+
+#: rust/settings/src/packages.rs
+msgid "{n} package removed"
+msgstr "{n} Paket wird entfernt"
+
+#: rust/settings/src/packages.rs
+msgid "{n} packages removed"
+msgstr "{n} Pakete werden entfernt"
+
+#: rust/settings/src/packages.rs
+msgid "Frees {size}"
+msgstr "Gibt {size} frei"
+
+#: rust/settings/src/packages.rs rust/settings/src/pages/accounts.rs rust/settings/src/pages/apps.rs rust/settings/src/pages/packages.rs rust/settings/src/pages/system.rs
+msgid "Remove"
+msgstr "Entfernen"
+
+#: rust/settings/src/packages.rs
+msgid "Remove {n} package"
+msgstr "{n} Paket entfernen"
+
+#: rust/settings/src/packages.rs
+msgid "Remove {n} packages"
+msgstr "{n} Pakete entfernen"
+
+#: rust/settings/src/packages.rs
+msgid "Removed {name}"
+msgstr "{name} entfernt"
+
+#: rust/settings/src/packages.rs
+msgid "Removed {name} ({n} package)"
+msgstr "{name} entfernt ({n} Paket)"
+
+#: rust/settings/src/packages.rs
+msgid "Removed {name} ({n} packages)"
+msgstr "{name} entfernt ({n} Pakete)"
+
+#: rust/settings/src/packages.rs
+msgid "Update {name}?"
+msgstr "{name} aktualisieren?"
+
+#: rust/settings/src/packages.rs rust/settings/src/pages/packages.rs
+msgid "Update"
+msgstr "Aktualisieren"
+
+#: rust/settings/src/packages.rs
+msgid "Updated {name}"
+msgstr "{name} aktualisiert"
+
+#: rust/settings/src/packages.rs
+msgid "Update 1 packages?"
+msgstr "1 Paket aktualisieren?"
+
+#: rust/settings/src/packages.rs rust/settings/src/pages/packages.rs
+msgid "Update all"
+msgstr "Alle aktualisieren"
+
+#: rust/settings/src/packages.rs
+msgid "Updated 1 packages"
+msgstr "1 Paket aktualisiert"
+
+#: rust/settings/src/packages.rs
+msgid "Update {n} package?"
+msgstr "{n} Paket aktualisieren?"
+
+#: rust/settings/src/packages.rs
+msgid "Update {n} packages?"
+msgstr "{n} Pakete aktualisieren?"
+
+#: rust/settings/src/packages.rs
+msgid "Updated {n} package"
+msgstr "{n} Paket aktualisiert"
+
+#: rust/settings/src/packages.rs
+msgid "Updated {n} packages"
+msgstr "{n} Pakete aktualisiert"
+
+#: rust/settings/src/packages.rs
+msgid "{n} upgraded"
+msgstr "{n} aktualisiert"
+
+#: rust/settings/src/packages.rs rust/settings/src/pages/packages.rs rust/settings/src/pages/typing.rs
+msgid "Download {size}"
+msgstr "{size} zu laden"
+
+#: rust/settings/src/packages.rs
+msgid "uses {size} more"
+msgstr "braucht {size} mehr"
+
+#: rust/settings/src/packages.rs
+msgid "{n} new package"
+msgstr "{n} neues Paket"
+
+#: rust/settings/src/packages.rs
+msgid "{n} new packages"
+msgstr "{n} neue Pakete"
+
+#: rust/settings/src/packages.rs
+msgid "Nothing to change"
+msgstr "Nichts zu ändern"
+
+#: rust/settings/src/packages.rs
+msgid "Download {download} · uses {used}"
+msgstr "{download} zu laden · braucht {used}"
+
+#: rust/settings/src/packages.rs
+msgid "Restore {name}?"
+msgstr "{name} wiederherstellen?"
+
+#: rust/settings/src/packages.rs rust/settings/src/pages/packages.rs
+msgid "Restore"
+msgstr "Wiederherstellen"
+
+#: rust/settings/src/packages.rs
+msgid "Restored {name}"
+msgstr "{name} wiederhergestellt"
+
+#: rust/settings/src/packages.rs
+msgid "Restore the system’s {name}?"
+msgstr "{name} des Systems wiederherstellen?"
+
+#: rust/settings/src/packages.rs
+msgid "Restored the system’s {name}"
+msgstr "{name} des Systems wiederhergestellt"
+
+#: rust/settings/src/packages.rs
+msgid "Install {name}?"
+msgstr "{name} installieren?"
+
+#: rust/settings/src/packages.rs rust/settings/src/pages/packages.rs rust/settings/src/pages/typing.rs rust/settings/src/setup/draw.rs
+msgid "Install"
+msgstr "Installieren"
+
+#: rust/settings/src/packages.rs
+msgid "Installed {name}"
+msgstr "{name} installiert"
+
+#: rust/settings/src/packages.rs
+msgid "Installed {name} ({n} package)"
+msgstr "{name} installiert ({n} Paket)"
+
+#: rust/settings/src/packages.rs
+msgid "Installed {name} ({n} packages)"
+msgstr "{name} installiert ({n} Pakete)"
+
+#: rust/settings/src/packages.rs
+msgid "Puts the system’s package back"
+msgstr "Setzt das Paket des Systems wieder ein"
+
+#: rust/settings/src/packages.rs
+msgid "Replaces your newer version"
+msgstr "Ersetzt deine neuere Version"
+
+#: rust/settings/src/packages.rs
+msgid "part of the system"
+msgstr "Teil des Systems"
+
+#: rust/settings/src/packages.rs
+msgid "from the {pack} pack"
+msgstr "aus der Sammlung {pack}"
+
+#: rust/settings/src/packages.rs
+msgid "added by you"
+msgstr "von dir hinzugefügt"
+
+#: rust/settings/src/packages.rs
+msgid "1 package removed · part of the system"
+msgstr "1 Paket entfernt · Teil des Systems"
+
+#: rust/settings/src/packages.rs
+msgid "{name} is part of the system"
+msgstr "{name} ist Teil des Systems"
+
+#: rust/settings/src/packages.rs
+msgid "Restore it any time under Packages › Your changes."
+msgstr "Jederzeit unter Pakete › Deine Änderungen wiederherstellbar."
+
+#: rust/settings/src/packages.rs
+msgid "{name} is gone until you restore it under Packages › Your changes."
+msgstr "{name} fehlt, bis du es unter Pakete › Deine Änderungen wiederherstellst."
+
+#: rust/settings/src/packages.rs
+msgid "1 Flatpak removed · your documents stay"
+msgstr "1 Flatpak entfernt · deine Dokumente bleiben"
+
+#: rust/settings/src/packages.rs
+msgid "Runtimes it shared stay until no other app needs them."
+msgstr "Gemeinsame Laufzeitumgebungen bleiben, bis keine App sie mehr braucht."
+
+#: rust/settings/src/packages.rs
+msgid "1 Android app removed"
+msgstr "1 Android-App entfernt"
+
+#: rust/settings/src/packages.rs
+msgid "Its data inside Android is deleted"
+msgstr "Ihre Daten in Android werden gelöscht"
+
+#: rust/settings/src/packages.rs
+msgid "Files it saved to the tablet’s own storage stay."
+msgstr "Von ihr auf dem Tablet gespeicherte Dateien bleiben."
+
+#: rust/settings/src/packages.rs
+msgid "1 package removed · your documents stay"
+msgstr "1 Paket entfernt · deine Dokumente bleiben"
+
+#: rust/settings/src/packages.rs
+msgctxt "package change"
+msgid "removed"
+msgstr "entfernt"
+
+#: rust/settings/src/packages.rs
+msgctxt "package change"
+msgid "new"
+msgstr "neu"
+
+#: rust/settings/src/packages.rs
+msgid "RetroArch is in the app drawer under Games."
+msgstr "RetroArch steht in der App-Liste unter Spiele."
+
+#: rust/settings/src/packages.rs
+msgid "KOReader and Stellarium are gone until you restore them under Your changes."
+msgstr "KOReader und Stellarium fehlen, bis du sie unter Deine Änderungen wiederherstellst."
+
+#: rust/settings/src/packages.rs
+msgctxt "package change"
+msgid "system version"
+msgstr "Systemversion"
+
+#: rust/settings/src/packages.rs
+msgctxt "package change"
+msgid "upgrade"
+msgstr "Aktualisierung"
+
+#: rust/settings/src/packages.rs
+msgid "Restart the desktop to use the new version of {name}."
+msgstr "Starte die Oberfläche neu, um die neue Version von {name} zu nutzen."
+
+#: rust/settings/src/packages.rs
+msgid "To remove {name}"
+msgstr "Um {name} zu entfernen"
+
+#: rust/settings/src/packages.rs rust/settings/src/pages/packages.rs
+msgid "{done} of {total}"
+msgstr "{done} von {total}"
+
+#: rust/settings/src/packages.rs
+msgid "Fetching the package lists"
+msgstr "Paketlisten werden geladen"
+
+#: rust/settings/src/pages.rs rust/settings/src/pages/apps.rs rust/settings/src/pages/language.rs rust/settings/src/pages/packages.rs rust/settings/src/ui.rs
 msgid "Apps"
 msgstr "Apps"
 
@@ -567,11 +1367,11 @@ msgstr "Regionen"
 msgid "Appearance"
 msgstr "Aussehen"
 
-#: rust/settings/src/pages.rs rust/settings/src/ui.rs
+#: rust/settings/src/pages.rs rust/settings/src/pages/accounts.rs rust/settings/src/ui.rs
 msgid "Accounts"
 msgstr "Konten"
 
-#: rust/settings/src/pages.rs rust/settings/src/setup.rs rust/settings/src/setup/steps.rs
+#: rust/settings/src/pages.rs rust/settings/src/pages/accounts.rs rust/settings/src/setup.rs rust/settings/src/setup/steps.rs
 msgid "Account"
 msgstr "Konto"
 
@@ -617,7 +1417,7 @@ msgstr "Suche läuft …"
 
 #: rust/settings/src/pages.rs
 msgid "Scanned at {time}, strongest first"
-msgstr "Gesucht um {time}, stärkste zuerst"
+msgstr "Stärkste zuerst, {time}"
 
 #: rust/settings/src/pages.rs rust/settings/src/setup/steps.rs
 msgid "Connected"
@@ -640,7 +1440,7 @@ msgstr "Offen"
 msgid "No networks found. Tap Refresh to scan again."
 msgstr "Keine Netzwerke gefunden. „Auffrischen“ sucht erneut."
 
-#: rust/settings/src/pages.rs rust/settings/src/pages/apps.rs
+#: rust/settings/src/pages.rs rust/settings/src/pages/apps.rs rust/settings/src/pages/packages.rs
 msgid "Status"
 msgstr "Status"
 
@@ -688,7 +1488,7 @@ msgstr "Netzwerk vergessen"
 msgid "Type here"
 msgstr "Hier tippen"
 
-#: rust/settings/src/pages.rs
+#: rust/settings/src/pages.rs rust/settings/src/pages/accounts.rs
 msgid "Show password"
 msgstr "Passwort anzeigen"
 
@@ -704,11 +1504,11 @@ msgstr "Das Netzwerk hat die gespeicherte Anmeldung abgelehnt, oder es gibt kein
 msgid "The network refused the saved password, or none is saved. Connect stores the new one."
 msgstr "Das Netzwerk hat das gespeicherte Passwort abgelehnt, oder es gibt keins. „Verbinden“ speichert das neue."
 
-#: rust/settings/src/pages.rs
+#: rust/settings/src/pages.rs rust/settings/src/pages/accounts.rs
 msgid "User name"
 msgstr "Benutzername"
 
-#: rust/settings/src/pages.rs rust/settings/src/setup/steps.rs
+#: rust/settings/src/pages.rs rust/settings/src/pages/accounts.rs rust/settings/src/setup/steps.rs
 msgid "Password"
 msgstr "Passwort"
 
@@ -720,7 +1520,7 @@ msgstr "Administratorpasswort"
 msgid "Checking…"
 msgstr "Wird geprüft …"
 
-#: rust/settings/src/pages.rs rust/settings/src/setup/draw.rs
+#: rust/settings/src/pages.rs rust/settings/src/pages/accounts.rs rust/settings/src/setup/draw.rs
 msgid "Continue"
 msgstr "Weiter"
 
@@ -760,7 +1560,7 @@ msgstr "Gerät hinzufügen"
 msgid "Type"
 msgstr "Art"
 
-#: rust/settings/src/pages.rs
+#: rust/settings/src/pages.rs rust/settings/src/pages/accounts.rs
 msgid "Address"
 msgstr "Adresse"
 
@@ -876,7 +1676,7 @@ msgstr "Morgen, wird heller"
 msgid "Evening, dimming"
 msgstr "Abend, wird dunkler"
 
-#: rust/settings/src/pages.rs
+#: rust/settings/src/pages.rs rust/settings/src/typing.rs
 msgid "Today"
 msgstr "Heute"
 
@@ -902,7 +1702,7 @@ msgstr "Zeitplan"
 
 #: rust/settings/src/pages.rs
 msgid "Range & schedule"
-msgstr "Bereich und Zeitplan"
+msgstr "Bereich & Zeitplan"
 
 #: rust/settings/src/pages.rs
 msgid "Brightness {brightness} · warmth {warmth}"
@@ -952,17 +1752,13 @@ msgstr "Ausgewogen"
 msgid "Performance"
 msgstr "Leistung"
 
-#: rust/settings/src/pages.rs src/glassine-shell.c
+#: rust/settings/src/pages.rs rust/settings/src/typing.rs src/glassine-shell.c
 msgid "Sleep"
 msgstr "Standby"
 
 #: rust/settings/src/pages.rs
 msgid "The page stays on screen, a press wakes it"
 msgstr "Die Seite bleibt stehen, ein Druck weckt das Gerät"
-
-#: rust/settings/src/pages.rs
-msgid "Nothing"
-msgstr "Nichts"
 
 #: rust/settings/src/pages.rs
 msgid "The key is ignored"
@@ -1111,7 +1907,7 @@ msgstr "Nach so langem Standby im Akkubetrieb sichert das Gerät die Sitzung und
 
 #: rust/settings/src/pages.rs
 msgid "Power & sleep"
-msgstr "Energie und Standby"
+msgstr "Energie"
 
 #: rust/settings/src/pages.rs
 msgid "When online"
@@ -1139,7 +1935,7 @@ msgstr "Netzwerkzeit"
 
 #: rust/settings/src/pages.rs rust/settings/src/ui.rs
 msgid "Date & time"
-msgstr "Datum und Uhrzeit"
+msgstr "Datum & Zeit"
 
 #: rust/settings/src/pages.rs
 msgid "Region"
@@ -1160,6 +1956,647 @@ msgstr "{n} Städte"
 #: rust/settings/src/pages.rs
 msgid "City"
 msgstr "Stadt"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Asking the calendar and contacts service…"
+msgstr "Dienst für Kalender und Kontakte wird gefragt …"
+
+#: rust/settings/src/pages/accounts.rs rust/settings/src/ui.rs src/glassine-shell.c
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "The link, as text"
+msgstr "Der Link als Text"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "The link, as text (no code: this system can’t draw one)"
+msgstr "Der Link als Text (dieses System kann keinen Code zeichnen)"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Use this one"
+msgstr "Diese verwenden"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Status unknown"
+msgstr "Status unbekannt"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Sync now"
+msgstr "Abgleichen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Trust the new one"
+msgstr "Dem neuen vertrauen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Resume"
+msgstr "Fortsetzen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Compare"
+msgstr "Vergleichen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Show them"
+msgstr "Anzeigen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "The first sync. Every app can be used meanwhile."
+msgstr "Der erste Abgleich. Alle Apps sind solange nutzbar."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "They go out when the network is back."
+msgstr "Sie werden gesendet, sobald das Netzwerk wieder da ist."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Nothing syncs. Changes made here wait until you resume."
+msgstr "Nichts wird abgeglichen. Änderungen von hier warten, bis du fortsetzt."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "The server no longer accepts this device’s password. Changes wait until you sign in."
+msgstr "Der Server nimmt das Passwort dieses Geräts nicht mehr an. Änderungen warten, bis du dich anmeldest."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Syncing stopped. Trust the new certificate only if your provider confirms the change."
+msgstr "Der Abgleich ist angehalten. Vertraue dem neuen Zertifikat nur, wenn dein Anbieter den Wechsel bestätigt."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "They stay on this device unchanged and are tried again when they change."
+msgstr "Sie bleiben unverändert auf diesem Gerät und werden nach einer Änderung erneut gesendet."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "The later change is in use; the other is kept for 30 days."
+msgstr "Die spätere Änderung gilt, die andere bleibt 30 Tage erhalten."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Last synced {when}."
+msgstr "Zuletzt abgeglichen {when}."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "{n} event"
+msgstr "{n} Termin"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "{n} events"
+msgstr "{n} Termine"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "{n} to-do"
+msgstr "{n} Aufgabe"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "{n} to-dos"
+msgstr "{n} Aufgaben"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "{n} note"
+msgstr "{n} Notiz"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "{n} notes"
+msgstr "{n} Notizen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "{n} contact"
+msgstr "{n} Kontakt"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "{n} contacts"
+msgstr "{n} Kontakte"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "{n} entry"
+msgstr "{n} Eintrag"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "{n} entries"
+msgstr "{n} Einträge"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "read-only"
+msgstr "nur lesen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "the server"
+msgstr "dem Server"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Sign in with your Nextcloud server’s own page"
+msgstr "Anmeldung auf der Seite deines Nextcloud-Servers"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Other server"
+msgstr "Anderer Server"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Any calendar and contacts server (CalDAV, CardDAV)"
+msgstr "Jeder Server für Kalender und Kontakte (CalDAV, CardDAV)"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Add an account"
+msgstr "Konto hinzufügen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Signing in at {host}…"
+msgstr "Anmeldung bei {host} …"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Signing in at the server…"
+msgstr "Anmeldung beim Server …"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Looking for the calendar at {host}…"
+msgstr "Suche den Kalender auf {host} …"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Looking for the calendar at the server…"
+msgstr "Suche den Kalender auf dem Server …"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "This takes up to a minute. Nothing is added yet."
+msgstr "Das dauert bis zu einer Minute. Noch wird nichts hinzugefügt."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Finding"
+msgstr "Suche"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "The service for this address is at {host}."
+msgstr "Der Dienst für diese Adresse liegt auf {host}."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Settings goes on with {host} only if you agree. Your user name and password go there next."
+msgstr "Nur mit deiner Zustimmung geht es mit {host} weiter. Benutzername und Passwort werden dann dorthin gesendet."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "You typed"
+msgstr "Eingegeben"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Found"
+msgstr "Gefunden"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Another server"
+msgstr "Ein anderer Server"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "This system doesn’t trust the certificate of {host}."
+msgstr "Dieses System vertraut dem Zertifikat von {host} nicht."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "This system doesn’t trust the certificate of the server."
+msgstr "Dieses System vertraut dem Zertifikat des Servers nicht."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Compare this fingerprint with the one your provider shows. Trust it only if every group matches; Settings then trusts this one certificate for this account only."
+msgstr "Vergleiche diesen Fingerabdruck mit dem deines Anbieters. Vertraue ihm nur, wenn jede Gruppe übereinstimmt. Das gilt dann nur für dieses Zertifikat und dieses Konto."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "SHA-256 fingerprint"
+msgstr "SHA-256-Fingerabdruck"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Trust this certificate"
+msgstr "Zertifikat vertrauen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Certificate"
+msgstr "Zertifikat"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Calendars"
+msgstr "Kalender"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Address books"
+msgstr "Adressbücher"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Everything written in these calendars and address books, from now on and by any app, handwriting included, goes to {host}."
+msgstr "Alles, was ab jetzt in diesen Kalendern und Adressbüchern steht, aus jeder App und auch Handschrift, geht an {host}."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Everything written in these calendars and address books, from now on and by any app, handwriting included, goes to the server."
+msgstr "Alles, was ab jetzt in diesen Kalendern und Adressbüchern steht, aus jeder App und auch Handschrift, geht an den Server."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "They stay on this device only"
+msgstr "Sie bleiben nur auf diesem Gerät"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Into {names} on {host}"
+msgstr "In {names} auf {host}"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Into {names} on the server"
+msgstr "In {names} auf dem Server"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Also copy the {n} entry already on this device"
+msgstr "Auch den {n} Eintrag dieses Geräts kopieren"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Also copy the {n} entries already on this device"
+msgstr "Auch die {n} Einträge dieses Geräts kopieren"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Nothing has been added yet. Cancel leaves no account and no password behind."
+msgstr "Noch wurde nichts hinzugefügt. „Abbrechen“ hinterlässt weder Konto noch Passwort."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Start syncing"
+msgstr "Abgleich starten"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Before syncing"
+msgstr "Vor dem Abgleich"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Adding the account…"
+msgstr "Konto wird hinzugefügt …"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Its calendars and address books are linked; the first sync starts next."
+msgstr "Kalender und Adressbücher sind verknüpft, gleich beginnt der erste Abgleich."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Adding"
+msgstr "Hinzufügen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "The account couldn’t be added."
+msgstr "Das Konto konnte nicht hinzugefügt werden."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Nothing was added."
+msgstr "Nichts wurde hinzugefügt."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Not added"
+msgstr "Nicht hinzugefügt"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "This account isn’t on this device any more."
+msgstr "Dieses Konto ist nicht mehr auf diesem Gerät."
+
+#: rust/settings/src/pages/accounts.rs rust/settings/src/setup/steps.rs
+msgid "Try again"
+msgstr "Noch einmal"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Your calendars and contacts are kept on this device only."
+msgstr "Deine Kalender und Kontakte liegen nur auf diesem Gerät."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Nextcloud, or any calendar and contacts server"
+msgstr "Nextcloud oder jeder Server für Kalender und Kontakte"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Calendar"
+msgstr "Kalender"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Address book"
+msgstr "Adressbuch"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "An iCalendar (.ics) or vCard (.vcf) file"
+msgstr "Eine iCalendar- (.ics) oder vCard-Datei (.vcf)"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "example.org, or name@example.org"
+msgstr "name@example.org"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Server address"
+msgstr "Serveradresse"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Open that account"
+msgstr "Dieses Konto öffnen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Server"
+msgstr "Server"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Sign in"
+msgstr "Anmelden"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "As your provider gives it"
+msgstr "Vom Anbieter"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "An app password from your provider is better than your main password, where they offer one."
+msgstr "Ein App-Passwort deines Anbieters ist besser als dein Hauptpasswort, falls es das gibt."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Next, your server’s own sign-in page opens in the browser. Your password is typed there, not here."
+msgstr "Als Nächstes öffnet sich die Anmeldeseite deines Servers im Browser. Das Passwort gibst du dort ein, nicht hier."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "The other fields are kept; they show again when the keyboard closes."
+msgstr "Die anderen Felder bleiben erhalten und erscheinen wieder, wenn die Tastatur zugeht."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "The sign-in waited 20 minutes without an answer, so it stopped."
+msgstr "Die Anmeldung hat 20 Minuten ohne Antwort gewartet und wurde beendet."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Nothing was added. Try again to open the sign-in page once more."
+msgstr "Nichts wurde hinzugefügt. „Noch einmal“ öffnet die Anmeldeseite erneut."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Settings goes on by itself once {host} allows this device."
+msgstr "Es geht von selbst weiter, sobald {host} dieses Gerät zulässt."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Settings goes on by itself once the server allows this device."
+msgstr "Es geht von selbst weiter, sobald der Server dieses Gerät zulässt."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Sign in on another device: open this link there, or scan the code with a phone."
+msgstr "Melde dich auf einem anderen Gerät an: Öffne dort diesen Link oder scanne den Code mit dem Telefon."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "There is no web browser on this system. Sign in on another device: open this link there, or scan the code."
+msgstr "Auf diesem System gibt es keinen Webbrowser. Melde dich auf einem anderen Gerät an: Öffne dort diesen Link oder scanne den Code."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "The sign-in page of {host} is open in the browser. Your password is typed there, never in Settings."
+msgstr "Die Anmeldeseite von {host} ist im Browser offen. Das Passwort gibst du dort ein, nie in den Einstellungen."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "The sign-in page of the server is open in the browser. Your password is typed there, never in Settings."
+msgstr "Die Anmeldeseite des Servers ist im Browser offen. Das Passwort gibst du dort ein, nie in den Einstellungen."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Sign in in the browser. Settings goes on when you’re done."
+msgstr "Melde dich im Browser an. Danach geht es hier weiter."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Show link"
+msgstr "Link anzeigen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Nothing to answer."
+msgstr "Nichts zu beantworten."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Remove from this device"
+msgstr "Hier entfernen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Keep a copy on this device"
+msgstr "Hier Kopie behalten"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Remove account"
+msgstr "Konto entfernen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Stop syncing"
+msgstr "Abgleich beenden"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Each entry here was changed on this device and on {host} before they synced; the later change is in use. Settings shows each version’s text; handwriting and other app data go with the version you choose."
+msgstr "Jeder Eintrag hier wurde vor dem Abgleich auf diesem Gerät und auf {host} geändert, die spätere Änderung gilt. Gezeigt wird der Text jeder Version. Handschrift und andere App-Daten folgen der gewählten Version."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Each entry here was changed on this device and on the server before they synced; the later change is in use. Settings shows each version’s text; handwriting and other app data go with the version you choose."
+msgstr "Jeder Eintrag hier wurde vor dem Abgleich auf diesem Gerät und auf dem Server geändert, die spätere Änderung gilt. Gezeigt wird der Text jeder Version. Handschrift und andere App-Daten folgen der gewählten Version."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Nothing was changed in two places."
+msgstr "Nichts wurde an zwei Orten geändert."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Kept for 30 days"
+msgstr "30 Tage aufbewahrt"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "On the server"
+msgstr "Auf dem Server"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Changed {when}"
+msgstr "Geändert {when}"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "in use"
+msgstr "aktiv"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "The version your apps show now"
+msgstr "Die Version, die deine Apps jetzt zeigen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Its text isn’t given by the calendar service; open the entry in its app."
+msgstr "Der Kalenderdienst liefert den Text nicht. Öffne den Eintrag in seiner App."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Versions"
+msgstr "Versionen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "The server didn’t accept these entries. They stay on this device unchanged and are tried again when they change."
+msgstr "Der Server hat diese Einträge nicht angenommen. Sie bleiben unverändert auf diesem Gerät und werden nach einer Änderung erneut gesendet."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Every entry was accepted."
+msgstr "Alle Einträge wurden angenommen."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Not accepted"
+msgstr "Nicht angenommen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Changes made on this device that haven’t reached {host} yet. They go out with the next sync."
+msgstr "Änderungen auf diesem Gerät, die noch nicht auf {host} sind. Sie gehen beim nächsten Abgleich mit."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Changes made on this device that haven’t reached the server yet. They go out with the next sync."
+msgstr "Änderungen auf diesem Gerät, die noch nicht auf dem Server sind. Sie gehen beim nächsten Abgleich mit."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Nothing is waiting."
+msgstr "Nichts wartet."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Waiting"
+msgstr "Wartend"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "{n} change"
+msgstr "{n} Änderung"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "{n} changes"
+msgstr "{n} Änderungen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "{n} change, the last {when}"
+msgstr "{n} Änderung, die letzte {when}"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "{n} changes, the last {when}"
+msgstr "{n} Änderungen, die letzte {when}"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Name"
+msgstr "Name"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Rename"
+msgstr "Umbenennen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Last synced {when}"
+msgstr "Zuletzt abgeglichen {when}"
+
+#: rust/settings/src/pages/accounts.rs rust/settings/src/pages/appearance.rs
+msgid "Kind"
+msgstr "Art"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Sync"
+msgstr "Abgleich"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Paused: apps keep working on this device"
+msgstr "Pausiert: Apps arbeiten auf diesem Gerät weiter"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Every 15 minutes, and when something changes"
+msgstr "Alle 15 Minuten und bei Änderungen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Turn on Sync first"
+msgstr "Zuerst den Abgleich einschalten"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Syncing now"
+msgstr "Wird abgeglichen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Changed in two places"
+msgstr "An zwei Orten geändert"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Compare the two versions"
+msgstr "Die beiden Versionen vergleichen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "The versions kept for 30 days"
+msgstr "Die 30 Tage aufbewahrten Versionen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "{n} waiting"
+msgstr "{n} wartend"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "{n} not accepted"
+msgstr "{n} nicht angenommen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Changes"
+msgstr "Änderungen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Not on the server yet"
+msgstr "Noch nicht auf dem Server"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Nothing waiting"
+msgstr "Nichts wartet"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Kept on this device"
+msgstr "Bleibt auf diesem Gerät"
+
+#: rust/settings/src/pages/accounts.rs
+msgctxt "entries"
+msgid "None"
+msgstr "Keine"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Asks first; the server isn’t changed"
+msgstr "Fragt vorher, auf dem Server ändert sich nichts"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Nothing was imported"
+msgstr "Nicht importiert"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Choose another file"
+msgstr "Andere Datei wählen"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "{added} added, {n} was already there"
+msgstr "{added} hinzugefügt, {n} war schon da"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "{added} added, {n} were already there"
+msgstr "{added} hinzugefügt, {n} waren schon da"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "The file wasn’t changed. Entries that were already there were left as they are."
+msgstr "Die Datei blieb unverändert, ebenso schon vorhandene Einträge."
+
+#: rust/settings/src/pages/accounts.rs rust/settings/src/pages/packages.rs rust/settings/src/setup.rs
+msgid "Done"
+msgstr "Fertig"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "File"
+msgstr "Datei"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "In it"
+msgstr "Inhalt"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "No calendar or address book here takes these entries."
+msgstr "Kein Kalender oder Adressbuch hier nimmt diese Einträge auf."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "No calendar or address book here takes {kinds}."
+msgstr "Kein Kalender oder Adressbuch hier nimmt {kinds} auf."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Import into"
+msgstr "Importieren in"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Takes them"
+msgstr "Nimmt sie auf"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Takes {kinds}"
+msgstr "Für {kinds}"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "On {host}"
+msgstr "Auf {host}"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Entries already in your calendars are left as they are."
+msgstr "Schon vorhandene Einträge bleiben, wie sie sind."
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Importing…"
+msgstr "Wird importiert …"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Import"
+msgstr "Importieren"
+
+#: rust/settings/src/pages/accounts.rs
+msgid "Reading the file…"
+msgstr "Datei wird gelesen …"
 
 #: rust/settings/src/pages/appearance.rs
 msgid "Theme"
@@ -1247,7 +2684,7 @@ msgstr "Text {percent} %"
 
 #: rust/settings/src/pages/appearance.rs
 msgid "Size and text"
-msgstr "Größe und Text"
+msgstr "Größe & Text"
 
 #: rust/settings/src/pages/appearance.rs
 msgid "Display"
@@ -1332,10 +2769,6 @@ msgstr "Flache Feder: quer dick, längs dünn"
 #: rust/settings/src/pages/appearance.rs
 msgid "The ink for apps that set no pen of their own, from the next stroke on."
 msgstr "Die Tinte für Apps ohne eigene Stifteinstellung, ab dem nächsten Strich."
-
-#: rust/settings/src/pages/appearance.rs
-msgid "Kind"
-msgstr "Art"
 
 #: rust/settings/src/pages/appearance.rs
 msgid "Width"
@@ -1430,7 +2863,7 @@ msgstr "Klar"
 msgid "Calm"
 msgstr "Ruhig"
 
-#: rust/settings/src/pages/apps.rs
+#: rust/settings/src/pages/apps.rs rust/settings/src/pages/typing.rs
 msgid "Off"
 msgstr "Aus"
 
@@ -1568,7 +3001,7 @@ msgstr "Scrollen, Video, Spiele"
 
 #: rust/settings/src/pages/apps.rs
 msgid "Fluidity"
-msgstr "Bewegung"
+msgstr "Bildfluss"
 
 #: rust/settings/src/pages/apps.rs
 msgid "Dithering"
@@ -1600,12 +3033,12 @@ msgstr "Gegen Geisterbilder: aus"
 
 #: rust/settings/src/pages/apps.rs
 msgid "After {time} idle"
-msgstr "Nach {time} Ruhe"
+msgstr "Nach {time}"
 
 #: rust/settings/src/pages/apps.rs
 msgctxt "panel"
 msgid "Refresh"
-msgstr "Auffrischung"
+msgstr "Auffrischen"
 
 #: rust/settings/src/pages/apps.rs
 msgid "Idle before full refresh"
@@ -1783,7 +3216,7 @@ msgstr "Gehört zu GlassineOS"
 msgid "updates with the system"
 msgstr "wird mit dem System aktualisiert"
 
-#: rust/settings/src/pages/apps.rs
+#: rust/settings/src/pages/apps.rs rust/settings/src/pages/packages.rs
 msgid "Package"
 msgstr "Paket"
 
@@ -1847,7 +3280,7 @@ msgstr "Flatpak-Apps bleiben, wie sie sind, bis du sie aktualisierst"
 msgid "Flatpak apps for everyone update on their own, about once a day while online"
 msgstr "Flatpak-Apps für alle aktualisieren sich selbst, online etwa einmal am Tag"
 
-#: rust/settings/src/pages/apps.rs
+#: rust/settings/src/pages/apps.rs rust/settings/src/pages/packages.rs
 msgid "Packages"
 msgstr "Pakete"
 
@@ -1887,7 +3320,7 @@ msgstr "{n} Einstellung geändert"
 msgid "{n} settings changed"
 msgstr "{n} Einstellungen geändert"
 
-#: rust/settings/src/pages/apps.rs
+#: rust/settings/src/pages/apps.rs rust/settings/src/pages/packages.rs
 msgid "Newer than the system"
 msgstr "Neuer als das System"
 
@@ -1905,11 +3338,11 @@ msgstr "Folgt dem Standard: {value}"
 
 #: rust/settings/src/pages/apps.rs
 msgid "Own fluidity off"
-msgstr "Eigene Bewegung: aus"
+msgstr "Eigener Bildfluss: aus"
 
 #: rust/settings/src/pages/apps.rs
 msgid "Own fluidity on · {value}"
-msgstr "Eigene Bewegung: ein · {value}"
+msgstr "Eigener Bildfluss: ein · {value}"
 
 #: rust/settings/src/pages/apps.rs
 msgid "Own dithering off"
@@ -1921,7 +3354,7 @@ msgstr "Eigenes Dithering: ein · {value}"
 
 #: rust/settings/src/pages/apps.rs
 msgid "Own fluidity"
-msgstr "Eigene Bewegung"
+msgstr "Eigener Bildfluss"
 
 #: rust/settings/src/pages/apps.rs
 msgid "Own dithering"
@@ -1933,7 +3366,7 @@ msgstr "Inhalt"
 
 #: rust/settings/src/pages/apps.rs
 msgid "For readers. A new page is not motion: one full-quality refresh, a full flash every 6th page. Only real scrolling uses Fluidity"
-msgstr "Für Leseprogramme. Eine neue Seite ist keine Bewegung: einmal in voller Qualität, jede 6. Seite mit vollem Aufblitzen. Nur echtes Scrollen nutzt „Bewegung“"
+msgstr "Für Leseprogramme. Eine neue Seite ist keine Bewegung: einmal in voller Qualität, jede 6. Seite mit vollem Aufblitzen. Nur echtes Scrollen nutzt „Bildfluss“"
 
 #: rust/settings/src/pages/apps.rs
 msgid "For games and video. Every change is motion, even slow ones with no finger down. Sharpens once the app pauses"
@@ -1945,7 +3378,7 @@ msgstr "Als Bewegung zählen Scrollen, Ziehen und schnelle Änderungen. Alles an
 
 #: rust/settings/src/pages/apps.rs
 msgid "Fluidity says how motion is drawn. Content says what counts as motion."
-msgstr "„Bewegung“ sagt, wie Bewegtes gezeichnet wird, „Inhalt“, was als Bewegung zählt."
+msgstr "„Bildfluss“ sagt, wie Bewegtes gezeichnet wird, „Inhalt“, was als Bewegung zählt."
 
 #: rust/settings/src/pages/apps.rs
 msgid "With Calm, motion is drawn in full quality anyway, so Moving changes little."
@@ -1964,10 +3397,6 @@ msgid "Draws with"
 msgstr "Zeichnet mit"
 
 #: rust/settings/src/pages/apps.rs
-msgid "Window"
-msgstr "Fenster"
-
-#: rust/settings/src/pages/apps.rs
 msgid "Opens"
 msgstr "Öffnet"
 
@@ -1982,10 +3411,6 @@ msgstr "Ihre Fenster öffnen sich in einer Kachel unter der Leiste"
 #: rust/settings/src/pages/apps.rs
 msgid "Tiled"
 msgstr "Als Kachel"
-
-#: rust/settings/src/pages/apps.rs
-msgid "Immersive"
-msgstr "Vollbild"
 
 #: rust/settings/src/pages/apps.rs
 msgid "Own freezing"
@@ -2010,10 +3435,6 @@ msgstr "Eingefroren, sobald ihr Bildschirm verdeckt ist. Läuft bei der Rückkeh
 #: rust/settings/src/pages/apps.rs
 msgid "Frozen when idle on another screen, but not while it plays audio"
 msgstr "Eingefroren, wenn sie auf einem anderen Bildschirm ruht, nicht bei Tonwiedergabe"
-
-#: rust/settings/src/pages/apps.rs
-msgid "Home"
-msgstr "Startseite"
 
 #: rust/settings/src/pages/apps.rs
 msgid "Favourite"
@@ -2051,25 +3472,21 @@ msgstr "App-ID"
 msgid "Pack"
 msgstr "Sammlung"
 
-#: rust/settings/src/pages/apps.rs rust/settings/src/pages/system.rs
+#: rust/settings/src/pages/apps.rs rust/settings/src/pages/packages.rs rust/settings/src/pages/system.rs
 msgid "Updates"
 msgstr "Updates"
 
-#: rust/settings/src/pages/apps.rs
+#: rust/settings/src/pages/apps.rs rust/settings/src/pages/packages.rs
 msgid "Remove {name}"
 msgstr "{name} entfernen"
 
-#: rust/settings/src/pages/apps.rs
+#: rust/settings/src/pages/apps.rs rust/settings/src/pages/packages.rs rust/settings/src/pages/typing.rs
 msgid "Removed"
 msgstr "Entfernt"
 
-#: rust/settings/src/pages/apps.rs
+#: rust/settings/src/pages/apps.rs rust/settings/src/pages/packages.rs
 msgid "Shows what goes with it before anything changes"
 msgstr "Zeigt vor jeder Änderung, was mit entfernt wird"
-
-#: rust/settings/src/pages/apps.rs rust/settings/src/pages/system.rs
-msgid "Remove"
-msgstr "Entfernen"
 
 #: rust/settings/src/pages/apps.rs
 msgid "Runs the tablet; can’t be removed"
@@ -2126,6 +3543,383 @@ msgstr "Laden"
 #: rust/settings/src/pages/language.rs
 msgid "The language was set by hand to one this list doesn’t have."
 msgstr "Die Sprache wurde von Hand auf eine gesetzt, die hier nicht aufgeführt ist."
+
+#: rust/settings/src/pages/packages.rs
+msgid "Another change is running"
+msgstr "Eine andere Änderung läuft"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Search"
+msgstr "Suchen"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Package name or words from its description"
+msgstr "Paketname oder Wörter aus der Beschreibung"
+
+#: rust/settings/src/pages/packages.rs rust/settings/src/pages/system.rs
+msgid "Installed"
+msgstr "Installiert"
+
+#: rust/settings/src/pages/packages.rs
+msgid "What comes along"
+msgstr "Was mitkommt"
+
+#: rust/settings/src/pages/packages.rs
+msgid "{n} settings file kept"
+msgstr "{n} Einstellungsdatei behalten"
+
+#: rust/settings/src/pages/packages.rs
+msgid "{n} settings files kept"
+msgstr "{n} Einstellungsdateien behalten"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Your version stays; the new default was saved next to it as …apk-new."
+msgstr "Deine Version bleibt, die neue Vorgabe liegt daneben als …apk-new."
+
+#: rust/settings/src/pages/packages.rs
+msgid "The updates can’t be updated"
+msgstr "Die Updates sind nicht möglich"
+
+#: rust/settings/src/pages/packages.rs
+msgid "{name} can’t be removed"
+msgstr "{name} lässt sich nicht entfernen"
+
+#: rust/settings/src/pages/packages.rs
+msgid "{name} can’t be updated"
+msgstr "{name} lässt sich nicht aktualisieren"
+
+#: rust/settings/src/pages/packages.rs
+msgid "{name} can’t be installed"
+msgstr "{name} lässt sich nicht installieren"
+
+#: rust/settings/src/pages/packages.rs
+msgid "The updates wasn’t updated"
+msgstr "Die Updates wurden nicht installiert"
+
+#: rust/settings/src/pages/packages.rs
+msgid "{name} wasn’t removed"
+msgstr "{name} wurde nicht entfernt"
+
+#: rust/settings/src/pages/packages.rs
+msgid "{name} wasn’t updated"
+msgstr "{name} wurde nicht aktualisiert"
+
+#: rust/settings/src/pages/packages.rs
+msgid "{name} wasn’t installed"
+msgstr "{name} wurde nicht installiert"
+
+#: rust/settings/src/pages/packages.rs rust/settings/src/setup/system.rs
+msgid "Installing {name}"
+msgstr "{name} wird installiert"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Upgrading {name}"
+msgstr "{name} wird aktualisiert"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Downgrading {name}"
+msgstr "{name} wird zurückgestuft"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Replacing {name}"
+msgstr "{name} wird ersetzt"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Reinstalling {name}"
+msgstr "{name} wird neu installiert"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Purging {name}"
+msgstr "{name} wird gelöscht"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Removing {name}"
+msgstr "{name} wird entfernt"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Checking for updates"
+msgstr "Suche nach Updates"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Packages you add or remove are kept when the system updates. Manual edits of the system are not."
+msgstr "Hinzugefügte und entfernte Pakete bleiben bei Systemupdates so. Änderungen am System von Hand nicht."
+
+#: rust/settings/src/pages/packages.rs
+msgid "This note appears only once."
+msgstr "Dieser Hinweis erscheint nur einmal."
+
+#: rust/settings/src/pages/packages.rs
+msgid "Before your first change"
+msgstr "Vor deiner ersten Änderung"
+
+#: rust/settings/src/pages/packages.rs rust/settings/src/ui.rs
+msgid "OK"
+msgstr "OK"
+
+#: rust/settings/src/pages/packages.rs
+msgid "apk is reading the package lists."
+msgstr "apk liest die Paketlisten."
+
+#: rust/settings/src/pages/packages.rs
+msgid "Working out what changes…"
+msgstr "Änderungen werden ermittelt …"
+
+#: rust/settings/src/pages/packages.rs
+msgid "apk said:"
+msgstr "Meldung von apk:"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Nothing would change."
+msgstr "Es würde sich nichts ändern."
+
+#: rust/settings/src/pages/packages.rs
+msgid "Close"
+msgstr "Schließen"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Also removes {n} package that is part of the system"
+msgstr "Entfernt auch {n} Paket, das Teil des Systems ist"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Also removes {n} packages that are part of the system"
+msgstr "Entfernt auch {n} Pakete, die Teil des Systems sind"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Done, with two things to know."
+msgstr "Fertig, mit zwei Hinweisen."
+
+#: rust/settings/src/pages/packages.rs
+msgid "Done, with one thing to know."
+msgstr "Fertig, mit einem Hinweis."
+
+#: rust/settings/src/pages/packages.rs
+msgid "Later"
+msgstr "Später"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Restart desktop"
+msgstr "Oberfläche neu starten"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Checking for updates failed"
+msgstr "Die Suche nach Updates ist fehlgeschlagen"
+
+#: rust/settings/src/pages/packages.rs
+msgid "{program} stopped with this message. Nothing was changed."
+msgstr "{program} endete mit dieser Meldung. Nichts wurde geändert."
+
+#: rust/settings/src/pages/packages.rs
+msgid "(no message)"
+msgstr "(keine Meldung)"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Details"
+msgstr "Details"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Your changes"
+msgstr "Deine Änderungen"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Results"
+msgstr "Ergebnisse"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Alpine packages, including software without a store page, such as RetroArch. Flatpaks are in Software."
+msgstr "Alpine-Pakete, auch Software ohne Eintrag im Store wie RetroArch. Flatpaks findest du in Software."
+
+#: rust/settings/src/pages/packages.rs
+msgid "Added by you"
+msgstr "Von dir hinzugefügt"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Removed by you"
+msgstr "Von dir entfernt"
+
+#: rust/settings/src/pages/packages.rs
+msgctxt "packages"
+msgid "None"
+msgstr "Keine"
+
+#: rust/settings/src/pages/packages.rs
+msgid "1 updates available"
+msgstr "1 Update verfügbar"
+
+#: rust/settings/src/pages/packages.rs
+msgid "{n} update available"
+msgstr "{n} Update verfügbar"
+
+#: rust/settings/src/pages/packages.rs
+msgid "{n} updates available"
+msgstr "{n} Updates verfügbar"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Last checked {when}"
+msgstr "Zuletzt gesucht {when}"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Up to date"
+msgstr "Aktuell"
+
+#: rust/settings/src/pages/packages.rs
+msgid "last checked {when}"
+msgstr "zuletzt gesucht {when}"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Never checked. Nothing is fetched until you tap Check."
+msgstr "Noch nie gesucht. Geladen wird erst, wenn du auf „Suchen“ tippst."
+
+#: rust/settings/src/pages/packages.rs
+msgid "Check for updates"
+msgstr "Nach Updates suchen"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Check"
+msgstr "Suchen"
+
+#: rust/settings/src/pages/packages.rs
+msgid "{n} result"
+msgstr "{n} Ergebnis"
+
+#: rust/settings/src/pages/packages.rs
+msgid "{n} results"
+msgstr "{n} Ergebnisse"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Showing {n}"
+msgstr "{n} gezeigt"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Alpine packages"
+msgstr "Alpine-Pakete"
+
+#: rust/settings/src/pages/packages.rs
+msgid "More than {limit} results; the first {limit} are shown. Refine your search to see the rest."
+msgstr "Mehr als {limit} Ergebnisse, die ersten {limit} sind zu sehen. Verfeinere die Suche für den Rest."
+
+#: rust/settings/src/pages/packages.rs
+msgid "No package matches. Try part of the name, or a word from its description."
+msgstr "Kein Paket passt. Versuche einen Teil des Namens oder ein Wort aus der Beschreibung."
+
+#: rust/settings/src/pages/packages.rs
+msgid "“{query}”"
+msgstr "„{query}“"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Not installed"
+msgstr "Verfügbar"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Installed · added by you"
+msgstr "Selbst installiert"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Install {name}"
+msgstr "{name} installieren"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Shows what comes along before anything changes"
+msgstr "Zeigt vor jeder Änderung, was mitkommt"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Version"
+msgstr "Version"
+
+#: rust/settings/src/pages/packages.rs rust/settings/src/pages/system.rs
+msgid "Download"
+msgstr "Laden"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Installed size"
+msgstr "Installierte Größe"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Homepage"
+msgstr "Webseite"
+
+#: rust/settings/src/pages/packages.rs rust/settings/src/pages/typing.rs
+msgid "Nothing yet"
+msgstr "Noch nichts"
+
+#: rust/settings/src/pages/packages.rs
+msgid "1 packages"
+msgstr "1 Paket"
+
+#: rust/settings/src/pages/packages.rs
+msgid "{n} package"
+msgstr "{n} Paket"
+
+#: rust/settings/src/pages/packages.rs
+msgid "{n} packages"
+msgstr "{n} Pakete"
+
+#: rust/settings/src/pages/packages.rs
+msgid "This system was not started from a deployment: there is no system to compare with."
+msgstr "Dieses System läuft ohne Systemabbild, darum fehlt der Vergleich."
+
+#: rust/settings/src/pages/packages.rs
+msgid "Kept when the system updates. Manual edits of the system are not."
+msgstr "Bleibt bei Systemupdates erhalten. Änderungen am System von Hand nicht."
+
+#: rust/settings/src/pages/packages.rs
+msgid "Part of the system · removed by you"
+msgstr "Teil des Systems · von dir entfernt"
+
+#: rust/settings/src/pages/packages.rs
+msgid "{version} · older than the system’s {base}"
+msgstr "{version} · älter als {base} im System"
+
+#: rust/settings/src/pages/packages.rs
+msgid "{version} · the system has {base}"
+msgstr "{version} · das System hat {base}"
+
+#: rust/settings/src/pages/packages.rs
+msgid "GlassineOS never checks on its own. Checking fetches the package lists, about 2 MB; nothing is installed."
+msgstr "GlassineOS sucht nie von selbst. Die Suche lädt die Paketlisten, etwa 2 MB, und installiert nichts."
+
+#: rust/settings/src/pages/packages.rs
+msgid "Never checked"
+msgstr "Noch nie gesucht"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Last checked"
+msgstr "Zuletzt gesucht"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Check again"
+msgstr "Erneut suchen"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Fetches the package lists, about 2 MB"
+msgstr "Lädt die Paketlisten, etwa 2 MB"
+
+#: rust/settings/src/pages/packages.rs
+msgid "1 updates"
+msgstr "1 Update"
+
+#: rust/settings/src/pages/packages.rs
+msgid "{n} update"
+msgstr "{n} Update"
+
+#: rust/settings/src/pages/packages.rs
+msgid "{n} updates"
+msgstr "{n} Updates"
+
+#: rust/settings/src/pages/packages.rs
+msgid "Available"
+msgstr "Verfügbar"
+
+#: rust/settings/src/pages/packages.rs
+msgid "exit status {code}"
+msgstr "Exit-Status {code}"
+
+#: rust/settings/src/pages/packages.rs
+msgid "No output yet: a failed change shows its full apk output here."
+msgstr "Noch keine Ausgabe. Nach einer fehlgeschlagenen Änderung steht hier die ganze Ausgabe von apk."
+
+#: rust/settings/src/pages/packages.rs
+msgid "apk output"
+msgstr "Ausgabe von apk"
 
 #: rust/settings/src/pages/system.rs
 msgid "Two-finger tap"
@@ -2219,7 +4013,7 @@ msgstr "Linker Rand"
 msgid "Right edge"
 msgstr "Rechter Rand"
 
-#: rust/settings/src/pages/system.rs
+#: rust/settings/src/pages/system.rs rust/settings/src/typing.rs
 msgid "Space"
 msgstr "Platz"
 
@@ -2292,10 +4086,6 @@ msgid "Storage"
 msgstr "Speicher"
 
 #: rust/settings/src/pages/system.rs
-msgid "Installed"
-msgstr "Installiert"
-
-#: rust/settings/src/pages/system.rs
 msgid "Update ready ({version})"
 msgstr "Update bereit ({version})"
 
@@ -2348,10 +4138,6 @@ msgid "It installs the next time you restart"
 msgstr "Wird beim nächsten Neustart installiert"
 
 #: rust/settings/src/pages/system.rs
-msgid "Download"
-msgstr "Laden"
-
-#: rust/settings/src/pages/system.rs
 msgid "The system looks for an update and tells you. Nothing downloads until you ask"
 msgstr "Das System sucht nach Updates und meldet sie. Geladen wird erst auf deinen Wunsch"
 
@@ -2398,6 +4184,298 @@ msgstr "Danach kannst du nicht mehr zum {day} zurück. Dateien, Apps und Einstel
 #: rust/settings/src/pages/system.rs
 msgid "Remove the restore point?"
 msgstr "Wiederherstellungspunkt entfernen?"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Suggest"
+msgstr "Vorschlagen"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Suggest & learn"
+msgstr "Und lernen"
+
+#: rust/settings/src/pages/typing.rs
+msgid "On-screen keyboard layout"
+msgstr "Bildschirmtastatur"
+
+#: rust/settings/src/pages/typing.rs rust/settings/src/setup/data.rs rust/settings/src/typing.rs
+msgid "German"
+msgstr "Deutsch"
+
+#: rust/settings/src/pages/typing.rs
+msgid "US English"
+msgstr "US-Englisch"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Learned words only for now"
+msgstr "Vorerst nur gelernte Wörter"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Suggestions in {languages} for now"
+msgstr "Vorerst Vorschläge in {languages}"
+
+#: rust/settings/src/pages/typing.rs
+msgid "No dictionary for {language}"
+msgstr "Kein Wörterbuch für {language}"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Hardware keyboard layout"
+msgstr "Angeschlossene Tastatur"
+
+#: rust/settings/src/pages/typing.rs
+msgid "As the on-screen keyboard"
+msgstr "Wie die Bildschirmtastatur"
+
+#: rust/settings/src/pages/typing.rs
+msgid "No dictionary · learned words only"
+msgstr "Kein Wörterbuch · nur gelernte Wörter"
+
+#: rust/settings/src/pages/typing.rs
+msgid "mixed in one row"
+msgstr "gemischt in einer Reihe"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Behaviour"
+msgstr "Verhalten"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Show on text focus"
+msgstr "Bei Textfeldern zeigen"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Opens when a text field is tapped, unless a keyboard is connected"
+msgstr "Öffnet sich beim Tippen auf ein Textfeld, außer mit angeschlossener Tastatur"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Typing"
+msgstr "Tippen"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Suggestions"
+msgstr "Vorschläge"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Three words above the keys, from the text before the cursor"
+msgstr "Drei Wörter über den Tasten, aus dem Text vor dem Cursor"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Learned words only"
+msgstr "Nur gelernte Wörter"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Suggestion languages"
+msgstr "Sprachen für Vorschläge"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Email & web addresses"
+msgstr "E-Mail- und Webadressen"
+
+#: rust/settings/src/pages/typing.rs
+msgid "No suggestions in these fields"
+msgstr "Keine Vorschläge in diesen Feldern"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Learned like any other field"
+msgstr "Gelernt wie jedes andere Feld"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Suggestions, but nothing typed there is learned"
+msgstr "Vorschläge, aber dort Getipptes wird nicht gelernt"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Handwriting"
+msgstr "Handschrift"
+
+#: rust/settings/src/pages/typing.rs
+msgid "A pen tap on an empty field lays a sheet of paper over it"
+msgstr "Ein Tippen mit dem Stift auf ein leeres Feld legt ein Blatt Papier darüber"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Learn as I go"
+msgstr "Mitlernen"
+
+#: rust/settings/src/pages/typing.rs
+msgid "New words and corrected handwriting, kept on this device only"
+msgstr "Neue Wörter und korrigierte Handschrift, nur auf diesem Gerät"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Reading…"
+msgstr "Wird gelesen …"
+
+#: rust/settings/src/pages/typing.rs
+msgid "{n} removed"
+msgstr "{n} entfernt"
+
+#: rust/settings/src/pages/typing.rs
+msgid "None yet"
+msgstr "Noch keine"
+
+#: rust/settings/src/pages/typing.rs
+msgid "{n} word"
+msgstr "{n} Wort"
+
+#: rust/settings/src/pages/typing.rs
+msgid "{n} words"
+msgstr "{n} Wörter"
+
+#: rust/settings/src/pages/typing.rs
+msgid "{n} handwriting sample"
+msgstr "{n} Handschriftprobe"
+
+#: rust/settings/src/pages/typing.rs
+msgid "{n} handwriting samples"
+msgstr "{n} Handschriftproben"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Learned words"
+msgstr "Gelernte Wörter"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Erase what was learned"
+msgstr "Gelerntes löschen"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Nothing learned"
+msgstr "Nichts gelernt"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Erase"
+msgstr "Löschen"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Handwriting of {n} other writer is kept in the Handwriting samples app, and removed there."
+msgstr "Die Handschrift von {n} anderen Person liegt in der App Handschriftproben und wird dort entfernt."
+
+#: rust/settings/src/pages/typing.rs
+msgid "Handwriting of {n} other writers is kept in the Handwriting samples app, and removed there."
+msgstr "Die Handschrift von {n} anderen Personen liegt in der App Handschriftproben und wird dort entfernt."
+
+#: rust/settings/src/pages/typing.rs
+msgid "Keyboard shortcuts"
+msgstr "Tastenkürzel"
+
+#: rust/settings/src/pages/typing.rs
+msgid "With a connected keyboard"
+msgstr "Mit angeschlossener Tastatur"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Suggestions come from every language that is on, in one row, leaning to the language you are writing in. A word you pick or type is learned into its language."
+msgstr "Vorschläge kommen aus allen eingeschalteten Sprachen in einer Reihe, bevorzugt aus der, in der du gerade schreibst. Gewählte und getippte Wörter lernt ihre Sprache."
+
+#: rust/settings/src/pages/typing.rs
+msgid "No language that is on has a dictionary, so suggestions come only from learned words. Install one below."
+msgstr "Keine eingeschaltete Sprache hat ein Wörterbuch, darum kommen Vorschläge nur aus gelernten Wörtern. Installiere unten eins."
+
+#: rust/settings/src/pages/typing.rs
+msgid "No language that is on has a dictionary, so suggestions come only from learned words. Install one below or turn on an installed one."
+msgstr "Keine eingeschaltete Sprache hat ein Wörterbuch, darum kommen Vorschläge nur aus gelernten Wörtern. Installiere unten eins oder schalte ein installiertes ein."
+
+#: rust/settings/src/pages/typing.rs
+msgid "On the keyboard"
+msgstr "Auf der Tastatur"
+
+#: rust/settings/src/pages/typing.rs
+msgid "No language is installed yet."
+msgstr "Noch ist keine Sprache installiert."
+
+#: rust/settings/src/pages/typing.rs
+msgid "Add a language"
+msgstr "Sprache hinzufügen"
+
+#: rust/settings/src/pages/typing.rs
+msgid "No other language in the package lists. Check for updates in Packages to read them again."
+msgstr "Keine weitere Sprache in den Paketlisten. Suche unter Pakete nach Updates, um sie neu zu lesen."
+
+#: rust/settings/src/pages/typing.rs
+msgid "Install for suggestions"
+msgstr "Für Vorschläge installieren"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Not in the package lists"
+msgstr "Nicht in den Paketlisten"
+
+#: rust/settings/src/pages/typing.rs
+msgid "All keyboard languages"
+msgstr "Alle Tastatursprachen"
+
+#: rust/settings/src/pages/typing.rs
+msgid "In Packages, where installed ones can also be removed"
+msgstr "Unter Pakete, wo sich installierte auch entfernen lassen"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Languages"
+msgstr "Sprachen"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Words the keyboard learned from your typing, kept on this device only. Hold a word in the suggestions to remove it. The folder holds them in a plain text file you can edit."
+msgstr "Wörter, die die Tastatur beim Tippen gelernt hat, nur auf diesem Gerät. Halte ein Wort in den Vorschlägen, um es zu entfernen. Der Ordner enthält sie als Textdatei, die du bearbeiten kannst."
+
+#: rust/settings/src/pages/typing.rs
+msgid "If the file was edited by hand, its first line must stay as it was: glassine-words, the version and a number."
+msgstr "Beim Bearbeiten von Hand muss die erste Zeile bleiben, wie sie war: glassine-words, die Version und eine Zahl."
+
+#: rust/settings/src/pages/typing.rs
+msgid "Reading the learned words…"
+msgstr "Gelernte Wörter werden gelesen …"
+
+#: rust/settings/src/pages/typing.rs
+msgid "In all"
+msgstr "Insgesamt"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Last learned"
+msgstr "Zuletzt gelernt"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Word folder"
+msgstr "Wortordner"
+
+#: rust/settings/src/pages/typing.rs
+msgid "No words are learned yet. Their folder is made when the first word is learned."
+msgstr "Noch sind keine Wörter gelernt. Ihr Ordner entsteht mit dem ersten."
+
+#: rust/settings/src/pages/typing.rs
+msgid "Open the word folder"
+msgstr "Wortordner öffnen"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Copied"
+msgstr "Kopiert"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Copy"
+msgstr "Kopieren"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Nothing on this system opens folders. The words are in the file “words” there; a text editor opens it."
+msgstr "Kein Programm auf diesem System öffnet Ordner. Die Wörter stehen dort in der Datei „words“, ein Texteditor öffnet sie."
+
+#: rust/settings/src/pages/typing.rs
+msgid "The learned words and the removed list"
+msgstr "Die gelernten Wörter und die Liste der entfernten"
+
+#: rust/settings/src/pages/typing.rs
+msgid "The learned words can’t be read"
+msgstr "Die gelernten Wörter sind nicht lesbar"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Forget all learned words"
+msgstr "Alle gelernten Wörter vergessen"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Words"
+msgstr "Wörter"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Erase what was learned?"
+msgstr "Gelerntes löschen?"
+
+#: rust/settings/src/pages/typing.rs
+msgid "Forget all learned words?"
+msgstr "Alle gelernten Wörter vergessen?"
+
+#: rust/settings/src/pages/typing.rs
+msgid "The learned words and the list of removed words are deleted from this device. Removed words can be suggested again. This can’t be undone."
+msgstr "Die gelernten Wörter und die Liste der entfernten werden von diesem Gerät gelöscht. Entfernte Wörter können wieder vorgeschlagen werden. Das lässt sich nicht rückgängig machen."
 
 #: rust/settings/src/pen.rs
 msgid "Brush"
@@ -2468,10 +4546,6 @@ msgid "Installing"
 msgstr "Installation"
 
 #: rust/settings/src/setup.rs
-msgid "Done"
-msgstr "Fertig"
-
-#: rust/settings/src/setup.rs
 msgid "welcome"
 msgstr "Willkommen"
 
@@ -2531,11 +4605,7 @@ msgstr "GlassineOS-Einrichtung"
 msgid "English"
 msgstr "Englisch"
 
-#: rust/settings/src/setup/data.rs
-msgid "German"
-msgstr "Deutsch"
-
-#: rust/settings/src/setup/data.rs
+#: rust/settings/src/setup/data.rs rust/settings/src/typing.rs
 msgid "French"
 msgstr "Französisch"
 
@@ -2543,7 +4613,7 @@ msgstr "Französisch"
 msgid "Spanish"
 msgstr "Spanisch"
 
-#: rust/settings/src/setup/data.rs
+#: rust/settings/src/setup/data.rs rust/settings/src/typing.rs
 msgid "Norwegian"
 msgstr "Norwegisch"
 
@@ -2555,15 +4625,15 @@ msgstr "Niederländisch"
 msgid "Polish"
 msgstr "Polnisch"
 
-#: rust/settings/src/setup/data.rs
+#: rust/settings/src/setup/data.rs rust/settings/src/typing.rs
 msgid "English (UK)"
 msgstr "Englisch (UK)"
 
-#: rust/settings/src/setup/data.rs
+#: rust/settings/src/setup/data.rs rust/settings/src/typing.rs
 msgid "English (US)"
 msgstr "Englisch (USA)"
 
-#: rust/settings/src/setup/data.rs
+#: rust/settings/src/setup/data.rs rust/settings/src/typing.rs
 msgid "German, no dead keys"
 msgstr "Deutsch, ohne Tottasten"
 
@@ -2577,7 +4647,7 @@ msgstr "Lesen"
 
 #: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
 msgid "Books, PDFs and comics, tuned for e-ink"
-msgstr "Bücher, PDFs und Comics, auf E-Ink abgestimmt"
+msgstr "Bücher, PDFs und Comics für E-Ink"
 
 #: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
 msgid "Note-taking"
@@ -2585,7 +4655,7 @@ msgstr "Notizen"
 
 #: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
 msgid "Handwriting with pen pressure, and typed notes"
-msgstr "Handschrift mit Stiftdruck und getippte Notizen"
+msgstr "Handschrift und getippte Notizen"
 
 #: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
 msgid "Office"
@@ -2593,7 +4663,7 @@ msgstr "Büro"
 
 #: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
 msgid "Documents, spreadsheets and slides"
-msgstr "Dokumente, Tabellen und Präsentationen"
+msgstr "Texte, Tabellen, Präsentationen"
 
 #: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
 msgid "Writing"
@@ -2601,7 +4671,7 @@ msgstr "Schreiben"
 
 #: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
 msgid "Distraction-free Markdown with grammar checks"
-msgstr "Ablenkungsfreies Markdown mit Grammatikprüfung"
+msgstr "Ruhiges Markdown, prüft Grammatik"
 
 #: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
 msgid "Containers"
@@ -2609,7 +4679,7 @@ msgstr "Container"
 
 #: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
 msgid "Run containers with Podman, under your own account"
-msgstr "Container mit Podman im eigenen Konto ausführen"
+msgstr "Container mit Podman im Konto"
 
 #: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
 msgid "Development"
@@ -2617,23 +4687,23 @@ msgstr "Entwicklung"
 
 #: rust/settings/src/setup/data.rs
 msgid "Editors, compilers and version control"
-msgstr "Editoren, Compiler und Versionsverwaltung"
+msgstr "Editoren, Compiler, Versionen"
 
 #: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
 msgid "Science & education"
-msgstr "Wissenschaft und Bildung"
+msgstr "Wissenschaft"
 
 #: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
 msgid "Sky charts, maps, flash cards, GIS"
-msgstr "Sternkarten, Landkarten, Karteikarten, GIS"
+msgstr "Sterne, Landkarten, Karteikarten, GIS"
 
 #: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
 msgid "Sync & backup"
-msgstr "Abgleich und Sicherung"
+msgstr "Sync & Backup"
 
 #: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
 msgid "Keep folders in step with your other devices"
-msgstr "Ordner mit deinen anderen Geräten abgleichen"
+msgstr "Ordner mit Geräten abgleichen"
 
 #: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
 msgid "Android apps"
@@ -2641,7 +4711,7 @@ msgstr "Android-Apps"
 
 #: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
 msgid "Run Android apps in a window (Waydroid)"
-msgstr "Android-Apps im Fenster ausführen (Waydroid)"
+msgstr "Android-Apps im Fenster (Waydroid)"
 
 #: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
 msgid "Games"
@@ -2649,7 +4719,7 @@ msgstr "Spiele"
 
 #: rootfs/usr/share/glassine/setup/packs.conf rust/settings/src/setup/data.rs
 msgid "Slow games that suit a slow screen"
-msgstr "Ruhige Spiele für einen ruhigen Bildschirm"
+msgstr "Ruhige Spiele für E-Ink"
 
 #: rust/settings/src/setup/data.rs
 msgid "{n} pack"
@@ -2748,10 +4818,6 @@ msgid "Step {n} of {count} · {name}"
 msgstr "Schritt {n} von {count} · {name}"
 
 #: rust/settings/src/setup/draw.rs
-msgid "Install"
-msgstr "Installieren"
-
-#: rust/settings/src/setup/draw.rs
 msgid "Start"
 msgstr "Starten"
 
@@ -2765,11 +4831,11 @@ msgstr "Vorerst keine"
 
 #: rust/settings/src/setup/draw.rs
 msgid "Skip"
-msgstr "Überspringen"
+msgstr "Später"
 
 #: rust/settings/src/setup/draw.rs
 msgid "{size} download"
-msgstr "{size} zu laden"
+msgstr "{size} laden"
 
 #: rust/settings/src/setup/draw.rs
 msgid "{size} free"
@@ -2777,7 +4843,7 @@ msgstr "{size} frei"
 
 #: rust/settings/src/setup/draw.rs
 msgid "Connected to {network}"
-msgstr "Verbunden mit {network}"
+msgstr "WLAN: {network}"
 
 #: rust/settings/src/setup/draw.rs
 msgid "nothing to download"
@@ -2797,7 +4863,7 @@ msgstr "Kein Neustart nötig"
 
 #: rust/settings/src/setup/steps.rs
 msgid "Swipe three fingers up for the overview of your screens"
-msgstr "Mit drei Fingern nach oben wischen: Übersicht deiner Bildschirme"
+msgstr "Drei Finger nach oben: Übersicht der Bildschirme"
 
 #: rust/settings/src/setup/steps.rs
 msgid "Hold an app in the drawer for its menu and settings"
@@ -2849,11 +4915,11 @@ msgstr "Beschriftung"
 
 #: rust/settings/src/setup/steps.rs
 msgid "Suggested"
-msgstr "Vorgeschlagen"
+msgstr "Empfohlen"
 
 #: rust/settings/src/setup/steps.rs
 msgid "suggested"
-msgstr "Vorgeschlagen"
+msgstr "Empfohlen"
 
 #: rust/settings/src/setup/steps.rs
 msgid "My pick for you"
@@ -2919,7 +4985,7 @@ msgstr "{n} Orte"
 
 #: rust/settings/src/setup/steps.rs
 msgid "Suggested from your network’s address. No location service is used."
-msgstr "Aus der Adresse deines Netzwerks abgeleitet. Kein Ortungsdienst wird genutzt."
+msgstr "Aus deiner Netzwerkadresse abgeleitet, ohne Ortungsdienst."
 
 #: rust/settings/src/setup/steps.rs
 msgid "Time and formats"
@@ -3071,10 +5137,6 @@ msgid "Setup stopped: {why}"
 msgstr "Einrichtung angehalten: {why}"
 
 #: rust/settings/src/setup/steps.rs
-msgid "Try again"
-msgstr "Noch einmal"
-
-#: rust/settings/src/setup/steps.rs
 msgid "Start anyway"
 msgstr "Trotzdem starten"
 
@@ -3141,10 +5203,6 @@ msgstr "Aussehen und Bildschirm werden eingestellt"
 #: rust/settings/src/setup/system.rs
 msgid "Cleaning up"
 msgstr "Aufräumen"
-
-#: rust/settings/src/setup/system.rs
-msgid "Installing {name}"
-msgstr "{name} wird installiert"
 
 #: rust/settings/src/setup/system.rs
 msgid "charging"
@@ -3466,7 +5524,7 @@ msgstr "%-d. %b %Y"
 msgid "%-d %B"
 msgstr "%-d. %B"
 
-#: rust/settings/src/system.rs
+#: rust/settings/src/system.rs rust/settings/src/typing.rs
 msgid "%-d %B %Y"
 msgstr "%-d. %B %Y"
 
@@ -3542,17 +5600,202 @@ msgstr "Um den Wiederherstellungspunkt zu ändern"
 msgid "That did not work. Nothing was changed."
 msgstr "Das hat nicht geklappt. Nichts wurde geändert."
 
-#: rust/settings/src/ui.rs src/glassine-shell.c
-msgid "Cancel"
-msgstr "Abbrechen"
+#: rust/settings/src/typing.rs
+msgid "Terminal"
+msgstr "Terminal"
+
+#: rust/settings/src/typing.rs
+msgid "Close the window"
+msgstr "Fenster schließen"
+
+#: rust/settings/src/typing.rs
+msgid "End the session (sway exits)"
+msgstr "Sitzung beenden (sway endet)"
+
+#: rust/settings/src/typing.rs
+msgid "Super, Super+Space"
+msgstr "Super, Super+Leer"
+
+#: rust/settings/src/typing.rs
+msgid "Alt+Tab, Super+Tab"
+msgstr "Alt+Tab, Super+Tab"
+
+#: rust/settings/src/typing.rs
+msgid "Overview of screens and apps"
+msgstr "Übersicht der Bildschirme und Apps"
+
+#: rust/settings/src/typing.rs
+msgid "Super+arrows"
+msgstr "Super+Pfeile"
+
+#: rust/settings/src/typing.rs
+msgid "Focus the window that way"
+msgstr "Zum Fenster in dieser Richtung"
+
+#: rust/settings/src/typing.rs
+msgid "Super+Shift+arrows"
+msgstr "Super+Umschalt+Pfeile"
+
+#: rust/settings/src/typing.rs
+msgid "Swap with the window that way"
+msgstr "Mit dem Fenster in dieser Richtung tauschen"
+
+#: rust/settings/src/typing.rs
+msgid "Workspace 1–9"
+msgstr "Bildschirm 1–9"
+
+#: rust/settings/src/typing.rs
+msgid "Immersive on/off"
+msgstr "Vollbild ein/aus"
+
+#: rust/settings/src/typing.rs
+msgid "Power menu"
+msgstr "Ein/Aus-Menü"
+
+#: rust/settings/src/typing.rs
+msgid "Refresh the whole screen (clears ghosting)"
+msgstr "Ganzen Bildschirm auffrischen (entfernt Geisterbilder)"
+
+#: rust/settings/src/typing.rs
+msgid "Print"
+msgstr "Druck"
+
+#: rust/settings/src/typing.rs
+msgid "Screenshot to Pictures/Screenshots"
+msgstr "Bildschirmfoto nach Pictures/Screenshots"
+
+#: rust/settings/src/typing.rs
+msgid "Volume keys"
+msgstr "Lautstärketasten"
+
+#: rust/settings/src/typing.rs
+msgid "Louder, quieter, mute"
+msgstr "Lauter, leiser, stumm"
+
+#: rust/settings/src/typing.rs
+msgid "Mic mute key"
+msgstr "Mikrofontaste"
+
+#: rust/settings/src/typing.rs
+msgid "Microphone on/off"
+msgstr "Mikrofon ein/aus"
+
+#: rust/settings/src/typing.rs
+msgid "Media keys"
+msgstr "Medientasten"
+
+#: rust/settings/src/typing.rs
+msgid "Play/pause, next, previous, stop"
+msgstr "Wiedergabe/Pause, weiter, zurück, Stopp"
+
+#: rust/settings/src/typing.rs
+msgid "Brightness keys"
+msgstr "Helligkeitstasten"
+
+#: rust/settings/src/typing.rs
+msgid "Front light brighter, darker"
+msgstr "Beleuchtung heller, dunkler"
+
+#: rust/settings/src/typing.rs
+msgid "Shift+brightness keys"
+msgstr "Umschalt+Helligkeitstasten"
+
+#: rust/settings/src/typing.rs
+msgid "Warmer, cooler"
+msgstr "Wärmer, kühler"
+
+#: rust/settings/src/typing.rs
+msgid "Super"
+msgstr "Super"
+
+#: rust/settings/src/typing.rs
+msgid "Alt"
+msgstr "Alt"
+
+#: rust/settings/src/typing.rs
+msgid "Ctrl"
+msgstr "Strg"
+
+#: rust/settings/src/typing.rs
+msgid "Shift"
+msgstr "Umschalt"
+
+#: rust/settings/src/typing.rs
+msgid "Enter"
+msgstr "Eingabe"
+
+#: rust/settings/src/typing.rs
+msgid "Del"
+msgstr "Entf"
+
+#: rust/settings/src/typing.rs
+msgid "{words} word"
+msgstr "{words} Wort"
+
+#: rust/settings/src/typing.rs
+msgid "{words} words"
+msgstr "{words} Wörter"
+
+#: rust/settings/src/typing.rs
+msgctxt "words"
+msgid "None"
+msgstr "Keine"
+
+#: rust/settings/src/typing.rs
+msgid "Yesterday"
+msgstr "Gestern"
+
+#: rust/settings/src/typing.rs
+msgid "Word suggestions aren’t installed on this system."
+msgstr "Wortvorschläge sind auf diesem System nicht installiert."
+
+#: rust/settings/src/typing.rs
+msgid "glassine-predict words {verb} stopped with status {status}."
+msgstr "glassine-predict words {verb} endete mit Status {status}."
+
+#: rust/settings/src/typing.rs
+msgid "Your keyboard layout"
+msgstr "Deine Tastaturbelegung"
+
+#: rust/settings/src/typing.rs
+msgid "Turned on, not installed"
+msgstr "Eingeschaltet, nicht installiert"
+
+#: rust/settings/src/typing.rs
+msgid "{file} is not a text file."
+msgstr "{file} ist keine Textdatei."
+
+#: rust/settings/src/typing.rs
+msgid "At least one language"
+msgstr "Mindestens eine Sprache"
+
+#: rust/settings/src/typing.rs
+msgid "Suggestions need a language. To have none, turn Suggestions off on the Keyboard page."
+msgstr "Vorschläge brauchen eine Sprache. Ohne Vorschläge geht es, wenn du sie auf der Seite Tastatur ausschaltest."
+
+#: rust/settings/src/typing.rs
+msgid "At most 4 languages"
+msgstr "Höchstens 4 Sprachen"
+
+#: rust/settings/src/typing.rs
+msgid "Turn another language off first."
+msgstr "Schalte zuerst eine andere Sprache aus."
+
+#: rust/settings/src/typing.rs
+msgid "Could not erase what was learned"
+msgstr "Gelerntes konnte nicht gelöscht werden"
+
+#: rust/settings/src/typing.rs
+msgid "Could not forget the learned words"
+msgstr "Gelernte Wörter konnten nicht vergessen werden"
+
+#: rust/settings/src/typing.rs
+msgid "glassine-handwriting samples erase stopped with status {status}."
+msgstr "glassine-handwriting samples erase endete mit Status {status}."
 
 #: rust/settings/src/ui.rs
 msgid "Power"
 msgstr "Energie"
-
-#: rust/settings/src/ui.rs
-msgid "OK"
-msgstr "OK"
 
 #: rust/settings/src/ui.rs
 msgid "The password couldn’t be checked. Try again, or restart the device."
@@ -3567,10 +5810,6 @@ msgid "NetworkManager gave no reason."
 msgstr "NetworkManager nannte keinen Grund."
 
 #: src/glassine-shell.c
-msgid "Quick settings"
-msgstr "Schnelleinstellungen"
-
-#: src/glassine-shell.c
 msgid "Controls"
 msgstr "Steuerung"
 
@@ -3583,20 +5822,12 @@ msgid "Bits & bobs"
 msgstr "Krimskrams"
 
 #: src/glassine-shell.c
-msgid "Overview"
-msgstr "Übersicht"
-
-#: src/glassine-shell.c
 msgid "The spread"
 msgstr "Die Doppelseite"
 
 #: src/glassine-shell.c
 msgid "The big picture"
 msgstr "Das große Ganze"
-
-#: src/glassine-shell.c
-msgid "Notifications"
-msgstr "Mitteilungen"
 
 #: src/glassine-shell.c
 msgid "Notices"
@@ -3684,7 +5915,7 @@ msgstr "Lichteinstellungen werden geöffnet …"
 
 #: src/glassine-shell.c
 msgid "E-ink fluidity"
-msgstr "E-Ink-Bewegung"
+msgstr "E-Ink-Bildfluss"
 
 #: src/glassine-shell.c
 msgid "%A, %-d %B"

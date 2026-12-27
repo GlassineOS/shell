@@ -133,3 +133,7 @@ Headlines
 ~\b(Deutsch|Español|Français)\b
 ~^(~|/)[\w./-]*/glassine/predict$
 ~^glassine-predict: the learned words file can't be read$
+~^(Flatpak · )?org\.gnome\.Geary$
+~^gnumeric$
+~· marble ·
+~^Personal ·

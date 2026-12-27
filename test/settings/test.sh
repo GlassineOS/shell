@@ -1,6 +1,6 @@
 #!/bin/sh
 # Settings and the first-run setup (rust/, specs/025-rust-settings): built, then used as a person does.
-# test.sh [pages|flow|hand|bt|acc|start|setup|helpers|sizes|theme|pim|words|tools|fraction|measure ...] (all without an argument; measure runs alone, after the others)
+# test.sh [pages|flow|hand|bt|acc|start|setup|helpers|sizes|theme|pim|words|tools|fraction|languages|measure ...] (all without an argument; measure runs alone, after the others)
 #   pages    every page and state at 13 windows in greys, four in colour (EVERY=1: each in all four voices); and every step of the setup
 #   flow     taps and keys, with sample data and a stand-in nmcli
 #   hand     writing in the pen's area, and copying
@@ -14,6 +14,8 @@
 #   pim      the Accounts page against the real calendar service and test servers (test/accounts)
 #   words    the word suggestions, with this repository's glassine-predict
 #   tools    the assistant's settings tools (glassine-settings tools)
+#   languages  (specs/028-languages) the catalogues are whole; every page in a test language, for texts that were
+#            missed, and in German, for texts that are cut off; the language chosen on its page
 #   fraction a window on an output of a fractional scale
 #   measure  time to the first picture and memory, on a tablet's and a reader's screen
 # Everything is kept in rust/target/test; the pictures of the windows in its live/.
@@ -22,7 +24,7 @@ D=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$D/../.." && pwd)
 N=$REPO/rust/target/test
 UI=$(sh "$REPO/test/ui.sh")
-WHAT=${*:-pages flow hand bt acc start setup helpers sizes theme pim words tools fraction measure}
+WHAT=${*:-pages flow hand bt acc start setup helpers sizes theme pim words tools fraction languages measure}
 mkdir -p "$N/home/.local/share/fonts" "$N/home/.local/share/icons" "$N/live"
 IMG=$(docker build -q "$D")
 [ -d "$N/ui" ] && [ "$(git -C "$N/ui" rev-parse HEAD)" = "$(git -C "$UI" rev-parse HEAD)" ] || { rm -rf "$N/ui"; cp -r "$UI" "$N/ui"; }
@@ -69,6 +71,17 @@ case " $WHAT " in *" sizes "*)
     done
     for p in $sizes; do wait "$p" || fail=1; done
     for i in $shards; do cat "$N/sizes-$i.log"; done ;;
+esac
+case " $WHAT " in *" languages "*)
+    python3 "$REPO/tools/i18n" check || fail=1
+    in_ "python3 /src/tools/i18n compile /s/locale && GLASSINE_LOCALEDIR=/s/locale cargo test --locked --release -q -p glassine-settings -- --ignored --exact language::tests::chosen_on_its_page 2>&1 | grep 'test result: ok. 1 passed'" || { echo "FAIL the language chosen on its page"; fail=1; }
+    langs=
+    for i in $shards; do
+        in_ "a=0; for t in all setup; do SHARD=$i/$cores python3 /src/test/settings/languages.py $P \$t || a=1; done; exit \$a" > "$N/languages-$i.log" 2>&1 &
+        langs="$langs $!"
+    done
+    for p in $langs; do wait "$p" || fail=1; done
+    for i in $shards; do cat "$N/languages-$i.log"; done | sort -u ;;
 esac
 case " $WHAT " in *" pim "*|*" words "*)
     # (the test program with the driver in it)

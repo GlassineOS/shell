@@ -530,7 +530,7 @@ pub fn build(ui: &Ui, page: &str) -> Page {
         "pkg" => {
             let n = &ui.pk.sel;
             let (i, inst) = (d.info(n), d.installed(n));
-            let status = if !inst { tr!("Not installed").to_string() } else if d.added.contains(n) { format!("{} · {}", tr!("Installed"), tr!("added by you")) } else { tr!("Installed").into() };
+            let status = if !inst { tr!("Not installed").to_string() } else if d.added.contains(n) { tr!("Installed · added by you").into() } else { tr!("Installed").into() };
             let (word, label, op, shows) = if inst {
                 (tr!("Remove"), tr!("Remove {name}", name = pretty(n)), Op::Remove, tr!("Shows what goes with it before anything changes"))
             } else {
