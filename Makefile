@@ -98,6 +98,7 @@ check:
 	sh test/bgprio/test.sh
 	sh test/pkgindex/test.sh
 	sh test/zram/test.sh
+	sh test/osk/test.sh
 	sh test/rotd/test.sh
 	sh test/predict/test.sh
 

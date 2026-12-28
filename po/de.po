@@ -4598,6 +4598,38 @@ msgid "Not on the list of common passwords"
 msgstr "Nicht auf der Liste häufiger Passwörter"
 
 #: rust/settings/src/setup.rs
+msgid "Type your name."
+msgstr "Gib deinen Namen ein."
+
+#: rust/settings/src/setup.rs
+msgid "A name can’t have a colon."
+msgstr "Ein Name darf keinen Doppelpunkt enthalten."
+
+#: rust/settings/src/setup.rs
+msgid "Small letters, digits, - and _ only, and a letter first."
+msgstr "Nur Kleinbuchstaben, Ziffern, - und _, am Anfang ein Buchstabe."
+
+#: rust/settings/src/setup.rs
+msgid "The system uses this name. Choose another one."
+msgstr "Das System benutzt diesen Namen. Wähle einen anderen."
+
+#: rust/settings/src/setup.rs
+msgid "Small letters, digits and - only."
+msgstr "Nur Kleinbuchstaben, Ziffern und -."
+
+#: rust/settings/src/setup.rs
+msgid "Too common. Choose another password."
+msgstr "Zu verbreitet. Wähle ein anderes Passwort."
+
+#: rust/settings/src/setup.rs
+msgid "The two passwords are not the same."
+msgstr "Die beiden Passwörter sind nicht gleich."
+
+#: rust/settings/src/setup.rs
+msgid "At least 8 characters, without a colon."
+msgstr "Mindestens 8 Zeichen, ohne Doppelpunkt."
+
+#: rust/settings/src/setup.rs
 msgid "GlassineOS setup"
 msgstr "GlassineOS-Einrichtung"
 
@@ -4818,22 +4850,6 @@ msgid "Step {n} of {count} · {name}"
 msgstr "Schritt {n} von {count} · {name}"
 
 #: rust/settings/src/setup/draw.rs
-msgid "Start"
-msgstr "Starten"
-
-#: rust/settings/src/setup/draw.rs
-msgid "Begin"
-msgstr "Beginnen"
-
-#: rust/settings/src/setup/draw.rs
-msgid "None for now"
-msgstr "Vorerst keine"
-
-#: rust/settings/src/setup/draw.rs
-msgid "Skip"
-msgstr "Später"
-
-#: rust/settings/src/setup/draw.rs
 msgid "{size} download"
 msgstr "{size} laden"
 
@@ -4860,6 +4876,22 @@ msgstr "{n} Schritte"
 #: rust/settings/src/setup/draw.rs
 msgid "Restart is not needed"
 msgstr "Kein Neustart nötig"
+
+#: rust/settings/src/setup/draw.rs
+msgid "Start"
+msgstr "Starten"
+
+#: rust/settings/src/setup/draw.rs
+msgid "Begin"
+msgstr "Beginnen"
+
+#: rust/settings/src/setup/draw.rs
+msgid "None for now"
+msgstr "Vorerst keine"
+
+#: rust/settings/src/setup/draw.rs
+msgid "Skip"
+msgstr "Später"
 
 #: rust/settings/src/setup/steps.rs
 msgid "Swipe three fingers up for the overview of your screens"
@@ -5129,16 +5161,20 @@ msgid "Setup writes only to the GlassineOS partition. Android and TWRP stay wher
 msgstr "Die Einrichtung schreibt nur auf die GlassineOS-Partition. Android und TWRP bleiben: Ein/Aus › Neu starten in Android geht weiterhin."
 
 #: rust/settings/src/setup/steps.rs
-msgid "The screen redraws once per step, not continuously. You can put the tablet down; it won’t sleep until setup is done."
-msgstr "Der Bildschirm wird einmal pro Schritt neu gezeichnet, nicht laufend. Du kannst das Tablet weglegen, es bleibt bis zum Ende an."
-
-#: rust/settings/src/setup/steps.rs
 msgid "Setup stopped: {why}"
 msgstr "Einrichtung angehalten: {why}"
 
 #: rust/settings/src/setup/steps.rs
+msgid "Change something"
+msgstr "Etwas ändern"
+
+#: rust/settings/src/setup/steps.rs
 msgid "Start anyway"
 msgstr "Trotzdem starten"
+
+#: rust/settings/src/setup/steps.rs
+msgid "The screen redraws once per step, not continuously. You can put the tablet down; it won’t sleep until setup is done."
+msgstr "Der Bildschirm wird einmal pro Schritt neu gezeichnet, nicht laufend. Du kannst das Tablet weglegen, es bleibt bis zum Ende an."
 
 #: rust/settings/src/setup/steps.rs
 msgid "finis"

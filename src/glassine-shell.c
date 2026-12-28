@@ -425,11 +425,11 @@ static const char *category(const char *cats)
 
 static int hidden_ids(const char *id)
 {
-    const char *files[2] = { "/etc/glassine/grid-hidden", NULL };
+    const char *files[3] = { "/usr/share/glassine/grid-hidden", "/etc/glassine/grid-hidden", NULL };
     char home[512];
     snprintf(home, sizeof home, "%s/.config/glassine/grid-hidden", getenv("HOME") ? getenv("HOME") : "");
-    files[1] = home;
-    for (int i = 0; i < 2; i++) {
+    files[2] = home;
+    for (int i = 0; i < 3; i++) {
         FILE *f = fopen(files[i], "r");
         if (!f) continue;
         char l[256];
