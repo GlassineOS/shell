@@ -2,7 +2,9 @@
   "version": 1,
   "id": "org.glassine.Settings",
   "name": "Settings",
+  "name[de]": "Einstellungen",
   "description": "Screen light, text size, Wi-Fi and how the device is doing",
+  "description[de]": "Bildschirmlicht, Textgröße, WLAN und wie es dem Gerät geht",
   "command": [
     "/usr/bin/glassine-settings", "tools"
   ],
@@ -10,6 +12,7 @@
     {
       "name": "device_status",
       "title": "Check the device",
+      "title[de]": "Gerät prüfen",
       "description": "Battery, screen light, text size and Wi-Fi now.",
       "changes": false,
       "parameters": {
@@ -20,6 +23,7 @@
     {
       "name": "set_light",
       "title": "Set the screen light",
+      "title[de]": "Bildschirmlicht einstellen",
       "description": "Set the screen light to a level.",
       "changes": true,
       "parameters": {
@@ -40,6 +44,7 @@
     {
       "name": "light_brighter",
       "title": "Brighter screen light",
+      "title[de]": "Bildschirmlicht heller",
       "description": "Make the screen light brighter.",
       "changes": true,
       "parameters": {
@@ -50,6 +55,7 @@
     {
       "name": "light_darker",
       "title": "Darker screen light",
+      "title[de]": "Bildschirmlicht dunkler",
       "description": "Make the screen light darker.",
       "changes": true,
       "parameters": {
@@ -60,6 +66,7 @@
     {
       "name": "light_off",
       "title": "Turn the screen light off",
+      "title[de]": "Bildschirmlicht ausschalten",
       "description": "Turn the screen light off.",
       "changes": true,
       "parameters": {
@@ -70,6 +77,7 @@
     {
       "name": "text_bigger",
       "title": "Bigger text",
+      "title[de]": "Text größer",
       "description": "Make the text bigger.",
       "changes": true,
       "parameters": {
@@ -80,6 +88,7 @@
     {
       "name": "text_smaller",
       "title": "Smaller text",
+      "title[de]": "Text kleiner",
       "description": "Make the text smaller.",
       "changes": true,
       "parameters": {
@@ -90,6 +99,7 @@
     {
       "name": "wifi_on",
       "title": "Turn Wi-Fi on",
+      "title[de]": "WLAN einschalten",
       "description": "Turn Wi-Fi on.",
       "changes": true,
       "parameters": {
@@ -100,6 +110,7 @@
     {
       "name": "wifi_off",
       "title": "Turn Wi-Fi off",
+      "title[de]": "WLAN ausschalten",
       "description": "Turn Wi-Fi off.",
       "changes": true,
       "parameters": {

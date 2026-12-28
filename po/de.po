@@ -5600,6 +5600,42 @@ msgstr "Um den Wiederherstellungspunkt zu ändern"
 msgid "That did not work. Nothing was changed."
 msgstr "Das hat nicht geklappt. Nichts wurde geändert."
 
+#: rust/settings/src/tools.rs
+msgid "off"
+msgstr "aus"
+
+#: rust/settings/src/tools.rs
+msgid "Screen light off"
+msgstr "Bildschirmlicht aus"
+
+#: rust/settings/src/tools.rs
+msgid "Screen light from {from} to {to}"
+msgstr "Bildschirmlicht von {from} auf {to}"
+
+#: rust/settings/src/tools.rs
+msgid "Screen light from {from} to {to} (the lowest while it follows the time of day)"
+msgstr "Bildschirmlicht von {from} auf {to} (das niedrigste, solange es der Tageszeit folgt)"
+
+#: rust/settings/src/tools.rs
+msgid "Screen light from {from} to {to} (the highest while it follows the time of day)"
+msgstr "Bildschirmlicht von {from} auf {to} (das höchste, solange es der Tageszeit folgt)"
+
+#: rust/settings/src/tools.rs
+msgid "Text size from {from} % to {to} %"
+msgstr "Textgröße von {from} % auf {to} %"
+
+#: rust/settings/src/tools.rs
+msgid "Turn Wi-Fi on"
+msgstr "WLAN einschalten"
+
+#: rust/settings/src/tools.rs
+msgid "Turn Wi-Fi off"
+msgstr "WLAN ausschalten"
+
+#: rust/settings/src/tools.rs
+msgid "Read the device's status"
+msgstr "Zustand des Geräts lesen"
+
 #: rust/settings/src/typing.rs
 msgid "Terminal"
 msgstr "Terminal"

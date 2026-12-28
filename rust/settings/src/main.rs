@@ -296,10 +296,7 @@ impl glassine_window::App for Settings {
 fn main() {
     let a = Args(std::env::args().skip(1).collect());
     let called = std::env::args().next().unwrap_or_default();
-    // (the tools' answers are a program's, and stay English)
-    if a.0.first().is_none_or(|s| s != "tools") {
-        glassine_text::init();
-    }
+    glassine_text::init();
     if called.ends_with("glassine-setup") || a.0.first().is_some_and(|s| s == "setup") {
         if let Err(e) = setup::main(&a) {
             eprintln!("glassine-setup: {e}");

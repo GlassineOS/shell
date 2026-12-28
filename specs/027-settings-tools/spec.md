@@ -43,6 +43,8 @@ fails in plain words and nothing is asked of the person.
   words name only one of the three and it is another one.
 - **FR-009**: When the person says to turn the light off and the model asks for a darker one, what
   is offered is turning it off.
+- **FR-010**: What the person reads is in the device's language (spec 028); what the model is told is
+  English.
 
 ## Out of scope
 
