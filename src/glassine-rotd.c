@@ -33,6 +33,9 @@
  *                   IIO device with an in_accel_x scan element
  *   OUTPUT=NAME     the sway output to turn (default `*`: all); `internal`: the first
  *                   built-in output (eDP-*, LVDS-*, DSI-*), else all (a PC)
+ *   UPRIGHT=N       sway's transform for an upright screen (0/90/180/270; default 0): a
+ *                   panel mounted sideways. Every turn is counted from it; the session's
+ *                   sway config starts the output at it
  *   MODE=poll       read in_accel_{x,y,z}_raw on a timer (RATE_HZ) instead of an IIO
  *                   buffer: for sensor-hub (HID) accelerometers, which need a trigger
  *                   and a timestamp layout for a buffer. Default: the IIO buffer
@@ -85,6 +88,7 @@ static int dry, verbose;
 
 /* the device configuration */
 static char sensor[64], output[64] = "*";
+static int upright;                     /* UPRIGHT: the transform of turn 0 */
 static int poll_mode;                   /* MODE=poll: read in_accel_*_raw on a timer, no IIO buffer */
 static int ax_r = -1, ax_d = 2;         /* axis index + 1, negative: inverted (x=1 y=2 z=3) */
 static int rate_hz = 4, hold_ms = 500;
@@ -151,6 +155,11 @@ static void conf_load(void)
         if (n >= 2 && (*v == '"' || *v == '\'') && v[n - 1] == *v) { v[n - 1] = 0; v++; }
         if (!strcmp(k, "SENSOR")) snprintf(sensor, sizeof sensor, "%s", v);
         else if (!strcmp(k, "OUTPUT") && *v) snprintf(output, sizeof output, "%s", v);
+        else if (!strcmp(k, "UPRIGHT")) {
+            int n = atoi(v);
+            if (n >= 0 && n <= 270 && n % 90 == 0) upright = n;
+            else { stamp(); fprintf(stderr, "%s: UPRIGHT \"%s\" not understood, kept %d\n", conf_path, v, upright); }
+        }
         else if (!strcmp(k, "MODE")) poll_mode = !strcmp(v, "poll");
         else if (!strcmp(k, "RATE_HZ") && atoi(v) > 0) rate_hz = atoi(v);
         else if (!strcmp(k, "HOLD_MS") && atoi(v) >= 0) hold_ms = atoi(v);
@@ -579,7 +588,7 @@ int main(int argc, char **argv)
         if (pending >= 0 && t >= turn_at) {
             char cmd[128];
             char on[64];
-            snprintf(cmd, sizeof cmd, "output %s transform %d", out_name(on, sizeof on), pending);
+            snprintf(cmd, sizeof cmd, "output %s transform %d", out_name(on, sizeof on), (pending + upright) % 360);
             if (pending != said_turn) { stamp(); fprintf(stderr, "transform %d\n", pending); said_turn = pending; }
             if (dry) pending = -1;
             else {

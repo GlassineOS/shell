@@ -26,10 +26,11 @@ export GLASSINE_TEST_TIME=1768473000       # (timeshim: the wall clock stands st
 fail=0
 
 # the device drawn here has everything the popups can show (spec 026), as the base drew it
-# always: two light banks, Bluetooth, sound, the panel daemon, every "Restart into"
+# always: two light banks, Bluetooth, sound, an accelerometer, the panel daemon, every "Restart into"
 export GLASSINE_SYSFS=/tmp/sys
 mkdir -p $GLASSINE_SYSFS/class/backlight/frontlight-a $GLASSINE_SYSFS/class/backlight/frontlight-b $GLASSINE_SYSFS/class/rfkill/rfkill0 $GLASSINE_SYSFS/class/sound/card0
 for b in a b; do echo 0 > $GLASSINE_SYSFS/class/backlight/frontlight-$b/brightness; done
+mkdir -p $GLASSINE_SYSFS/bus/iio/devices/iio:device0; echo 0 > $GLASSINE_SYSFS/bus/iio/devices/iio:device0/in_accel_x_raw
 echo hci0 > $GLASSINE_SYSFS/class/rfkill/rfkill0/name; echo 0 > $GLASSINE_SYSFS/class/rfkill/rfkill0/soft
 : > /run/glassine-epdd-desktop.ctl
 printf '#!/bin/sh\n[ "$1" = can-request ]\n' > /usr/sbin/glassine-loader-mark; chmod 755 /usr/sbin/glassine-loader-mark

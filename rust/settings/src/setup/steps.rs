@@ -510,7 +510,8 @@ impl Pen<'_> {
         self.txt(&lead, &sf, x, y, k.soft, wrap(w));
         y += lh + 22.0;
         self.rule(x, y, w, k.sep);
-        for (icon, label) in TIPS {
+        // (the first needs three fingers)
+        for (icon, label) in TIPS.into_iter().skip(usize::from(crate::device::device().fingers < 3)) {
             let o = if w < NARROW { wrap(w - 38.0) } else { cut(w - 38.0) };
             let h = (self.size(tr(label), &f, o).1 + 20.0).max(58.0);
             self.icon(icon, 24.0, x + 12.0, y + h / 2.0, k.ink);

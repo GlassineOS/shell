@@ -4,6 +4,7 @@ use std::borrow::Cow;
 use super::opts;
 use crate::blocks::*;
 use crate::css::{color, border_w, T};
+use crate::device::device;
 use crate::display::{fmt, longer, milli, parse, ruler, START, STEPS};
 use crate::pen::{self, Kind, Num, Pen, KINDS};
 use crate::css::{theme, themes};
@@ -29,15 +30,20 @@ pub fn appearance(ui: &Ui, b: &mut Blocks) -> String {
             |ui, v| if ui.be.display.autograph != v { ui.be.set_font(v, &ui.theme) }));
     }
     sizes(ui, b);
-    let (auto, own) = (d.auto, d.own_ws);
-    add!(b, Head::new(tr!("Rotation"), if auto { tr!("Auto") } else { tr!("Locked") }),
-        Toggle::new(tr!("Auto-rotate"), if auto { tr!("Follows the sensor. Tap an orientation to lock it") } else { tr!("Locked. The T marks the top of the screen") }, auto, move |ui| ui.be.set_rot_auto(!auto)),
-        Rotation::new(auto, d.lock, d.now, |ui, v| ui.be.set_rot_lock(v)),
+    let dev = device();
+    // (without a sensor the screen turns only by hand)
+    let (auto, own) = (d.auto && dev.turns, d.own_ws);
+    add!(b, Head::new(tr!("Rotation"), if !dev.turns { "" } else if auto { tr!("Auto") } else { tr!("Locked") }));
+    if dev.turns {
+        add!(b, Toggle::new(tr!("Auto-rotate"), if auto { tr!("Follows the sensor. Tap an orientation to lock it") } else { tr!("Locked. The T marks the top of the screen") }, auto, move |ui| ui.be.set_rot_auto(!auto)));
+    }
+    add!(b, Rotation::new(auto, d.lock, d.now, |ui, v| ui.be.set_rot_lock(v)),
         Head::new(tr!("Windows"), ""),
         Toggle::new(tr!("Open apps on their own screen"), if own { tr!("An app opened from the drawer gets a new screen") } else { tr!("An app opened from the drawer joins the current screen (up to 4 windows)") },
-            own, move |ui| ui.be.set_own_ws(!own)),
-        Head::new(tr!("Pen"), ""),
-        Item::new(tr!("Pen"), tr!("The default ink of the pen")).icon("draw").val(ui.be.pen.summary()).goes("pen"));
+            own, move |ui| ui.be.set_own_ws(!own)));
+    if dev.pen {
+        add!(b, Head::new(tr!("Pen"), ""), Item::new(tr!("Pen"), tr!("The default ink of the pen")).icon("draw").val(ui.be.pen.summary()).goes("pen"));
+    }
     if !d.unsized_.is_empty() {
         add!(b, Head::new(tr!("Screen size"), tr!("For handwriting")));
     }
