@@ -204,6 +204,7 @@ WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 /tmp/sway -d
 expect "sway -C: keys.conf read" "$(grep -c 'Loading config from /o/usr/share/glassine/sway/keys.conf' /tmp/devcfg.log)" "1"
 expect "sway -C: no errors, no binding bound twice" "$(grep -E '\[ERROR\]|Overwriting' /tmp/devcfg.log | head -3)" ""
 expect "keys.conf: its glassine scripts are in the overlay" "$(grep -o '/usr/s\?bin/glassine-[a-z0-9-]*' /o/usr/share/glassine/sway/keys.conf | sort -u | while read -r f; do [ -e /o$f ] || [ $f = /usr/bin/glassine-shell ] || [ $f = /usr/bin/glassine-swayd ] || echo $f; done)" ""
+expect "keys.conf: a Home button (KEY_HOMEPAGE) is the bar's Home" "$(grep -c '^bindsym XF86HomePage exec /usr/bin/glassine-shell home$' /o/usr/share/glassine/sway/keys.conf)" "1"
 expect "keys.conf: no sway fullscreen binding (immersive is glassine-swayd's full)" "$(grep -E '^bindsym .* fullscreen' /o/usr/share/glassine/sway/keys.conf)" ""
 expect "shellcheck: glassine-screenshot, glassine-kbd-layout, glassine-home-start" "$(shellcheck -s sh /o/usr/bin/glassine-screenshot /o/usr/bin/glassine-kbd-layout /o/usr/bin/glassine-home-start 2>&1)" ""
 # the home app the session starts (glassine-home-start -n: the command): the app_id as
