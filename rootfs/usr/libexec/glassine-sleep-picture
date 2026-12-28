@@ -1,0 +1,52 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# glassine-sleep-picture sleep|hibernate|wake (spec 032): the sleep service's hook on an
+# e-ink panel the kernel drives (/etc/glassine/display.conf panel=kernel), where no panel
+# daemon draws the sleep pill: the session's glassine-shell shows it over everything.
+#
+# sleep, hibernate: ask the shell, wait for its answer (the compositor has the frame on
+# screen), then for the panel: the kernel tells nobody when it has drawn, so that wait is
+# display.conf's panel_draw_ms (milliseconds, default 1000, at most 2000). Exit 0 shown,
+# 1 not shown (no session, no answer); within the sleep service's 5 s.
+# wake: the pill gone; no wait.
+# Elsewhere (a panel daemon, a PC) nothing, exit 0.
+USERS=${GLASSINE_USER_RUN:-/run/user}
+SHELLBIN=${GLASSINE_SHELL:-/usr/bin/glassine-shell}
+CONF=${GLASSINE_DISPLAY_CONF:-/etc/glassine/display.conf}
+ANSWER_TENTHS=20        # the shell's answer: at most 2 s (it gives up on a frame after 1.5 s)
+DRAW_MS=1000            # a full refresh takes about 0.7 s
+DRAW_MAX_MS=2000
+
+case ${1:-} in
+	sleep|hibernate) mode=$1 ;;
+	wake) mode=off ;;
+	*) echo "usage: glassine-sleep-picture sleep|hibernate|wake" >&2; exit 2 ;;
+esac
+conf() { sed -n "s/^$1=//p" "$CONF" 2>/dev/null | tail -n 1; }
+[ "$(conf panel)" = kernel ] && [ "$(conf kind)" != drm ] || exit 0
+
+fail() { echo "glassine-sleep-picture: $*" >&2; exit 1; }
+# the session's shell: the first runtime directory with its socket
+d=
+for s in "$USERS"/*/glassine-shell; do
+	[ -S "$s" ] && { d=${s%/*}; break; }
+done
+[ -n "$d" ] || fail "no session's shell"
+A=$d/glassine-sleep-picture.shown
+rm -f "$A"
+XDG_RUNTIME_DIR=$d timeout 1 "$SHELLBIN" sleep-picture "$mode" >/dev/null 2>&1 || fail "the shell takes no request"
+[ "$mode" != off ] || exit 0
+# a plain file only: the directory is the person's, and this runs as root
+answered() { [ -f "$A" ] && [ ! -L "$A" ] && [ -s "$A" ]; }
+i=0
+while ! answered && [ $i -lt $ANSWER_TENTHS ]; do sleep 0.1; i=$((i + 1)); done
+answered && [ "$(head -c 16 "$A")" = shown ] || fail "the shell did not show it"
+
+ms=$(conf panel_draw_ms)
+case $ms in
+	''|*[!0-9]*|?????*) ms=$DRAW_MS ;;
+	*) ms=${ms#"${ms%%[!0]*}"}; ms=${ms:-0} ;;      # (no leading zeros: not octal)
+esac
+[ "$ms" -le $DRAW_MAX_MS ] || ms=$DRAW_MS
+sleep "$(printf '%d.%03d' $((ms / 1000)) $((ms % 1000)))"
+exit 0

@@ -45,8 +45,9 @@ draws its bar.
 
 - **FR-001**: `glassine-sleep-pill [-m MODE] [-t VOICE] [-r DEG] [-s TEXT] [-W W -H H | -b PNM] [-p PNG] OUT`.
 - **FR-001a**: The mode: `sleep` (the default), `hibernate` or `resume`. Each mode's words
-  (title, hint, and whether the time shows) are written in one table in the renderer and
-  nowhere else. sleep: "Sleeping", "Press the power key to wake", the time; hibernate:
+  (title, hint, and whether the time shows) are written in one table, which the renderer
+  shares with the shell's pill (spec 032), and nowhere else. sleep: "Sleeping", "Press the
+  power key to wake", the time; hibernate:
   "Hibernating", "Press the power key to resume", the time; resume: "Waking up…", "Back in a
   moment", no time. Every mode draws the same box for the same screen, turn and voice.
 - **FR-002**: The voice: `-t`, else `$HOME/.config/glassine-shell/theme`, else the same file of

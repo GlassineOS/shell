@@ -6025,6 +6025,34 @@ msgstr "Das gespeicherte Passwort wird entfernt. Zum erneuten Verbinden brauchst
 msgid "NetworkManager gave no reason."
 msgstr "NetworkManager nannte keinen Grund."
 
+#: src/glassine-pill.h
+msgid "Sleeping"
+msgstr "Standby"
+
+#: src/glassine-pill.h
+msgid "Press the power key to wake"
+msgstr "Zum Aufwecken die Ein/Aus-Taste drücken"
+
+#: src/glassine-pill.h
+msgid "Hibernating"
+msgstr "Ruhezustand"
+
+#: src/glassine-pill.h
+msgid "Press the power key to resume"
+msgstr "Zum Fortsetzen die Ein/Aus-Taste drücken"
+
+#: src/glassine-pill.h
+msgid "Waking up…"
+msgstr "Wacht auf …"
+
+#: src/glassine-pill.h
+msgid "Back in a moment"
+msgstr "Gleich wieder da"
+
+#: src/glassine-pill.h
+msgid "Since %H:%M"
+msgstr "Seit %H:%M Uhr"
+
 #: src/glassine-shell.c
 msgid "Controls"
 msgstr "Steuerung"
@@ -6353,31 +6381,3 @@ msgstr "%d weitere · Mitteilung antippen, um sie zu öffnen"
 #: src/glassine-shell.c
 msgid "starting …"
 msgstr "startet …"
-
-#: src/glassine-sleep-pill.c
-msgid "Sleeping"
-msgstr "Standby"
-
-#: src/glassine-sleep-pill.c
-msgid "Press the power key to wake"
-msgstr "Zum Aufwecken die Ein/Aus-Taste drücken"
-
-#: src/glassine-sleep-pill.c
-msgid "Hibernating"
-msgstr "Ruhezustand"
-
-#: src/glassine-sleep-pill.c
-msgid "Press the power key to resume"
-msgstr "Zum Fortsetzen die Ein/Aus-Taste drücken"
-
-#: src/glassine-sleep-pill.c
-msgid "Waking up…"
-msgstr "Wacht auf …"
-
-#: src/glassine-sleep-pill.c
-msgid "Back in a moment"
-msgstr "Gleich wieder da"
-
-#: src/glassine-sleep-pill.c
-msgid "Since %H:%M"
-msgstr "Seit %H:%M Uhr"

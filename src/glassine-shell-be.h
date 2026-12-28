@@ -34,6 +34,7 @@ typedef struct {
     void *be;                           /* the backend's */
 } Surf;
 extern Surf bar, pop, rail, shut;      /* shut: the shutdown screen (spec 009) */
+extern Surf slp;                        /* the sleep picture (spec 032) */
 
 /* at x,y, w x h (device px), l the same box in logical px; resized: img is new (the old one freed) */
 void be_surf_config(Surf *s, int x, int y, int w, int h, const int l[4], int resized);
@@ -47,6 +48,10 @@ void surf_harden(Surf *s, unsigned char *mask);
 extern int be_align;                    /* surfaces at multiples of this (device px) */
 void be_surf_map(Surf *s);              /* shown, on top */
 void be_surf_unmap(Surf *s);
+/* s takes no input: what is under it gets it (before its first show) */
+void be_surf_passthrough(Surf *s);
+/* s unmapped and its surface gone: its next show is a new one, above what its layer has by then */
+void be_surf_drop(Surf *s);
 /* *done = 1 once the compositor reports the frame of s's next show (map or put) on screen */
 void be_surf_frame(Surf *s, int *done);
 int be_grab_pointer(Surf *s);           /* all presses to s; 0: failed */
