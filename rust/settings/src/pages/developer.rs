@@ -5,6 +5,9 @@ use crate::developer::Here;
 use crate::ui::{Sheet, Ui};
 use glassine_text::tr;
 
+/// the key a computer usually has
+const KEY: &str = "~/.ssh/id_ed25519";
+
 fn command(addr: &str) -> String { format!("ssh root@{addr}") }
 
 pub fn access(ui: &Ui, b: &mut Blocks) -> String {
@@ -62,13 +65,14 @@ pub fn add(ui: &Ui, b: &mut Blocks) -> String {
     if d.offers.is_empty() {
         add!(b, Head::new(tr!("Connect from the computer"), if d.waiting { tr!("Waiting…") } else { "" }));
         if !d.addr().is_empty() {
-            add!(b, Note(command(d.addr())));
+            // (this key and no other: an agent would offer all it has, and the first one would show up here)
+            add!(b, Note(format!("ssh -i {KEY} -o IdentitiesOnly=yes root@{}", d.addr())));
         }
         add!(b, Note(tr!("The computer appears here when it connects. Leave this page open.").into()));
     } else {
         add!(b, Note(tr!("Allow it only if the computer shows the same fingerprint. This command shows it there:").into()));
     }
-    add!(b, Note("ssh-keygen -lf ~/.ssh/id_ed25519.pub".into()));
+    add!(b, Note(format!("ssh-keygen -lf {KEY}.pub")));
     tr!("Add a computer").into()
 }
 

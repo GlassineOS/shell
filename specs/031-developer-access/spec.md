@@ -42,6 +42,8 @@ open connections end.
   be used there.
 - **FR-005**: The device waits for a computer only while the page Add a computer is open. The page
   says how to read the computer's own fingerprint, to compare.
+  Its command offers that one key only: with an SSH agent a computer offers all it has, and another
+  key than the one compared would show up first.
 - **FR-006**: The page says that an approved computer has full control of the device and everything on
   it, and that the device can't be reached while it sleeps.
 - **FR-007**: While a server listens (`/run/glassine/devmode`), the bar shows a sign at every width.
