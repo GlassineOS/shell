@@ -36,6 +36,7 @@ sh_ toggle quick; grim /out/shots/caps-quick.png
 soon "quick settings: one slider, the front light's" "1 1" 'echo "$(nh qs-slider) $(nh qs-slider 0)"'
 soon "quick settings: Wi-Fi and Refresh, no Bluetooth, no Mute" "2 1 1" 'echo "$(nh qs-toggle) $(nh qs-toggle 0) $(nh qs-toggle 3)"'
 soon "quick settings: no ink fluidity" "0" 'echo "$(nh qs-fluid)"'
+soon "quick settings: the four orientations, no Auto without a sensor" "4 0" 'echo "$(nh qs-rot) $(nh qs-rot 4)"'
 soon "quick settings: every control on the screen" "in" 'echo "$(inside)"'
 slide 1; soon "the light follows the slider: full" "3124" 'echo "$(cat $BL)"'
 slide 0.5; soon "... half, a scale that is even already" "1562 0" 'echo "$(cat $BL) $(grep -c '\''^light_ct'\'' /etc/glassine/power.conf)"'
@@ -55,7 +56,9 @@ slide 0.5; soon "a linear scale: half on the slider is a quarter of the steps" "
 slide 0; soon "a screen that needs its light: never off" "1" 'echo "$(awk '\''{ print ($1 > 0 && $1 < 781) }'\'' $BL)"'
 sh_ close
 rm -rf $GLASSINE_SYSFS/class
+mkdir -p $GLASSINE_SYSFS/bus/iio/devices/iio:device0; echo 0 > $GLASSINE_SYSFS/bus/iio/devices/iio:device0/in_accel_x_raw
 sh_ toggle quick; grim /out/shots/caps-none.png
+soon "an accelerometer: Auto beside the four orientations" "5 1" 'echo "$(nh qs-rot) $(nh qs-rot 4)"'
 soon "no light at all: no slider" "0 in" 'echo "$(nh qs-slider) $(inside)"'
 kill $SWAYPID; sleep 0.5
 rm -f /etc/glassine/power.conf; [ -e /tmp/power.caps ] && mv /tmp/power.caps /etc/glassine/power.conf

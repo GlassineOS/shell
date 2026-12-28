@@ -280,6 +280,7 @@ static const char *act_name(int a)
     case A_QS_SLIDER: return "qs-slider";
     case A_QS_TOGGLE: return "qs-toggle";
     case A_QS_FLUID: return "qs-fluid";
+    case A_QS_ROT: return "qs-rot";
     case A_QS_SETTINGS: return "qs-settings";
     case A_P_ACT: return "pwr-act";
     case A_P_CANCEL: return "pwr-cancel";
@@ -753,7 +754,7 @@ static struct {
     int lamp, selflit, sound;           /* what the device has: its light (LAMP_*); a screen that needs it; sound */
     int managed, sched[2], off[2];      /* managed light: glassine-powerd's schedule now (%), the user's offsets */
     int rlo, rhi;                       /* e-ink fluidity: glassine-epdd-desktop's mmin/mmax (LV_* indices) */
-    int rot_auto, rot_lock, rot_cur;    /* rotation: auto?, the locked turn, the turn now (glassine-rotd) */
+    int rot_has, rot_auto, rot_lock, rot_cur;   /* rotation: a sensor?, auto?, the locked turn, the turn now (glassine-rotd) */
     int opening; double opening_t;      /* a held toggle: "Opening ... settings" */
     WinId mv;                           /* the overview: the app being moved (0: none) */
     int ov_page;                        /* its page (-1: the current screen's, or the moving app's) */
@@ -1839,17 +1840,35 @@ static int pwr_hib_ok(void)
 #define ROT_CONF "/etc/glassine/rotation"    /* auto | lock N (glassine-rotd) */
 #define ROT_RUN "/run/glassine-rotation"     /* the turn now */
 static const char *const ROT_NAME[4] = { N_("Upright"), N_("Turned right"), N_("Upside down"), N_("Turned left") };
+/* an accelerometer the kernel offers (spec 026 FR-013): without one the screen turns only by hand */
+static int rot_sensor(void)
+{
+    char d[256], p[600];
+    snprintf(d, sizeof d, "%s/bus/iio/devices", sysfs());
+    DIR *dir = opendir(d);
+    int found = 0;
+    for (struct dirent *e; dir && !found && (e = readdir(dir));) {
+        if (strncmp(e->d_name, "iio:device", 10)) continue;
+        snprintf(p, sizeof p, "%s/%s/in_accel_x_raw", d, e->d_name);
+        found = !access(p, F_OK);
+        snprintf(p, sizeof p, "%s/%s/scan_elements/in_accel_x_en", d, e->d_name);
+        found |= !access(p, F_OK);
+    }
+    if (dir) closedir(dir);
+    return found;
+}
 static void rot_read(void)
 {
+    st.rot_has = rot_sensor();
     char b[32] = "";
     FILE *f = fopen(ROT_CONF, "r");
     if (f) { if (!fgets(b, sizeof b, f)) b[0] = 0; fclose(f); }
     int n = -1;
-    st.rot_auto = strncmp(b, "lock", 4) != 0;
+    st.rot_auto = st.rot_has && strncmp(b, "lock", 4) != 0;
     st.rot_cur = 0;
     if ((f = fopen(ROT_RUN, "r"))) { if (fscanf(f, "%d", &st.rot_cur) != 1) st.rot_cur = 0; fclose(f); }
     if (st.rot_cur % 90 || st.rot_cur < 0 || st.rot_cur > 270) st.rot_cur = 0;
-    st.rot_lock = !st.rot_auto && sscanf(b + 4, "%d", &n) == 1 && n >= 0 && n <= 270 && n % 90 == 0 ? n : st.rot_cur;
+    st.rot_lock = !strncmp(b, "lock", 4) && sscanf(b + 4, "%d", &n) == 1 && n >= 0 && n <= 270 && n % 90 == 0 ? n : st.rot_cur;
 }
 static void rot_set(const char *v)
 {
@@ -1876,11 +1895,13 @@ static double qs_rotation(Gc *g, double x0, double y, double CW, double rowh)
 {
     char v[96];
     int cur = st.rot_auto ? st.rot_cur : st.rot_lock;
-    snprintf(v, sizeof v, "%s · %s", st.rot_auto ? _("Auto") : _("Locked"), tr(ROT_NAME[cur / 90]));
+    if (!st.rot_has) snprintf(v, sizeof v, "%s", tr(ROT_NAME[cur / 90]));
+    else snprintf(v, sizeof v, "%s · %s", st.rot_auto ? _("Auto") : _("Locked"), tr(ROT_NAME[cur / 90]));
     lbl(g, _("Rotation"), x0, y, 0, T->lblC, NULL);
     ui_text(g, &T->numFont, v, x0 + CW, y, 2, 0, T->ink, NULL);
     y += rowh + 8;
-    const double GAP = 8, RH = 64, bw = (CW - 4 * GAP) / 5;
+    const int na = st.rot_has;           /* the Auto tile */
+    const double GAP = 8, RH = 64, bw = (CW - (3 + na) * GAP) / (4 + na);
     TFont af = ui_font_px(&T->dateFont, 12);
     double ah;
     ui_text_w(g, &af, "Auto", &ah);
@@ -1888,7 +1909,7 @@ static double qs_rotation(Gc *g, double x0, double y, double CW, double rowh)
     Box ton = T->togOn, toff = T->tog;
     memcpy(ton.r, T->btn.r, sizeof ton.r);
     memcpy(toff.r, T->btn.r, sizeof toff.r);
-    {   /* Auto */
+    if (na) {   /* Auto */
         const Box *b = st.rot_auto ? &ton : &toff;
         col fg = st.rot_auto ? T->togOnFg : T->ink;
         ui_box(g, x0, y, bw, RH, b);
@@ -1898,7 +1919,7 @@ static double qs_rotation(Gc *g, double x0, double y, double CW, double rowh)
         hit(x0, y, bw, RH, A_QS_ROT, 4, 0);
     }
     for (int k = 0; k < 4; k++) {
-        double bx = x0 + (k + 1) * (bw + GAP);
+        double bx = x0 + (k + na) * (bw + GAP);
         int sel = !st.rot_auto && st.rot_lock == k * 90;
         col fg = sel ? T->togOnFg : T->ink;
         ui_box(g, bx, y, bw, RH, sel ? &ton : &toff);

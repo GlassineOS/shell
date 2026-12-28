@@ -17,7 +17,9 @@ pub fn gestures(ui: &Ui, b: &mut Blocks) -> String {
         (m!("Four fingers"), [(m!("Swipe up"), m!("Four fingers · up"), "4 up", "swipe_up", "g4Up"), (m!("Swipe down"), m!("Four fingers · down"), "4 down", "swipe_down", "g4Down"),
             (m!("Swipe left"), m!("Four fingers · left"), "4 left", "swipe_left", "g4Left"), (m!("Swipe right"), m!("Four fingers · right"), "4 right", "swipe_right", "g4Right")]),
     ];
-    for (fingers, l) in swipes {
+    // (only what its touchscreen or touchpad can tell apart)
+    let most = crate::device::device().fingers;
+    for (_, (fingers, l)) in (3..).zip(swipes).filter(|s| s.0 <= most) {
         add!(b, Head::new(tr(fingers), ""));
         for (label, title, g, icon, key) in l {
             let title = tr(if ui.view.cw < 360.0 { label } else { title }).to_string();

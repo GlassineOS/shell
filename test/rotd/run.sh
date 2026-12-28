@@ -120,6 +120,11 @@ expect "poll mode: turned clockwise -> output eDP-1 (the built-in one, not HDMI)
 echo "lock 90" > /tmp/rotation
 for _ in $(seq 20); do [ "$(tail -1 /tmp/fakesway.log)" = "output eDP-1 transform 90" ] && break; sleep 0.5; done
 expect "lock 90 on a PC: no e-ink FIFO needed" "$(tail -1 /tmp/fakesway.log)" "output eDP-1 transform 90"
+# a panel mounted sideways: every turn counts from its upright one
+printf 'OUTPUT=internal\nUPRIGHT=270\n' > /tmp/side.conf; echo "lock 90" > /tmp/rotation4; : > /tmp/fakesway.log; rm -f /tmp/state3
+SWAYSOCK=/tmp/fake.sock GLASSINE_ROTD_SYSROOT=/nonexistent /tmp/rotd -c /tmp/side.conf -m /tmp/rotation4 -s /tmp/state3 2>/tmp/rotd4.log &
+SIDE=$!; sleep 2; echo "lock 0" > /tmp/rotation4; sleep 2.5; kill $SIDE; wait $SIDE 2>/dev/null
+expect "UPRIGHT=270: turned right is 0, upright is 270, the state is the turn" "$(tr '\n' ',' < /tmp/fakesway.log) $(cat /tmp/state3)" "output eDP-1 transform 0,output eDP-1 transform 270, 0"
 grep -q "right .* down .* m/s2" /tmp/rotd3.log || { echo "FAIL poll mode -v logs the gravity"; fail=1; }
 kill $ROTD $FAKE 2>/dev/null
 [ $fail = 0 ] || { echo "--- sway.log"; tail -20 /tmp/sway.log; echo "--- rotd3.log"; cat /tmp/rotd3.log; echo "--- rotd.log"; cat /tmp/rotd.log; echo "--- rotd2.log"; cat /tmp/rotd2.log; }
