@@ -142,7 +142,7 @@ enum {
     A_QS_TITLE, A_QS_TOGGLE, A_QS_SLABEL, A_QS_SLIDER, A_QS_FLUID, A_QS_SETTINGS,
     A_QS_PWR, A_QS_ROT, A_P_ACT, A_P_CANCEL,
     A_WS_GOTO, A_WS_RESTORE,
-    A_BAR_OV, A_BAR_CHG, A_BAR_CLOSE, A_OV_X, A_OV_PICK, A_OV_PUT, A_OV_NEW, A_OV_CLOSEAPP, A_OV_FULL, A_OV_CANCEL,
+    A_BAR_OV, A_BAR_CHG, A_BAR_DEV, A_BAR_CLOSE, A_OV_X, A_OV_PICK, A_OV_PUT, A_OV_NEW, A_OV_CLOSEAPP, A_OV_FULL, A_OV_CANCEL,
     A_OV_PREV, A_OV_NEXT, A_SCR_PREV, A_SCR_CLOSE, A_SCR_NEXT,
     A_N_CLEAR, A_N_OPEN, A_N_DISMISS,
     A_DIV_SWAP, A_DIV_DIR, A_DIV_CROSS,
@@ -274,6 +274,7 @@ static const char *act_name(int a)
     case A_BAR_KBD: return "kbd";
     case A_BAR_REFRESH: return "refresh";
     case A_BAR_CHG: return "changes";
+    case A_BAR_DEV: return "developer";
     case A_BAR_CLOSE: return "close";
     case A_BAR_QS: return "qs";
     case A_QS_PWR: return "qs-power";
@@ -769,6 +770,7 @@ static struct {
     int drag, dr_vert, dr_pos, dr_a0, dr_alen, dr_c0, dr_clen;
     /* bar */
     int batt, charging, wifi_lvl;
+    int devmode;                        /* developer access listens (specs/031) */
     char clock[12];
     int pwr_into;                       /* Power › Restart into: what the loader starts once (INTO_* bits) */
     int rs_kind;                        /* what Restart would be: 1 soft, 0 cold, -1 not known (no restart step) */
@@ -1158,6 +1160,7 @@ static void read_status(void)
         }
         closedir(d);
     }
+    st.devmode = !access("/run/glassine/devmode", F_OK);
     tz_follow();
     time_t t = time(NULL);
     struct tm *tm = localtime(&t);
@@ -1547,6 +1550,9 @@ enum { BF_ALL, BF_PCT, BF_TIGHT, BF_ICONS, BF_REFRESH, BF_CHG, BF_WIFI, BF_BATT 
 static const TFont BAR_CHG_FONT = { "IBM Plex Mono", 500, 0, 12 };
 static const TFont BAR_CNT_FONT = { "IBM Plex Mono", 600, 0, 11 };   /* the design: the counter is Plex Mono in every theme */
 
+/* the developer sign's room: with the gaps beside it at least what a tap needs */
+static double dev_w(const BarGeo *a) { return fmax(24, ui_min_tap() - 2 * a->gap); }
+
 /* the width the bar needs at level lv without the title and the close button, napps icons
  * on the screen button (fw: its frame) */
 static double bar_need(Gc *g, int lv, double fw, int napps)
@@ -1562,6 +1568,7 @@ static double bar_need(Gc *g, int lv, double fw, int napps)
         w += 26 + a->gap + (lv < BF_PCT ? ui_text_w(g, &T->numFont, pct, NULL) + 5 : 0);
     }
     if (lv < BF_WIFI) w += 24 + a->gap;
+    if (st.devmode) w += dev_w(a) + a->gap;
     if (st.chg_label[0])
         w += 9 + 20 + 9 + (lv < BF_CHG ? 6 + ui_text_w(g, &BAR_CHG_FONT, st.chg_label, NULL) : 0) + a->gap;
     double cnt = 0;
@@ -1664,6 +1671,14 @@ static void view_bar(Gc *g)
     if (lv < BF_WIFI) {
         xr -= 24;
         ui_icon(g, wifi_icon(), 20, xr + 12, cy, T->barFg);
+        xr -= a->gap;
+    }
+    /* another computer can log in (specs/031): at every width */
+    if (st.devmode) {
+        double w = dev_w(a);
+        xr -= w;
+        ui_icon(g, "utilities-terminal-symbolic", 20, xr + w / 2, cy, T->barFg);
+        hit(xr, 0, w, H, A_BAR_DEV, 0, 0);
         xr -= a->gap;
     }
     /* a system change runs (shell.change-running): its step count, in a dashed
@@ -3375,7 +3390,7 @@ static const char *const SETTINGS_TABS[] = { /* TOPICS */
     "eink", "apps", "power", "appearance", "pen", "wifi", "sound", "light", "bt", "accounts", "keyboard", "gestures", "time",
     "language", "storage", "about", NULL };
 static const char *const SETTINGS_SUBS[] = { /* START without TOPICS */
-    "packages", "pkg-updates", "pkg-changes", "origins", "render-apps", "light-range", "time-zone", "bt-add", NULL };
+    "packages", "pkg-updates", "pkg-changes", "origins", "render-apps", "light-range", "time-zone", "bt-add", "developer", NULL };
 static const char *const SETTINGS_ALIAS[][2] = { /* START_ALIAS */
     { "network", "wifi" }, { "bluetooth", "bt" }, { "display", "eink" }, { "clock", "time" }, { "locale", "language" },
     { "updates", "pkg-updates" }, { NULL, NULL } };
@@ -3626,6 +3641,10 @@ static void act(const Hit *h, double rx)
     case A_BAR_CHG:
         if (st.view != V_IDLE) set_view(V_IDLE);
         open_settings("packages");
+        break;
+    case A_BAR_DEV:
+        if (st.view != V_IDLE) set_view(V_IDLE);
+        open_settings("developer");
         break;
     case A_BAR_QS: set_view(V_QS); break;
     case A_BAR_KBD: run("/usr/bin/glassine-osk", NULL); break;
@@ -4222,6 +4241,9 @@ static void request(char *msg, int len)
         if (st.view != V_IDLE && st.view != V_DIV) set_view(V_IDLE);    /* (the divider's buttons stay: a drag resizes) */
         if (!st.drag && !st.dr_vert) surf_render(&rail, view_rail);
         st.drag = 1;
+    } else if (!strcmp(w[0], "devmode")) {   /* developer access was switched (glassine-settings) */
+        read_status();
+        render_bar();
     } else if (!strcmp(w[0], "locale")) {    /* the device's language changed (glassine-settings-root language) */
         locale_read();
         apps_dirty = 1;
@@ -4301,7 +4323,7 @@ int main(int argc, char **argv)
     }
     if (argc > 1 && (!strcmp(argv[1], "toggle") || !strcmp(argv[1], "close") || !strcmp(argv[1], "verbose") || !strcmp(argv[1], "home") ||
                      !strcmp(argv[1], "bar") ||
-                     !strcmp(argv[1], "status") || !strcmp(argv[1], "locale") || !strcmp(argv[1], "launch") || !strcmp(argv[1], "open") ||
+                     !strcmp(argv[1], "status") || !strcmp(argv[1], "locale") || !strcmp(argv[1], "devmode") || !strcmp(argv[1], "launch") || !strcmp(argv[1], "open") ||
                      !strcmp(argv[1], "light") || !strcmp(argv[1], "shutdown-screen")))
         return send_request(argc - 1, argv + 1);
     for (int i = 1; i < argc; i++) if (!strcmp(argv[i], "-v")) verbose = 1;
@@ -4425,11 +4447,11 @@ int main(int argc, char **argv)
         if (bar_up && st.view == V_IDLE && t >= bar_up_due) { bar_lower(); render_bar(); }
         if (t >= status_due || wall % 60 == 0 || strcmp(st.clock, "") == 0) {
             char old[sizeof st.clock];
-            int ob = st.batt, oc = st.charging, ow = st.wifi_lvl;
+            int ob = st.batt, oc = st.charging, ow = st.wifi_lvl, od = st.devmode;
             memcpy(old, st.clock, sizeof old);
             read_status();
             if (t >= status_due) status_due = t + 30000;
-            if (strcmp(old, st.clock) || ob != st.batt || oc != st.charging || ow != st.wifi_lvl) render_bar();
+            if (strcmp(old, st.clock) || ob != st.batt || oc != st.charging || ow != st.wifi_lvl || od != st.devmode) render_bar();
         }
     }
     unlink(sa.sun_path);

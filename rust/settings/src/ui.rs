@@ -176,6 +176,9 @@ impl Ui {
 
     pub fn go(&mut self, page: &str) {
         self.acc_leaving(page);
+        if !matches!(page, "developer-add" | "admin-auth") {
+            self.be.dev_wait_over();
+        }
         if self.top_of(page) != self.top_of(&self.page) {
             self.tp = None;
         }
@@ -201,6 +204,9 @@ impl Ui {
             _ => {}
         }
         self.be.refresh(topic(page));
+        if page == "developer-add" {
+            self.be.dev_wait();
+        }
         self.sync_osk();
     }
 
@@ -276,6 +282,7 @@ impl Ui {
     }
 
     pub fn close(&mut self) {
+        self.be.dev_wait_over();
         if std::mem::take(&mut self.osk) {
             self.be.osk(false);
         }

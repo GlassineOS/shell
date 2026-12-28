@@ -92,6 +92,11 @@ shot bar-text150
 expect "the bar at 150 % text: the close button" "$(nh bar close - $TE)" "1"
 clean bar "the bar at 150 % text"
 rm $HOME/.config/glassine/text-size; sleep 2
+mkdir -p /run/glassine; echo usb > /run/glassine/devmode; $B/glassine-shell devmode; sleep 1; shot bar-developer
+expect "the bar: a sign while developer access is on, and still a close button" "$(nh bar developer) $(nh bar close - $TE)" "1 1"
+clean bar "the bar with developer access"
+rm /run/glassine/devmode; $B/glassine-shell devmode; sleep 1
+expect "the bar: no sign when it is off" "$(nh bar developer)" "0"
 open 1 extra
 tap bar close
 expect "the bar: the close button closes the window" "$(tree count)" "1"

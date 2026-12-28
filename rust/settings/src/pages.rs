@@ -26,6 +26,8 @@ pub fn parent(page: &str) -> Option<&'static str> {
         "time-zone" => "time",
         "time-city" => "time-zone",
         "app" | "origins" | "packages" => "apps",
+        "developer" => "about",
+        "developer-add" => "developer",
         "screen-size" => "appearance",
         "render-apps" => "eink",
         "kb-langs" | "kb-words" => "keyboard",
@@ -42,6 +44,7 @@ pub fn short(page: &str) -> Option<&'static str> {
     Some(match page {
         "keyboard" => tr!("Keyboard"), "apps" => tr!("Apps"), "gestures" => tr!("Gestures"), "wifi" => tr!("Wi-Fi"), "bt" => "Bluetooth", "light" => tr!("Light"), "eink" => tr!("E-ink"),
         "time" => tr!("Date"), "time-zone" => tr!("Regions"), "appearance" => tr!("Appearance"), "pen" => tr!("Pen"), "accounts" => tr!("Accounts"), "account" => tr!("Account"),
+        "about" => tr!("About"), "developer" => tr!("Developer"),
         _ => return None,
     })
 }
@@ -50,6 +53,7 @@ macro_rules! add { ($b:ident, $($x:expr),+ $(,)?) => {{ $($b.push(Box::new($x));
 
 pub mod accounts;
 mod appearance;
+mod developer;
 mod language;
 mod apps;
 pub mod packages;
@@ -118,6 +122,8 @@ pub fn build(ui: &mut Ui, c: Option<&Ctx>) -> Page {
         "gestures" => system::gestures(ui, &mut b),
         "storage" => system::storage(ui, &mut b),
         "about" => system::about(ui, &mut b),
+        "developer" => developer::access(ui, &mut b),
+        "developer-add" => developer::add(ui, &mut b),
         p if packages::is(p) => return packages::build(ui, p),
         p => return accounts::build(ui, if crate::accounts::is(p) { p } else { "accounts" }, c),
     };

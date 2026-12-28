@@ -39,14 +39,18 @@
 # update-drop : the prepared update is not installed (glassine-deploy unstage), then a fresh check
 # restore-back : the restore point (the previous deployment) starts next; a prepared update is dropped
 # restore-remove : the restore point is deleted
+# devmode ... : developer access (specs/031; GlassineOS/boot glassine-devmode): state |
+# usb on|off | wifi on|off|here | wifi keep on|off | pair [off] | allow|deny|remove FINGERPRINT
+# exit 3: this system hasn't got it
 # auth : an administrator's password on stdin (glassine-checkpass);
 # good = the password commands below work for this user
 # for 5 minutes. Exit 1 wrong. auth-check admin|password:
 # exit 0 if the command would run now, else 77.
 # Who may run what (lib/glassine/admin-auth.sh): anyone = apk-update,
-# apk-ack, pkg-changes, restart-desktop, rotation, update-info, update-check; admin = timezone, language, ntp, ddr, gpu,
+# apk-ack, pkg-changes, restart-desktop, rotation, update-info, update-check, devmode state|deny|pair off; admin = timezone, language, ntp, ddr, gpu,
 # freeze, uninstall, flatpak-updates, system-updates, update-install,
-# update-drop, restore-back, restore-remove; password = apk-add, apk-del, apk-upgrade.
+# update-drop, restore-back, restore-remove, devmode off|remove; password = apk-add, apk-del, apk-upgrade,
+# devmode's others (administrators are asked too: it opens the device to another computer).
 . /usr/lib/glassine/admin-auth.sh
 # apk: glassine's wrapper when installed (it unlocks / for the run), else apk-tools
 apk_run() {
@@ -225,5 +229,20 @@ case "$1" in
 			}
 			{ print }
 			END { if (kw != "") print kw " " n }' $c > $c.glassine && cat $c.glassine > $c && rm -f $c.glassine ;;
-	*) echo "usage: $0 timezone REGION/CITY | ntp on|off | ddr LEVEL | gpu panel|sway on|off | freeze NAME off|auto|always | flatpak-updates automatic|notify|off | system-updates automatic|notify|off | update-info|update-check|update-install|update-drop | restore-back|restore-remove | apk-add|apk-del|apk-upgrade NAME... | apk-update | apk-ack | pkg-changes | restart-desktop | auth | auth-check admin|password" >&2; exit 2 ;;
+	devmode)
+		dm=/usr/sbin/glassine-devmode
+		[ -x $dm ] || exit 3
+		shift
+		case "$*" in
+		state|"pair off") ;;
+		"usb on"|"wifi on"|"wifi here"|"wifi keep on"|pair) auth_need_password ;;
+		"usb off"|"wifi off"|"wifi keep off") auth_need_admin ;;
+		"allow SHA256:"*|"deny SHA256:"*|"remove SHA256:"*)
+			[ $# = 2 ] || exit 2
+			case "${2#SHA256:}" in ''|*[!A-Za-z0-9+/]*) echo "bad fingerprint" >&2; exit 2 ;; esac
+			case "$1" in allow) auth_need_password ;; remove) auth_need_admin ;; esac ;;
+		*) echo "devmode state | usb on|off | wifi on|off|here | wifi keep on|off | pair [off] | allow|deny|remove FINGERPRINT" >&2; exit 2 ;;
+		esac
+		exec $dm "$@" ;;
+	*) echo "usage: $0 timezone REGION/CITY | ntp on|off | ddr LEVEL | gpu panel|sway on|off | freeze NAME off|auto|always | flatpak-updates automatic|notify|off | system-updates automatic|notify|off | update-info|update-check|update-install|update-drop | restore-back|restore-remove | apk-add|apk-del|apk-upgrade NAME... | apk-update | apk-ack | pkg-changes | restart-desktop | devmode ... | auth | auth-check admin|password" >&2; exit 2 ;;
 esac

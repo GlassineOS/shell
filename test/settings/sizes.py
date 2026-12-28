@@ -26,7 +26,7 @@ from glassine_ui import size as S  # noqa: E402
 from settings import THEMES  # noqa: E402
 
 PAGES = ("wifi wifi-net wifi-new bt bt-dev bt-add sound light light-range eink render-apps apps origins app power "
-         "keyboard kb-langs kb-words gestures appearance time-zone time-city storage about admin-auth packages "
+         "keyboard kb-langs kb-words gestures appearance time-zone time-city storage about developer developer-add admin-auth packages "
          "eink#1 keyboard#3 power#3 screen-size:unknown screen-size:set screen-size:elsewhere appearance:unknown "
          "accounts@two accounts@every accounts@dav-typing accounts@refused accounts@cert accounts@browser-link accounts@choose "
          "accounts@leaves accounts@account-signin accounts@remove accounts@versions accounts@import").split()
