@@ -9,7 +9,7 @@
 # /etc/glassine/sway-dry: glassine-epdd-desktop without the panel's high voltage (dry run: the
 # whole pipeline runs, the panel doesn't change) -- for first tests
 # /etc/glassine/epd-gpu: drive frames on the GPU
-# /etc/glassine/sway-gpu: sway renders with GLES (GBM dma-bufs, read
+# /etc/glassine/sway-gpu: sway renders with GLES where there is a render node (GBM dma-bufs, read
 # by glassine-epdd-desktop's GPU ingest), else pixman. A GLES sway that dies is restarted
 # here at once with pixman (glassine-epdd-desktop and seatd keep running, the death is not
 # counted by glassine-session), for the rest of this boot only: /run/glassine/gpu-fallback
@@ -50,6 +50,23 @@ SWAY=/usr/bin/sway-glassine
 DKIND=$(sed -n 's/^kind=//p' /etc/glassine/display.conf 2>/dev/null | tail -n 1)
 PANEL=$(sed -n 's/^panel=//p' /etc/glassine/display.conf 2>/dev/null | tail -n 1)
 DRM=; { [ "$DKIND" = drm ] || [ "$PANEL" = kernel ]; } && DRM=1
+# no render node: no graphics chip to draw with (pixman, and none of the fast defaults)
+NOGPU=1; for r in /dev/dri/renderD*; do [ -e "$r" ] && NOGPU=; done
+# the panel as sway's glassine-epd output takes it, from the device's adapter file: the size as
+# the desktop sees it (turned a quarter for rotation cw and ccw, the latter without the key, as
+# the panel daemon reads it) and its mm, rounded. A key that's missing: not said, and sway
+# keeps its own
+EPD_CONF=/etc/glassine/epd.conf
+epd_key() { sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*\([^#[:space:]]*\).*/\1/p" $EPD_CONF 2>/dev/null | tail -n 1; }
+epd_env() {
+    awk -v w="$(epd_key panel_width)" -v h="$(epd_key panel_height)" -v x="$(epd_key panel_width_mm)" \
+        -v y="$(epd_key panel_height_mm)" -v r="$(epd_key rotation)" 'BEGIN {
+        turned = r != "none"
+        if (w ~ /^[1-9][0-9]*$/ && h ~ /^[1-9][0-9]*$/) printf " GLASSINE_EPD_SIZE=%dx%d", turned ? h : w, turned ? w : h
+        n = "^[0-9]+([.][0-9]+)?$"
+        if (x ~ n && y ~ n && x >= 0.5 && y >= 0.5) printf " GLASSINE_EPD_MM=%.0fx%.0f", turned ? y : x, turned ? x : y
+    }'
+}
 EPID= SEPID= SPID= BGPID= SL=
 alive() { local s; { read -r s < /proc/$1/stat; } 2>/dev/null || return 1; s=${s##*) }; [ "${s%% *}" != Z ]; }
 END_TENTHS=20           # cleanup: sway, seatd, epdd, bgprio end within 2 s, else KILL
@@ -224,7 +241,9 @@ glassine_defaults() {
     date > /etc/glassine/defaults-15
     echo "glassine-session-sway: the fast defaults set (/etc/glassine/defaults-15)"
 }
-glassine_defaults
+# (they tune the graphics chip and the engine that draws with it: nothing of them without one,
+# and no marker, so a boot that has the chip sets them)
+[ -n "$NOGPU" ] || glassine_defaults
 # the user's settings write eink.conf (group video); a root rewrite (busybox
 # sed -i, a copy) leaves it root:root 0644 -> "Permission denied" in glassine-settings
 #
@@ -344,6 +363,7 @@ REN=pixman
 [ -e /etc/glassine/sway-gpu ] && [ ! -e $FALLBACK ] && REN=gles2
 # a PC's display: the GPU renders unless a GLES sway died this boot (then pixman, as below)
 [ "$DKIND" = drm ] && [ ! -e $FALLBACK ] && REN=gles2
+[ -n "$NOGPU" ] && REN=pixman
 # Chromium (Flatpaks, e.g. io.github.ungoogled_software.ungoogled_chromium):
 # its launcher only reads the user's own ~/.var/app/ID/config/chromium-flags.conf.
 # Ours (a first line "# glassine...": GLASSINE_CHROMIUM_MARK or an older default) follows the renderer at every start: on a
@@ -399,7 +419,7 @@ SWAYRC=/run/user/$UID_/glassine-sway.exit   # sway's exit status, written by the
 start_sway() {
     # an e-ink panel: the glassine-epd output backend is the only output (GLASSINE_EPD=1) and
     # libinput the input; a PC: sway's own backends (DRM and libinput) on the first GPU
-    BACKEND='GLASSINE_EPD=1 WLR_BACKENDS=libinput'; [ -n "$DRM" ] && BACKEND=
+    BACKEND="GLASSINE_EPD=1 WLR_BACKENDS=libinput$(epd_env)"; [ -n "$DRM" ] && BACKEND=
     echo "glassine-session-sway: $(date) sway ($REN)"
     if [ "$REN" = gles2 ]; then mkdir -p /var/lib/glassine; date > /var/lib/glassine/gles-running; sync; fi
     [ -s /var/log/sway.log ] && mv -f /var/log/sway.log /var/log/sway.log.1
@@ -456,7 +476,9 @@ start_sway() {
         rm -f /run/glassine-sway-input.conf
         # the panel's touch and pen mapping first (a PC gets its own below), the grey
         # matrices after it override it
-        cat /usr/share/glassine/sway/input-epd.conf > /run/glassine-sway-input.conf
+        # (a device whose touchscreen lies another way brings its own matrices)
+        TOUCH=/etc/glassine/input-epd.conf; [ -e $TOUCH ] || TOUCH=/usr/share/glassine/sway/input-epd.conf
+        cat $TOUCH > /run/glassine-sway-input.conf
         [ "$REN" = gles2 ] && [ -e /etc/glassine/sway-grey ] && GL="$GL GLASSINE_EPD_GREY=1" &&
             cat /usr/share/glassine/sway/input-grey.conf >> /run/glassine-sway-input.conf
         # its formula (wlroots 0003): luminance unless eink.conf says @grey=luma (glassine-epdd-desktop's
