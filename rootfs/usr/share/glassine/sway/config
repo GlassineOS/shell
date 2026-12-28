@@ -77,7 +77,8 @@ exec sh -c '[ -n "$FLATPAK_GL_DRIVERS" ] && exec dbus-update-activation-environm
 # (sound; also screen casts via the wlr portal), blueman's applet (the pairing
 # agent for Devices), Bluetooth media keys.
 # (glassine-pipewire: pipewire-launcher + the speaker volume kept across restarts)
-exec /usr/bin/glassine-pipewire
+# Only where there is sound, or Bluetooth: an e-book reader has neither (spec 026, FR-012).
+exec sh -c '/usr/bin/glassine-when-there sound && exec /usr/bin/glassine-pipewire'
 # The Bluetooth programs wait for Bluetooth: a device without it (an e-book reader) never
 # runs them, and an adapter that comes late or is plugged in still gets them.
 exec sh -c 'until [ -e /sys/class/bluetooth ]; do sleep 10; done; exec blueman-applet'
@@ -112,8 +113,8 @@ exec sh -c '[ ! -x /usr/bin/glassine-pim ] || exec /usr/bin/glassine-pim'
 # keyboard button, the shell's search)
 exec /usr/bin/glassine-wvkbd
 # the pen's ink areas of apps that register none: their canvas, read from the
-# accessibility tree (restarted with sway's IPC)
-exec sh -c '[ ! -x /usr/bin/python3 ] || until /usr/bin/glassine-ink-discover; do sleep 5; done'
+# accessibility tree (restarted with sway's IPC). Only once there is a pen.
+exec sh -c '[ ! -x /usr/bin/python3 ] || { /usr/bin/glassine-when-there pen; until /usr/bin/glassine-ink-discover; do sleep 5; done; }'
 include ~/.config/glassine/sway.d/*
 
 # the device's own output configuration (scale, transform) and the display kind's settings:
