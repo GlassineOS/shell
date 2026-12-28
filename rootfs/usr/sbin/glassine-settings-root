@@ -39,7 +39,7 @@
 # update-drop : the prepared update is not installed (glassine-deploy unstage), then a fresh check
 # restore-back : the restore point (the previous deployment) starts next; a prepared update is dropped
 # restore-remove : the restore point is deleted
-# devmode ... : developer access (specs/030; GlassineOS/boot glassine-devmode): state |
+# devmode ... : developer access (specs/031; GlassineOS/boot glassine-devmode): state |
 # usb on|off | wifi on|off|here | wifi keep on|off | pair [off] | allow|deny|remove FINGERPRINT
 # exit 3: this system hasn't got it
 # auth : an administrator's password on stdin (glassine-checkpass);

@@ -769,7 +769,7 @@ static struct {
     int drag, dr_vert, dr_pos, dr_a0, dr_alen, dr_c0, dr_clen;
     /* bar */
     int batt, charging, wifi_lvl;
-    int devmode;                        /* developer access listens (specs/030) */
+    int devmode;                        /* developer access listens (specs/031) */
     char clock[12];
     int pwr_into;                       /* Power › Restart into: what the loader starts once (INTO_* bits) */
     int rs_kind;                        /* what Restart would be: 1 soft, 0 cold, -1 not known (no restart step) */
@@ -1672,7 +1672,7 @@ static void view_bar(Gc *g)
         ui_icon(g, wifi_icon(), 20, xr + 12, cy, T->barFg);
         xr -= a->gap;
     }
-    /* another computer can log in (specs/030): at every width */
+    /* another computer can log in (specs/031): at every width */
     if (st.devmode) {
         double w = dev_w(a);
         xr -= w;

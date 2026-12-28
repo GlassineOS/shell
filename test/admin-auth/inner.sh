@@ -174,7 +174,7 @@ ok "screen: no second system shows nothing" "as kid $P android-default confirmed
 : > /tmp/ran
 ok "screen: recovery and menu leave it to the session's stop (their request may be refused)" "as kid $P recovery && as kid $P menu && ! grep -q screen /tmp/ran"
 rm -f /usr/sbin/glassine-shutdown-screen /usr/sbin/poweroff /usr/sbin/glassine-switch-hook
-# ---- developer access (specs/030) ----
+# ---- developer access (specs/031) ----
 rm -rf /run/glassine/admin-auth
 ok "devmode where the system hasn't got it: 3" "as anna $R devmode state; [ \$? = 3 ]"
 printf '#!/bin/sh\necho "dev $*" >> /tmp/ran\n' > /usr/sbin/glassine-devmode; chmod +x /usr/sbin/glassine-devmode

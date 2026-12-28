@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! Developer access (specs/030-developer-access): what glassine-devmode (GlassineOS/boot) says, and its
+//! Developer access (specs/031-developer-access): what glassine-devmode (GlassineOS/boot) says, and its
 //! switches. Nothing of it is kept here.
 use crate::backend::{Backend, Post};
 use crate::sys::{run, spawn, AUTH_REFUSED, ROOT};
