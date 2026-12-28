@@ -69,6 +69,10 @@ Flatpak or Android, and an app's page has no choices for the panel daemon or a g
   The first-run setup offers no pack that needs Flatpak without it.
 - **FR-011**: The choice of graphics chip or processor is shown unless the kernel draws the
   panel and offers no graphics chip.
+- **FR-012**: What only serves sound (PipeWire and its helpers) or a pen (finding the ink
+  areas of apps) starts once the device has sound or Bluetooth, or a pen. On a reader with
+  512 MB the two took about 60 MB. A device without sound has no PipeWire for screen
+  sharing either.
 
 ## Success criteria
 
