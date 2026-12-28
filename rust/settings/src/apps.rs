@@ -135,7 +135,13 @@ fn app_of(id: &str, dir: &str, text: &str) -> Option<App> {
 }
 
 /// the apps of the app drawer, by name
+/// what the app drawer leaves out (src/glassine-shell.c, hidden_ids)
+fn hidden(files: &[String]) -> Vec<String> {
+    files.iter().flat_map(|p| read(p).lines().filter(|l| !l.is_empty() && !l.starts_with('#')).map(String::from).collect::<Vec<_>>()).collect()
+}
+
 fn desktop_apps() -> Vec<App> {
+    let hidden = hidden(&["/usr/share/glassine/grid-hidden".into(), "/etc/glassine/grid-hidden".into(), config("grid-hidden")]);
     let mut seen = HashSet::new();
     // a Flatpak and a package of one name are two rows
     let mut apps: BTreeMap<(String, bool), App> = BTreeMap::new();
@@ -147,7 +153,7 @@ fn desktop_apps() -> Vec<App> {
         for id in files.iter().filter_map(|f| f.strip_suffix(".desktop")) {
             let text = read(format!("{dir}/{id}.desktop"));
             if !text.is_empty() && seen.insert(id.to_string()) {
-                if let Some(a) = app_of(id, &dir, &text) {
+                if let Some(a) = app_of(id, &dir, &text).filter(|_| !hidden.iter().any(|h| h == id)) {
                     apps.entry((a.name.clone(), !a.flatpak.is_empty())).or_insert(a);
                 }
             }
@@ -467,6 +473,8 @@ mod tests {
 
     #[test]
     fn a_desktop_file_names_its_window() {
+        let list = format!("{}/../../rootfs/usr/share/glassine/grid-hidden", env!("CARGO_MANIFEST_DIR"));
+        assert_eq!(hidden(&[list, "/nowhere".into()]), ["foot-server", "footclient", "blueman-manager", "blueman-adapters"]);
         let a = app_of("koreader", "/usr/share/applications", "[Desktop Entry]\nType=Application\nName=KOReader\nName[de]=Leser\nExec=env A=1 /usr/bin/koreader %U\nCategories=Office;Viewer;\n[Desktop Action x]\nName=No").unwrap();
         assert_eq!((a.name.as_str(), a.proc.as_str(), a.line.as_str(), a.icon.as_str()), ("KOReader", "luajit", "koreader", "menu_book"));
         assert_eq!(a.ident, "koreader koreader luajit");

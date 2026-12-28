@@ -2,7 +2,7 @@
 //! What the steps show. x, y, w: the room under the title; what is drawn lower than the window can
 //! be moved up.
 use super::data::{self, LANGS, LAYOUTS};
-use super::draw::{sized, themes, times, Input, Pen};
+use super::draw::{sized, themes, times, Input, Pen, NARROW};
 use super::system::At;
 use super::{act, Fld, Setup, Step};
 use crate::css::{self, border_w, ls_em, px, T};
@@ -83,20 +83,31 @@ impl Pen<'_> {
 
     fn look(&mut self, x: f64, mut y: f64, w: f64) {
         let (k, s, sf) = (self.k, &self.a.s, self.f(self.k.sub));
+        // (half as large beside the words on a narrow screen, which then have the room for them)
+        let (narrow, side) = (w < NARROW, if w < NARROW { 126.0 } else { 230.0 });
         for v in themes() {
-            let (on, h) = (v.name == s.voice, 112.0);
-            self.boxed((x, y, w, h), k.cardR, if on { k.cardOnBg } else { k.paper }, if on { k.cardOnSh } else { k.cardFlat });
-            self.mini(v, x + 12.0, y + 8.0);
+            let on = v.name == s.voice;
             let (title, text) = (tr(v.title), tr(about(v.name)));
-            let (tx, caps) = (x + 230.0, Some((v.packVar, "none")));
+            let (tx, caps) = (x + side, Some((v.packVar, "none")));
             let nf = times(v.packF, 22.0 / css::drawn_px(v.packF));
-            let dw = w - 230.0 - 54.0;
+            let dw = w - side - if narrow { 14.0 } else { 54.0 };
             let (nh, dh) = (self.size(title, &nf, T { caps, ..plain() }).1, self.size(text, &sf, wrap(dw)).1);
+            let h = if narrow { (nh + dh + 24.0).max(72.0) } else { 112.0 };
+            self.boxed((x, y, w, h), k.cardR, if on { k.cardOnBg } else { k.paper }, if on { k.cardOnSh } else { k.cardFlat });
+            if narrow {
+                let _ = self.cr.save();
+                self.cr.translate(x + 12.0, y + 12.0);
+                self.cr.scale(0.5, 0.5);
+                self.mini(v, 0.0, 0.0);
+                let _ = self.cr.restore();
+            } else {
+                self.mini(v, x + 12.0, y + 8.0);
+            }
             let ty = y + (h - nh - 4.0 - dh) / 2.0;
             self.txt(title, &nf, tx, ty, k.ink, T { caps, ls: ls_em(v.packLs), ..plain() });
             self.txt(text, &sf, tx, ty + nh + 4.0, k.soft, wrap(dw));
             if on {
-                self.icon("check_circle", 24.0, x + w - 24.0, y + h / 2.0, k.ink);
+                self.icon("check_circle", 24.0, x + w - 24.0, if narrow { ty + nh / 2.0 } else { y + h / 2.0 }, k.ink);
             }
             self.hit((x, y, w, h), act(|a| a.s.voice = v.name.into()));
             y += h + 9.0;
@@ -182,7 +193,7 @@ impl Pen<'_> {
         y += self.label(tr!("Time and formats"), x, y, Some(w));
         let zone = a.place().map_or("UTC", |p| &p.zone);
         y = self.row((x, y, w, 58.0), tr!("Time zone"), "", false, |p, rx, cy| p.mid(zone, k.mono, rx, cy, k.ink, right()));
-        y = self.row((x, y, w, 58.0), tr!("Set time automatically"), tr!("From the network once it is connected"), false, |p, rx, cy| p.toggle(rx, cy, a.s.ntp, |a| a.s.ntp = !a.s.ntp));
+        y = self.switch((x, y, w, 58.0), tr!("Set time automatically"), tr!("From the network once it is connected"), false, a.s.ntp, |a| a.s.ntp = !a.s.ntp);
         y = self.row((x, y, w, 62.0), tr!("Clock"), "", false, |p, rx, cy| p.choices(rx, cy, &[(true, tr!("24-hour")), (false, tr!("12-hour"))], a.s.h24, |a, v| a.s.h24 = v));
         let formats = if zone.starts_with("Europe/") { "31.10.2026 · 1.234,56" } else { "10/31/2026 · 1,234.56" };
         self.row((x, y, w, 58.0), tr!("Formats"), tr!("Dates, numbers and the first day of the week"), true, |p, rx, cy| {
@@ -197,7 +208,9 @@ impl Pen<'_> {
             let on = l.id == a.s.layout;
             let fg = self.row_bg((x, y, w, 48.0), on);
             self.mid(tr(l.name), &f, x + 16.0, y + 24.0, fg, plain());
-            self.mid(l.xkb, k.mono, x + w - 54.0, y + 24.0, k.soft, right());
+            if self.size(tr(l.name), &f, plain()).0 + self.size(l.xkb, k.mono, plain()).0 + 86.0 <= w {
+                self.mid(l.xkb, k.mono, x + w - 54.0, y + 24.0, k.soft, right());
+            }
             if on {
                 self.icon("check", 22.0, x + w - 28.0, y + 24.0, fg);
             }
@@ -225,7 +238,7 @@ impl Pen<'_> {
             }
         }
         y += h + 12.0;
-        self.row((x, y, w, 56.0), tr!("On-screen keyboard"), tr!("Opens in text fields when no keyboard is attached"), true, |p, rx, cy| p.toggle(rx, cy, a.s.osk, |a| a.s.osk = !a.s.osk));
+        self.switch((x, y, w, 56.0), tr!("On-screen keyboard"), tr!("Opens in text fields when no keyboard is attached"), true, a.s.osk, |a| a.s.osk = !a.s.osk);
     }
 
     fn network(&mut self, x: f64, mut y: f64, w: f64) {
@@ -273,21 +286,34 @@ impl Pen<'_> {
 
     fn account(&mut self, x: f64, mut y: f64, w: f64) {
         let (k, s, f, sf) = (self.k, &self.a.s, self.f(self.k.row), self.f(self.k.sub));
-        let (fx, fw) = (x + 148.0, w - 148.0);
+        // (on a narrow screen the labels stand above the fields)
+        let narrow = w < NARROW;
+        let (fx, fw) = if narrow { (x, w) } else { (x + 148.0, w - 148.0) };
+        // a name that can't be used is said at once, what is missing once Continue was tapped
+        let wrong = s.account_wrong().filter(|(f, _)| s.asked || match f { Fld::User => !s.user.is_empty(), Fld::Host => !s.host.is_empty(), _ => false });
+        let label_at = |p: &mut Self, label: &str, y: &mut f64| {
+            if narrow {
+                *y += p.txt(label, &f, x, *y, k.ink, plain()).1 + 4.0;
+            } else {
+                p.mid(label, &f, x, *y + 22.0, k.ink, plain());
+            }
+        };
         let home = tr!("Your home folder: /home/{user}", user = s.user);
         for (label, is, text, hint) in [(tr!("Your name"), Fld::Name, &s.name, tr!("Shown on the lock screen")), (tr!("Username"), Fld::User, &s.user, &home), (tr!("Device name"), Fld::Host, &s.host, ""),
             (tr!("Password"), Fld::Pw, &s.pw, ""), (tr!("Confirm"), Fld::Pw2, &s.pw2, "")] {
-            self.mid(label, &f, x, y + 22.0, k.ink, plain());
+            label_at(self, label, &mut y);
             let hidden = matches!(is, Fld::Pw | Fld::Pw2);
             self.input(Input { at: (fx, y, fw, 44.0), is, text, hidden, icon: "", ls: if hidden { 0.12 } else { 0.0 }, bg: "" });
             if is == Fld::Pw {
                 self.eye(fx + fw, y, 44.0);
             }
             y += 44.0;
-            if !hint.is_empty() {
+            if let Some((_, why)) = wrong.filter(|r| r.0 == is) {
+                y += 4.0 + self.wrong(tr(why), fx, y + 4.0, fw);
+            } else if !hint.is_empty() {
                 y += 4.0 + self.txt(hint, &sf, fx, y + 4.0, k.soft, plain()).1;
             }
-            y += 8.0;
+            y += if narrow { 14.0 } else { 8.0 };
         }
         let rules = s.pw_rules().map(|(ok, t)| (ok, tr(t)));
         let h = rules.iter().map(|r| self.size(r.1, &sf, plain()).1).sum::<f64>() + 26.0;
@@ -302,12 +328,15 @@ impl Pen<'_> {
         y += h + 14.0;
         self.rule(x, y, w, k.sep);
         y += border_w(k.sep);
-        y = self.row((x, y, w, 56.0), tr!("Use it for administrator tasks"), tr!("Software updates and system settings ask for it"), false, |p, rx, cy| p.toggle(rx, cy, s.admin, |a| a.s.admin = !a.s.admin));
-        y = self.row((x, y, w, 56.0), tr!("Log in without the password"), tr!("Anyone who wakes the tablet gets to your files"), false, |p, rx, cy| p.toggle(rx, cy, s.auto, |a| a.s.auto = !a.s.auto));
+        y = self.switch((x, y, w, 56.0), tr!("Use it for administrator tasks"), tr!("Software updates and system settings ask for it"), false, s.admin, |a| a.s.admin = !a.s.admin);
+        y = self.switch((x, y, w, 56.0), tr!("Log in without the password"), tr!("Anyone who wakes the tablet gets to your files"), false, s.auto, |a| a.s.auto = !a.s.auto);
         y += 12.0;
-        self.mid(tr!("Admin password"), &f, x, y + 22.0, k.ink, plain());
+        label_at(self, tr!("Admin password"), &mut y);
         self.input(Input { at: (fx, y, fw, 44.0), is: Fld::Apw, text: &s.apw, hidden: true, icon: "", ls: 0.12, bg: "" });
         self.eye(fx + fw, y, 44.0);
+        if let Some((_, why)) = wrong.filter(|r| r.0 == Fld::Apw) {
+            y += 4.0 + self.wrong(tr(why), fx, y + 48.0, fw);
+        }
         let now = if s.apw == "glassine" { tr!("Still the default, glassine.") } else if s.apw.chars().count() < 8 { tr!("At least 8 characters.") } else { tr!("Changed from the default.") };
         self.txt(&format!("{} {now}", tr!("The system account's (root), for system tasks and the recovery.")), &sf, fx, y + 48.0, k.soft, wrap(fw));
     }
@@ -357,6 +386,13 @@ impl Pen<'_> {
     }
 
     /// a line that is important: an icon and a text in a box; the y below
+    /// why a field can't stay as it is; its height
+    fn wrong(&mut self, why: &str, x: f64, y: f64, w: f64) -> f64 {
+        let sf = self.f(self.k.sub);
+        self.icon("error", 18.0, x + 9.0, y + self.size("x", &sf, plain()).1 / 2.0, self.k.ink);
+        self.txt(why, &sf, x + 24.0, y, self.k.ink, T { weight: Some(600), ..wrap(w - 24.0) }).1
+    }
+
     fn notice(&mut self, (x, y, w): (f64, f64, f64), icon: &str, text: &str, bg: &str, sh: &str) -> f64 {
         let (k, sf) = (self.k, self.f(self.k.sub));
         let h = self.size(text, &sf, wrap(w - 70.0)).1 + 28.0;
@@ -373,7 +409,9 @@ impl Pen<'_> {
         let packs: Vec<String> = a.chosen().map(|p| given(&p.name)).collect();
         let mb = a.chosen().map(|p| p.mb as u64).sum();
         let bw = self.button_w(tr!("Change"), false, false);
-        let vw = w - 188.0 - bw;
+        // (the value under its label on a narrow screen)
+        let narrow = w < NARROW;
+        let vw = if narrow { w - 54.0 - bw } else { w - 188.0 - bw };
         for step in a.steps.iter().copied() {
             let (icon, label, val) = match step {
                 Step::Welcome => ("translate", tr!("Language"), LANGS.iter().find(|l| l.0 == s.lang).map_or("", |l| l.1).to_string()),
@@ -391,12 +429,13 @@ impl Pen<'_> {
                 Step::Software => ("deployed_code", tr!("Software"), if packs.is_empty() { trc!("software packs", "None").into() } else { format!("{} · {}", packs.join(", "), data::size(mb)) }),
                 _ => continue,
             };
-            let h = (16.0 + self.size(&val, &f, wrap(vw)).1).max(58.0);
+            let (lh, vh) = (self.size(label, &lf, T { caps, ..plain() }).1, self.size(&val, &f, wrap(vw)).1);
+            let h = (16.0 + vh + if narrow { lh + 6.0 } else { 0.0 }).max(58.0);
             let cy = y + h / 2.0;
             self.icon(icon, 22.0, x + 11.0, cy, k.ink);
-            let lh = self.size(label, &lf, T { caps, ..plain() }).1;
-            self.txt(label, &lf, x + 40.0, cy - lh / 2.0, k.lblC, T { caps, ls: ls_em(k.lblLs), ..plain() });
-            self.mid(&val, &f, x + 174.0, cy, k.ink, wrap(vw));
+            let (lt, vx, vy) = if narrow { (cy - (lh + 4.0 + vh) / 2.0, x + 40.0, cy + (lh + 4.0) / 2.0) } else { (cy - lh / 2.0, x + 174.0, cy) };
+            self.txt(label, &lf, x + 40.0, lt, k.lblC, T { caps, ls: ls_em(k.lblLs), ..plain() });
+            self.mid(&val, &f, vx, vy, k.ink, wrap(vw));
             self.button(x + w - bw, cy - 20.0, tr!("Change"), None, move |a| a.go(step));
             self.rule(x, y + h, w, k.sep);
             y += h + border_w(k.sep);
@@ -406,6 +445,25 @@ impl Pen<'_> {
 
     fn installing(&mut self, x: f64, mut y: f64, w: f64) {
         let (k, f, st) = (self.k, self.f(self.k.row), self.a.progress());
+        // what went wrong comes before the list, which may be longer than the screen
+        if let Some(why) = &st.failed {
+            y = self.notice((x, y, w), "warning", &tr!("Setup stopped: {why}", why = why), k.paper, k.noteSh) + 18.0;
+            let made = self.a.apply.account_made();
+            let mut bx = x;
+            // doing it again is safe; with the account there the desktop can start
+            for n in 0..if made { 3 } else { 2 } {
+                let (label, icon) = [(tr!("Try again"), "restart_alt"), (tr!("Change something"), "arrow_back"), (tr!("Start anyway"), "arrow_forward")][n];
+                if bx > x && bx + self.button_w(label, true, false) > x + w {
+                    (bx, y) = (x, y + 60.0);
+                }
+                bx += 14.0 + self.button(bx, y, label, Some(icon), move |a| match n {
+                    0 => a.go(Step::Installing),
+                    1 => a.go(Step::Review),
+                    _ => a.ended = true,
+                });
+            }
+            y += 48.0 + 24.0;
+        }
         let th = self.txt(&st.now, k.mono, x, y, k.ink, plain()).1;
         self.txt(&st.mb, k.mono, x + w, y, k.ink, right());
         y += th + 18.0;
@@ -423,15 +481,8 @@ impl Pen<'_> {
             y += 52.0 + border_w(k.sep);
         }
         y += 18.0;
-        let Some(why) = st.failed else {
+        if st.failed.is_none() {
             self.notice((x, y, w), "contrast", tr!("The screen redraws once per step, not continuously. You can put the tablet down; it won’t sleep until setup is done."), k.sheet, "");
-            return;
-        };
-        // doing it again is safe; with the account there the desktop can start
-        y = self.notice((x, y, w), "warning", &tr!("Setup stopped: {why}", why = why), k.paper, k.noteSh) + 18.0;
-        let bw = self.button(x, y, tr!("Try again"), Some("restart_alt"), |a| a.go(Step::Installing));
-        if self.a.apply.account_made() {
-            self.button(x + bw + 14.0, y, tr!("Start anyway"), Some("arrow_forward"), |a| a.ended = true);
         }
     }
 
@@ -460,9 +511,11 @@ impl Pen<'_> {
         y += lh + 22.0;
         self.rule(x, y, w, k.sep);
         for (icon, label) in TIPS {
-            self.icon(icon, 24.0, x + 12.0, y + 29.0, k.ink);
-            self.mid(tr(label), &f, x + 38.0, y + 29.0, k.ink, cut(w - 38.0));
-            y += 58.0;
+            let o = if w < NARROW { wrap(w - 38.0) } else { cut(w - 38.0) };
+            let h = (self.size(tr(label), &f, o).1 + 20.0).max(58.0);
+            self.icon(icon, 24.0, x + 12.0, y + h / 2.0, k.ink);
+            self.mid(tr(label), &f, x + 38.0, y + h / 2.0, k.ink, o);
+            y += h;
             self.rule(x, y, w, k.sep);
         }
     }

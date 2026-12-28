@@ -1,0 +1,9 @@
+# Programs that bring an entry for the app drawer but are no apps to open there: one
+# desktop file's name without .desktop per line. A device adds its own in
+# /etc/glassine/grid-hidden, a person in ~/.config/glassine/grid-hidden.
+# the terminal's server and the client for it; the terminal itself stays (foot)
+foot-server
+footclient
+# Bluetooth is on its page in Settings; these belong to the service behind it
+blueman-manager
+blueman-adapters

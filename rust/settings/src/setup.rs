@@ -107,6 +107,10 @@ pub struct State {
     pub kfocus: Option<usize>,
     /// how far the step is moved up, design px
     pub scroll: f64,
+    /// the system's own accounts
+    pub taken: Vec<String>,
+    /// Continue was tapped while the account was not complete: what is missing is said at its field
+    pub asked: bool,
 }
 
 const COMMON: [&str; 9] = ["password", "12345678", "123456789", "qwertyui", "iloveyou", "sunshine", "princess", "password1", "glassine"];
@@ -124,7 +128,7 @@ impl State {
             step: Step::Welcome, voice: s("white"), lang: s("en-GB"), big: false, query: s("Dres"), city: 0, ntp: true, h24: true, layout: s("de"), osk: true, tried: s(""),
             net: s("Fernweh"), joined: None, wpw: s("correct-horse-7"), net_err: s(""), show_pw: false, name: s("Anna Krause"), user: s("anna"), host: s("anna-note"),
             pw: s("Sternenstaub!2026"), pw2: s("Sternenstaub!2026"), admin: true, auto: false, apw: s("glassine"), chosen: ["reading", "notes", "containers"].map(s).into(),
-            focus: None, kfocus: None, scroll: 0.0,
+            focus: None, kfocus: None, scroll: 0.0, taken: vec![s("root")], asked: false,
         }
     }
 
@@ -133,9 +137,16 @@ impl State {
          (!COMMON.contains(&self.pw.to_lowercase().as_str()), m!("Not on the list of common passwords"))]
     }
 
-    pub fn account_ok(&self) -> bool {
-        !self.name.trim().is_empty() && word(&self.user, 32, |c| c.is_ascii_lowercase() || c == '_', "_-") && word(&self.host, 63, |c| c.is_ascii_lowercase() || c.is_ascii_digit(), "-")
-            && self.pw_rules().iter().all(|r| r.0) && self.apw.chars().count() >= 8 && !self.apw.contains(':')
+    /// the first field of the account that glassine-setup-apply would refuse, and why
+    pub fn account_wrong(&self) -> Option<(Fld, &'static str)> {
+        let rules = self.pw_rules();
+        [(Fld::Name, self.name.trim().is_empty(), m!("Type your name.")), (Fld::Name, self.name.contains(':'), m!("A name can’t have a colon.")),
+         (Fld::User, !word(&self.user, 32, |c| c.is_ascii_lowercase() || c == '_', "_-"), m!("Small letters, digits, - and _ only, and a letter first.")),
+         (Fld::User, self.taken.contains(&self.user), m!("The system uses this name. Choose another one.")),
+         (Fld::Host, !word(&self.host, 63, |c| c.is_ascii_lowercase() || c.is_ascii_digit(), "-") || self.host.ends_with('-'), m!("Small letters, digits and - only.")),
+         (Fld::Pw, !rules[0].0, rules[0].1), (Fld::Pw, !rules[2].0, m!("Too common. Choose another password.")), (Fld::Pw2, !rules[1].0, m!("The two passwords are not the same.")),
+         (Fld::Apw, self.apw.chars().count() < 8 || self.apw.contains(':'), m!("At least 8 characters, without a colon."))]
+            .into_iter().find(|r| r.1).map(|r| (r.0, r.2))
     }
 
     pub fn text(&mut self, f: Fld) -> &mut String {
@@ -216,7 +227,7 @@ impl Setup {
             self.show_osk(false);
         }
         let s = &mut self.s;
-        (s.step, s.focus, s.kfocus, s.scroll) = (step, None, None, 0.0);
+        (s.step, s.focus, s.kfocus, s.scroll, s.asked) = (step, None, None, 0.0, false);
         self.preedit.clear();
         match step {
             Step::Installing => self.install(),
@@ -255,6 +266,10 @@ impl Setup {
         // (the first letter settles which field it is)
         self.s.focus = Some(at);
         f(self.s.text(at));
+        // (the on-screen keyboard begins with a capital)
+        if matches!(at, Fld::User | Fld::Host) {
+            self.s.text(at).make_ascii_lowercase();
+        }
         if at == Fld::Query {
             self.s.city = 0;
             self.find_places();
@@ -269,7 +284,7 @@ fn picture(a: &mut Setup, to: &ImageSurface, factor: f64, mm: f64) -> Option<dra
     Some(draw::draw(a, &cr, (to.width() as f64 / factor, to.height() as f64 / factor), n, mm))
 }
 
-struct Window { a: Setup, d: draw::Drawn, pressed: Option<Rect>, /** a press that may move the step: its y, the scroll then, does it? */ drag: Option<(f64, f64, bool)>, z: f64 }
+struct Window { a: Setup, d: draw::Drawn, pressed: Option<Rect>, /** a press that may move the step: its y, the scroll then, does it? */ drag: Option<(f64, f64, bool)>, z: f64, /** the field in use and the height it was brought into view for */ seen: Option<(Fld, i32)> }
 
 impl Window {
     fn hit(&self, x: f64, y: f64) -> Option<&(Rect, Act)> {
@@ -279,6 +294,14 @@ impl Window {
     fn scroll(&mut self, to: f64) -> bool {
         let to = to.round().clamp(0.0, self.d.max_scroll);
         std::mem::replace(&mut self.a.s.scroll, to) != to
+    }
+
+    /// moves the step so that the field in use is seen, with its label and the line under it
+    fn show_field(&mut self) -> bool {
+        let Some((_, y, h)) = self.a.s.focus.and_then(|f| self.d.fields.iter().find(|p| p.0 == f)).copied() else { return false };
+        let (top, end) = self.d.view;
+        let off = self.a.s.scroll;
+        self.scroll(if y - 34.0 - off < top { y - 34.0 - top } else if y + h + 30.0 - off > end { y + h + 30.0 - end } else { off })
     }
 }
 
@@ -291,6 +314,13 @@ impl glassine_window::App for Window {
         self.z = factor / f.scale;
         if let Some(d) = picture(&mut self.a, to, factor, glassine_ui::mm_per_px(factor, density)) {
             self.d = d;
+        }
+        // a field that was tapped stays in view when the on-screen keyboard takes its part of the screen
+        let seen = self.a.s.focus.map(|f| (f, to.height()));
+        if seen != std::mem::replace(&mut self.seen, seen) && self.show_field() {
+            if let Some(d) = picture(&mut self.a, to, factor, glassine_ui::mm_per_px(factor, density)) {
+                self.d = d;
+            }
         }
     }
 
@@ -367,7 +397,6 @@ impl glassine_window::App for Window {
         })
     }
 
-    fn fullscreen(&self) -> bool { true }
     fn done(&self) -> bool { self.a.ended }
 }
 
@@ -457,7 +486,7 @@ pub fn main(a: &Args) -> Result<(), String> {
                 p.scan();
             }
         }
-        Window { a: p, d: Default::default(), pressed: None, drag: None, z: 1.0 }
+        Window { a: p, d: Default::default(), pressed: None, drag: None, z: 1.0, seen: None }
     }).map(drop)
 }
 
@@ -465,7 +494,7 @@ pub fn main(a: &Args) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    fn window(a: Setup) -> Window { Window { a, d: Default::default(), pressed: None, drag: None, z: 1.0 } }
+    fn window(a: Setup) -> Window { Window { a, d: Default::default(), pressed: None, drag: None, z: 1.0, seen: None } }
     fn drawn(w: &mut Window, (x, y): (i32, i32), mm: f64) {
         let s = ImageSurface::create(Format::Rgb24, x, y).unwrap();
         w.d = picture(&mut w.a, &s, 1.0, mm).unwrap();
@@ -513,7 +542,7 @@ mod tests {
         for (user, host, apw, ok) in [("anna", "a-1", "glassine", true), ("1a", "a", "glassine", false), ("", "a", "glassine", false), ("a b", "a", "glassine", false), ("_a", "-a", "glassine", false),
             ("a", "a", "short", false), ("a", "a", "abc:defgh", false)] {
             (w.a.s.user, w.a.s.host, w.a.s.apw) = (user.into(), host.into(), apw.into());
-            assert_eq!(w.a.s.account_ok(), ok, "{user} {host} {apw}");
+            assert_eq!(w.a.s.account_wrong().is_none(), ok, "{user} {host} {apw}");
         }
     }
 
@@ -555,5 +584,61 @@ mod tests {
         assert_eq!(w.d.max_scroll, 0.0);
         w.a.set_ui_size(80);
         assert!((w.a.display.screens[0].factor - 8.943 * 0.224 * 0.8).abs() < 0.01);
+    }
+
+    /// a reader's screen: 404 x 544 design px, 244 of them left by the on-screen keyboard
+    #[test]
+    fn a_small_screen() {
+        use glassine_window::App;
+        let seen = |w: &mut Window, h: i32| {
+            drawn(w, (404, h), 0.0);
+            if w.show_field() {
+                drawn(w, (404, h), 0.0);
+            }
+            let (f, (top, end)) = (w.a.s.focus.unwrap(), w.d.view);
+            let (_, y, fh) = *w.d.fields.iter().find(|p| p.0 == f).unwrap();
+            assert!(y - w.a.s.scroll >= top && y + fh - w.a.s.scroll <= end, "{f:?} at {y} in {top} to {end}, moved {}", w.a.s.scroll);
+        };
+        let mut w = window(Setup::new(true));
+        w.a.go(Step::Account);
+        for f in [Fld::Name, Fld::User, Fld::Host, Fld::Pw, Fld::Pw2, Fld::Apw, Fld::User] {
+            w.a.focus(f);
+            for h in [544, 244, 544] {
+                seen(&mut w, h);
+            }
+        }
+        // Continue with something missing says what, at its field, and goes on when it is there
+        let go = |w: &mut Window| {
+            drawn(w, (404, 544), 0.0);
+            w.press(340.0, 502.0);
+            w.release(340.0, 502.0);
+        };
+        (w.a.s.pw2, w.a.s.focus) = ("other".into(), None);
+        go(&mut w);
+        assert_eq!((w.a.s.step, w.a.s.focus, w.a.s.asked), (Step::Account, Some(Fld::Pw2), true));
+        seen(&mut w, 244);
+        w.a.s.pw2 = w.a.s.pw.clone();
+        go(&mut w);
+        assert_eq!((w.a.s.step, w.a.s.asked), (Step::Software, false));
+        // the keyboard's capital does not end up in the names
+        w.a.go(Step::Account);
+        w.a.focus(Fld::User);
+        w.a.s.user.clear();
+        w.key(Key::Text("Anna".into()));
+        assert_eq!((w.a.s.user.as_str(), w.a.s.account_wrong()), ("anna", None));
+        w.a.s.user = "root".into();
+        assert_eq!(w.a.s.account_wrong().map(|r| r.0), Some(Fld::User));
+        // what stopped the setup, and the way back, are on the first page of it
+        w.a.go(Step::Installing);
+        w.a.heard("step 1 system".into());
+        w.a.heard("invalid zone no such time zone".into());
+        w.a.heard("failed check".into());
+        drawn(&mut w, (404, 544), 0.0);
+        let back = w.d.hits.iter().map(|h| h.0).filter(|r| r.1 + r.3 <= 544.0).count();
+        assert!(back >= 2, "{back}");
+        let r = w.d.hits[1].0;
+        w.press(r.0 + 5.0, r.1 + 5.0);
+        w.release(r.0 + 5.0, r.1 + 5.0);
+        assert_eq!(w.a.s.step, Step::Review);
     }
 }

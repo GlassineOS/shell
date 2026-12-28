@@ -10,7 +10,10 @@ use glassine_text::tr;
 use glassine_ui::{decoration_size, DecorationUse, Draw, Metrics, Paint, UnderlayPlace};
 
 #[derive(Default)]
-pub struct Drawn { /** the last on top */ pub hits: Vec<(Rect, Act)>, /** how far the step can move up; 0: it fits */ pub max_scroll: f64 }
+pub struct Drawn { /** the last on top */ pub hits: Vec<(Rect, Act)>, /** how far the step can move up; 0: it fits */ pub max_scroll: f64, /** the fields: their top and height before the step was moved */ pub fields: Vec<(Fld, f64, f64)>, /** the edges between which the step is seen */ pub view: (f64, f64) }
+
+/// a step this narrow puts below each other what else stands side by side
+pub const NARROW: f64 = 560.0;
 
 pub fn themes() -> &'static [Theme] { if glassine_ui::scheme() == "paper" { PAPER } else { EINK } }
 fn theme(name: &str) -> &'static Theme { themes().iter().find(|t| t.name == name).unwrap_or(&themes()[0]) }
@@ -50,6 +53,7 @@ pub struct Pen<'a> {
     pub hits: Vec<(Rect, Act)>,
     /// the lowest edge drawn so far
     pub low: f64,
+    pub fields: Vec<(Fld, f64, f64)>,
 }
 
 pub fn draw(a: &mut Setup, cr: &Context, (w, h): (f64, f64), device: f64, mm: f64) -> Drawn {
@@ -58,11 +62,17 @@ pub fn draw(a: &mut Setup, cr: &Context, (w, h): (f64, f64), device: f64, mm: f6
     glassine_ui::metrics_set(Metrics { mm_per_px: mm, text_factor: a.display.text as f64 / 100.0, body_px: px(s.bodyPx), row_px: px(s.rowPx) });
     css::set_autograph(a.display.autograph && glassine_ui::font_installed());
     let a = &*a;
-    let mut p = Pen { cr, a, k, scale: if a.s.big && a.s.step != Step::Welcome { 1.15 } else { 1.0 }, device, hits: Vec::new(), low: 0.0 };
+    let mut p = Pen { cr, a, k, scale: if a.s.big && a.s.step != Step::Welcome { 1.15 } else { 1.0 }, device, hits: Vec::new(), low: 0.0, fields: Vec::new() };
     css::fill(cr, 0.0, 0.0, w, h, k.paper);
-    let head = px(k.headH);
-    p.header(w, head);
-    let foot = if a.s.step == Step::Installing { 0.0 } else { 84.0 };
+    // with the on-screen keyboard on a small screen, what is left is for the fields
+    let typing = h < 400.0;
+    let head = if typing { 0.0 } else { px(k.headH) };
+    if !typing {
+        p.header(w, head);
+    }
+    let status = p.status();
+    let line = !typing && w - 64.0 < NARROW && !status.is_empty();
+    let foot = if a.s.step == Step::Installing { 0.0 } else if typing { 60.0 } else if line { 108.0 } else { 84.0 };
     let _ = cr.save();
     cr.rectangle(0.0, head, w, h - head - foot);
     cr.clip();
@@ -90,7 +100,7 @@ pub fn draw(a: &mut Setup, cr: &Context, (w, h): (f64, f64), device: f64, mm: f6
         }));
     }
     if foot > 0.0 {
-        p.footer(h - foot, w, foot);
+        p.footer(h - foot, w, foot, &status, line);
     }
     let min = glassine_ui::min_tap();
     for (r, _) in p.hits.iter_mut().filter(|h| h.0.2 < min || h.0.3 < min) {
@@ -103,7 +113,7 @@ pub fn draw(a: &mut Setup, cr: &Context, (w, h): (f64, f64), device: f64, mm: f6
         let o = px(k.focusOff) + px(k.focusW);
         css::boxed(cr, x - o, y - o, w + 2.0 * o, h + 2.0 * o, k.focusR, "", &format!("inset 0 0 0 {} {col}", k.focusW), "");
     }
-    Drawn { hits: p.hits, max_scroll }
+    Drawn { hits: p.hits, max_scroll, fields: p.fields, view: (head, h - foot) }
 }
 
 /// what a field shows, and where
@@ -152,6 +162,25 @@ impl Pen<'_> {
         self.boxed((x, cy - 16.0, 56.0, 32.0), "16px", if on { k.accent } else { k.paper }, &format!("{}{}", k.keyring, k.ink));
         self.boxed((x + if on { 27.0 } else { 3.0 }, cy - 13.0, 26.0, 26.0), "13px", if on { k.onAccent } else { k.ink }, "");
         self.hit((x - 8.0, cy - 24.0, 72.0, 48.0), act(f));
+    }
+
+    /// a row with a toggle; on a narrow screen its words go on the next line before they meet it
+    pub fn switch(&mut self, (x, y, w, h): Rect, label: &str, sub: &str, last: bool, on: bool, set: impl Fn(&mut Setup) + 'static) -> f64 {
+        if w >= NARROW {
+            return self.row((x, y, w, h), label, sub, last, |p, rx, cy| p.toggle(rx, cy, on, set));
+        }
+        let (k, f, sf, o) = (self.k, self.f(self.k.row), self.f(self.k.sub), T { maxw: Some(w - 72.0), wrap: true, ..T::default() });
+        let (lh, sh) = (self.size(label, &f, o).1, self.size(sub, &sf, o).1);
+        let h = h.max(lh + sh + 18.0);
+        let ty = y + (h - lh - sh - 2.0) / 2.0;
+        self.txt(label, &f, x, ty, k.ink, o);
+        self.txt(sub, &sf, x, ty + lh + 2.0, k.soft, o);
+        self.toggle(x + w, y + h / 2.0, on, set);
+        if last {
+            return y + h;
+        }
+        self.rule(x, y + h, w, k.sep);
+        y + h + border_w(k.sep)
     }
 
     pub fn button_w(&self, label: &str, icon: bool, primary: bool) -> f64 {
@@ -220,6 +249,7 @@ impl Pen<'_> {
             css::fill(self.cr, (tx + tw + 2.0).min(x + w - 50.0), y + h / 2.0 - 11.0, 2.0, 22.0, k.pen);
         }
         let is = i.is;
+        self.fields.push((is, y, h));
         self.hit(i.at, act(move |a| a.focus(is)));
     }
 
@@ -380,15 +410,52 @@ impl Pen<'_> {
         y + self.txt(&lead, &lf, x, y, k.soft, T { maxw: Some(w.min(600.0)), wrap: true, ..T::default() }).1 + 16.0
     }
 
-    fn footer(&mut self, y: f64, w: f64, h: f64) {
+    /// the line in the bottom bar
+    fn status(&self) -> String {
+        let a = self.a;
+        let mb: u64 = a.chosen().map(|p| p.mb as u64).sum();
+        match a.s.step {
+            Step::Software => format!("{} · {} · {}", data::count(a.s.chosen.len()), tr!("{size} download", size = data::size(mb)), tr!("{size} free", size = a.free())),
+            Step::Network => match &a.s.joined {
+                Some(n) => tr!("Connected to {network}", network = n),
+                None => if a.s.net_err.is_empty() { tr!("Not connected").into() } else { a.s.net_err.clone() },
+            },
+            Step::Review => {
+                let steps = a.sample_steps().len();
+                let download = if a.chosen().next().is_some() { tr!("{size} download", size = data::size(mb)) } else { tr!("nothing to download").into() };
+                format!("{} · {download}", glassine_text::trn!(steps, "{n} step", "{n} steps"))
+            }
+            Step::Done => tr!("Restart is not needed").into(),
+            _ => String::new(),
+        }
+    }
+
+    /// line: the status has a line of its own above the buttons
+    fn footer(&mut self, y: f64, w: f64, h: f64, status: &str, line: bool) {
         let (k, a) = (self.k, self.a);
         css::fill(self.cr, 0.0, y, w, h, k.paper);
         self.rule(0.0, y, w, k.footRule);
-        let (by, mut lx, mut rx) = (y + (h - 48.0) / 2.0, 32.0, w - 32.0);
+        let narrow = w - 64.0 < NARROW;
+        let (by, mut lx, mut rx) = (y + if line { h - 60.0 } else { (h - 48.0) / 2.0 }, 32.0, w - 32.0);
+        let skip = matches!(a.s.step, Step::Network | Step::Software);
         if let Some(to) = a.beside(-1) {
-            lx += self.button(lx, by, tr!("Back"), Some("arrow_back"), move |a| a.go(to)) + 14.0;
+            if narrow && skip {
+                // (the way past the step needs the room of the word)
+                self.boxed((lx, by, 48.0, 48.0), k.btnR, k.btnBg, k.btnSh);
+                self.icon("arrow_back", 22.0, lx + 24.0, by + 24.0, k.ink);
+                self.hit((lx, by, 48.0, 48.0), act(move |a| a.go(to)));
+                lx += 62.0;
+            } else {
+                lx += self.button(lx, by, tr!("Back"), Some("arrow_back"), move |a| a.go(to)) + 14.0;
+            }
         }
-        let next = a.beside(1).filter(|_| a.s.step != Step::Account || a.s.account_ok()).map(|to| act(move |a| a.go(to)));
+        let next = a.beside(1).map(|to| act(move |a| match a.s.account_wrong().filter(|_| a.s.step == Step::Account) {
+            Some((f, _)) => {
+                a.s.asked = true;
+                a.focus(f);
+            }
+            None => a.go(to),
+        }));
         let (label, icon, f) = match a.s.step {
             Step::Review => (tr!("Install"), "download", Some(act(|a| a.go(Step::Installing)))),
             Step::Done => (tr!("Start"), "arrow_forward", Some(act(|a| a.ended = true))),
@@ -413,23 +480,17 @@ impl Pen<'_> {
             }));
             rx = x - 14.0;
         }
-        let mb: u64 = a.chosen().map(|p| p.mb as u64).sum();
-        let status = match a.s.step {
-            Step::Software => format!("{} · {} · {}", data::count(a.s.chosen.len()), tr!("{size} download", size = data::size(mb)), tr!("{size} free", size = a.free())),
-            Step::Network => match &a.s.joined {
-                Some(n) => tr!("Connected to {network}", network = n),
-                None => if a.s.net_err.is_empty() { tr!("Not connected").into() } else { a.s.net_err.clone() },
-            },
-            Step::Review => {
-                let steps = a.sample_steps().len();
-                let download = if a.chosen().next().is_some() { tr!("{size} download", size = data::size(mb)) } else { tr!("nothing to download").into() };
-                format!("{} · {download}", glassine_text::trn!(steps, "{n} step", "{n} steps"))
-            }
-            Step::Done => tr!("Restart is not needed").into(),
-            _ => return,
-        };
-        let (f, o) = (self.f(k.sub), T { maxw: Some(rx - lx), ..T::default() });
-        let (tw, th) = self.size(&status, &f, o);
-        self.txt(&status, &f, lx + (rx - lx - tw) / 2.0, by + (48.0 - th) / 2.0, k.soft, o);
+        let f = self.f(k.sub);
+        if line {
+            self.txt(status, &f, 32.0, y + 12.0, k.soft, T { maxw: Some(w - 64.0), ..T::default() });
+            return;
+        }
+        let o = T { maxw: Some(rx - lx), ..T::default() };
+        // (cut to a few letters it says nothing)
+        if status.is_empty() || (narrow && self.size(status, &f, T::default()).0 > rx - lx) {
+            return;
+        }
+        let (tw, th) = self.size(status, &f, o);
+        self.txt(status, &f, lx + (rx - lx - tw) / 2.0, by + (48.0 - th) / 2.0, k.soft, o);
     }
 }

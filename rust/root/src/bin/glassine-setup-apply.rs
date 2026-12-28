@@ -132,7 +132,8 @@ fn check(plan: &Value) -> Vec<(&'static str, String)> {
     let h = text(plan, "hostname");
     no(!(1..=63).contains(&h.len()) || h.starts_with('-') || h.ends_with('-') || !all(h, |c| small(c) || c == '-'), "hostname", "letters, digits and -");
     let z = text(plan, "zone");
-    let zone = z.contains('/') && z.split('/').all(|p| !p.is_empty() && all(p, |c| c.is_ascii_alphanumeric() || "_+-".contains(c)));
+    // (UTC: nobody chose a city)
+    let zone = (z == "UTC" || z.contains('/')) && z.split('/').all(|p| !p.is_empty() && all(p, |c| c.is_ascii_alphanumeric() || "_+-".contains(c)));
     no(!zone || !Path::new("/usr/share/zoneinfo").join(z).is_file(), "zone", "no such time zone");
     no(layout(plan).is_none(), "layout", "unknown");
     no(locale(plan).is_none(), "language", "unknown");
@@ -444,5 +445,10 @@ mod tests {
         let p = |t: &str| check(&serde_json::from_str(t).unwrap()).into_iter().map(|b| b.0).collect::<Vec<_>>();
         assert_eq!(p(r#"{"user":{"name":"1a","fullname":"a:b","password":"Password"},"admin_password":"a:bcdefgh","hostname":"-a","zone":"../x","layout":"x","language":"x","voice":3,"ui_size":{"key":"a","percent":85},"packs":["nothing"]}"#),
             ["user.name", "user.fullname", "user.password", "admin_password", "hostname", "zone", "layout", "language", "voice", "ui_size", "packs"]);
+        let zone = |z: &str| p(&format!(r#"{{"zone":"{z}"}}"#)).contains(&"zone");
+        assert_eq!(["", "zone1970.tab", "/etc/passwd", "../UTC"].map(zone), [true; 4]);
+        if Path::new("/usr/share/zoneinfo/UTC").is_file() {
+            assert!(!zone("UTC"));
+        }
     }
 }

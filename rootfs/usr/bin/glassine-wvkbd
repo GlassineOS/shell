@@ -83,6 +83,11 @@ while swaymsg -t get_version >/dev/null 2>&1; do
                     set -- "$@" --handwriting glassine-handwriting --pen-flag "$R/glassine-osk.pen" ;;
             esac ;;
         esac
+        # a panel its kernel driver refreshes, with no panel daemon: a tap is over before the
+        # panel has shown the pressed key, so it stays pressed long enough to be seen
+        case $help in *--press-ms*)
+            grep -qx 'panel=kernel' "${GLASSINE_DISPLAY_CONF:-/etc/glassine/display.conf}" 2>/dev/null && set -- "$@" --press-ms 400 ;;
+        esac
         wvkbd-glassine --hidden -H 300 -L 240 --no-popup -l "$L" --landscape-layers "$LL" "$@" $EXTRA &
     else
         wvkbd-mobintl --hidden -H 300 -R 0 --fn "Sans 18" --bg 111111 --fg ffffff --fg-sp eeeeee \

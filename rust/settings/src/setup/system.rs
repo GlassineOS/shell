@@ -107,6 +107,11 @@ impl Setup {
         self.packs = data::packs(&read(needs::packs_conf())).into_iter().filter(|p| p.fits(crate::device::device().flatpak)).collect();
         let offered = |id: &str| self.packs.iter().any(|p| p.id == id);
         let s = &mut self.s;
+        s.taken = read("/etc/passwd").lines().filter_map(|l| {
+            let mut f = l.split(':');
+            let (name, uid) = (f.next()?, f.nth(1)?.parse::<u32>().ok()?);
+            (!(1000..65534).contains(&uid)).then(|| name.into())
+        }).collect();
         for f in [&mut s.query, &mut s.name, &mut s.user, &mut s.pw, &mut s.pw2, &mut s.wpw, &mut s.net] {
             f.clear();
         }
