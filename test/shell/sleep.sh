@@ -31,7 +31,7 @@ isit() {
     if r=$(python3 $T/check_sleep.py $S/$2.ppm $S/$3.ppm $S/pill.pam 2>&1); then ok "$1"; else bad "$1" "$r"; fi
 }
 # no minute passes (the bar's clock) in the next few seconds
-calm() { while [ $(date +%-S) -gt 45 ]; do sleep 1; done; }
+calm() { while [ $(date +%-S) -gt 30 ]; do sleep 1; done; }
 start_shell() { $B/glassine-shell -v >>$L 2>&1 & SHELLPID=$!; sleep 1.5; }
 hook() { GLASSINE_USER_RUN=/tmp/sleep-run GLASSINE_SHELL=$B/glassine-shell sh /r/rootfs/usr/libexec/glassine-sleep-picture "$@"; }
 
@@ -126,6 +126,37 @@ shot r-after
 same "a restarted shell shows no pill" r-before r-after
 hook wake; expect "... wake: exit 0" "$?" 0; shot r-wake
 same "... and changes nothing" r-before r-wake
+
+# ---- a wake that never comes (FR-015): 4 s awake here instead of 90, sleeps simulated -----
+kill $SHELLPID; sleep 0.5
+echo 0 > /tmp/sleep-slept
+export GLASSINE_SLEEP_AWAKE_MS=4000 GLASSINE_SLEPT_FILE=/tmp/sleep-slept
+start_shell
+gone() { grep -c 'sleep picture: no wake' $L; }
+slept=0
+asleep() { slept=$((slept + 60000)); echo $slept > /tmp/sleep-slept; }      # a minute in suspend
+calm; shot w-before; req sleep; shot w-shown
+sleep 1; shot w-early
+same "no wake, no sleep: still there within the time" w-shown w-early
+sleep 4; shot w-gone
+expect "no wake, no sleep: taken away after the time awake" "$(gone)" 1
+same "... the screen as before" w-before w-gone
+calm; req sleep; shot s-shown; asleep; sleep 3; asleep; sleep 3; shot s-mid
+same "a sleep starts the time again: there 6 s after the request" s-shown s-mid
+expect "... not taken away" "$(gone)" 1
+sleep 3; shot s-gone
+expect "no wake after a sleep: taken away" "$(gone)" 2
+same "... the screen as before" w-before s-gone
+calm; req sleep; shot r-shown
+for i in 1 2 3 4 5 6; do sleep 2; asleep; done
+shot r-still
+same "short wake-ups between sleeps, 12 s awake in all: the pill stays" r-shown r-still
+expect "... not taken away" "$(gone)" 2
+req off; N=$(grep -c 'put ' $L); sleep 6
+expect "off: no timer left (nothing taken away, nothing drawn later)" "$(gone) $(grep -c 'put ' $L)" "2 $N"
+kill $SHELLPID; sleep 0.5
+unset GLASSINE_SLEEP_AWAKE_MS GLASSINE_SLEPT_FILE; rm /tmp/sleep-slept
+start_shell
 
 # ---- turned outputs ---------------------------------------------------------------------
 for tr in 90 180 270; do

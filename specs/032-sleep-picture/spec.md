@@ -81,8 +81,24 @@ changes size.
   changed meanwhile, the time and battery read anew. Without a pill it only answers.
 - **FR-008** A shell that starts (again) shows no pill. The shutdown screen (009) takes the
   pill's place.
+- **FR-015** A wake may never reach the shell (the hook killed at its time limit, the sleep
+  service stopped, a suspend that never happens). So the pill also goes by itself, as on
+  `off`, once the device has been awake for 90 s since the last request or the last sleep,
+  whichever is later. Awake time is `CLOCK_MONOTONIC`'s; a sleep shows as
+  `CLOCK_BOOTTIME` having gained on it. The shell looks every 9 s while the pill is up,
+  and has no timer for it otherwise. `GLASSINE_SLEEP_AWAKE_MS` and `GLASSINE_SLEPT_FILE`
+  (milliseconds of sleep to add) are for host tests.
 
-### The hook
+  Why one limit of 90 s for both cases: the sleep service suspends right after the hook,
+  but between suspends it is awake while it still means to sleep, and the shell can't tell
+  that from a wake by the person. Before a suspend it waits up to 5 s for wakeup sources,
+  and a refused suspend is retried after 1, 2, ... 10 s; after four refusals in a row it
+  stops waiting for the sources, about 30 s in. A suspend that keeps returning at once is
+  paused for up to 10 s each time. A hibernation that starts by itself prepares for some
+  tens of seconds first, and a refused one goes back to suspend. So a limit of a few
+  seconds after a sleep would take the pill from a device that is about to suspend again;
+  90 s covers about eleven refusals in a row. Its price: after a lost wake, the pill and
+  a still bar for up to 90 s.
 
 - **FR-009** `/usr/libexec/glassine-sleep-picture sleep|hibernate|wake`; anything else is a
   usage error (exit 2).
@@ -114,8 +130,10 @@ changes size.
 - **A hibernation that starts by itself during a sleep:** the hook isn't called again, the
   pill keeps saying "Sleeping".
 - **A wake without a sleep, a sleep call that was killed:** `off` is harmless either way.
-- **A wake that never comes to the shell:** the pill stays, and the bar doesn't repaint,
-  until a `wake`, an `off` or the shell's next start.
+- **A wake that never comes to the shell:** FR-015.
+- **A suspend refused for longer than 90 s**, or one that keeps returning without any
+  sleep for that long: the device never slept; the pill goes, and isn't shown again if a
+  later attempt succeeds.
 
 ## Success criteria
 
@@ -123,7 +141,9 @@ changes size.
   wordings over an open app and above an on-screen keyboard, turned by 90, 180 and 270
   degrees; the screen outside its box unchanged; a tap goes through it; the minute passing
   changes nothing; `off` restores the screen; `off` without a pill and a second `sleep`
-  change nothing; a restarted shell shows none.
+  change nothing; a restarted shell shows none. With the time shortened and sleeps
+  simulated: it goes without a sleep and after one, stays through repeated short
+  wake-ups, and `off` leaves no timer.
 - **SC-002** In the hook's host test with a stand-in shell: the requests, the panel
   daemon's and PC's no-op, no session, a silent or failing shell, the setting's bounds, the
   total time under 5 s.

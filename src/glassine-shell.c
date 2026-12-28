@@ -157,6 +157,7 @@ static struct {
     const PillMode *mode;               /* not NULL: shown, nothing else is drawn */
     int presented;
     double due;                         /* not 0: waiting for its frame until then */
+    double awake, slept;                /* awake since then; what slept_ms() was then */
     char since[32];
 } sp;
 static int frozen(const Surf *s) { return sp.mode && s != &slp; }
@@ -4209,6 +4210,31 @@ static double shutdown_step(double t)
  * frame on screen, "failed" when it doesn't in time, "off". */
 #define SLEEP_ANSWER "glassine-sleep-picture.shown"
 #define SLEEP_FRAME_MAX_MS 1500
+/* a wake that never reaches the shell (the hook killed, the sleep service gone) must not
+ * leave the pill and a still bar: after this long awake without a sleep, the pill goes by
+ * itself (FR-015: why this long). GLASSINE_SLEEP_AWAKE_MS says another (host tests) */
+#define SLEEP_AWAKE_MS 90000
+#define SLEPT_MIN_MS 100                /* (less between the clocks: no sleep) */
+
+static double awake_max(void)
+{
+    const char *e = getenv("GLASSINE_SLEEP_AWAKE_MS");
+    return e && atoi(e) > 0 ? atoi(e) : SLEEP_AWAKE_MS;
+}
+
+/* the time the system has been suspended since it started: CLOCK_BOOTTIME counts it,
+ * CLOCK_MONOTONIC doesn't. GLASSINE_SLEPT_FILE (host tests): milliseconds more, from a file */
+static double slept_ms(void)
+{
+    struct timespec b, m;
+    clock_gettime(CLOCK_BOOTTIME, &b);
+    clock_gettime(CLOCK_MONOTONIC, &m);
+    double v = (b.tv_sec - m.tv_sec) * 1e3 + (b.tv_nsec - m.tv_nsec) / 1e6, more = 0;
+    const char *file = getenv("GLASSINE_SLEPT_FILE");
+    FILE *f = file ? fopen(file, "r") : NULL;
+    if (f) { if (fscanf(f, "%lf", &more) != 1) more = 0; fclose(f); }
+    return v + more;
+}
 
 static void view_sleep(Gc *g)
 {
@@ -4244,6 +4270,8 @@ static void sleep_picture(const char *what)
     }
     const PillMode *m = pill_mode(what);
     if (!m || !strcmp(what, "resume")) { LOG("sleep-picture %s: unknown", what); return; }
+    sp.awake = now_ms();                /* (asked again: the sleep service is there) */
+    sp.slept = slept_ms();
     if (sp.mode == m) {                 /* up already: nothing to draw, and no frame would come */
         if (!sp.due) answer(SLEEP_ANSWER, sp.presented ? "shown" : "failed");
         return;
@@ -4261,13 +4289,28 @@ static void sleep_picture(const char *what)
     sp.due = now_ms() + SLEEP_FRAME_MAX_MS;
 }
 
-/* the frame reported, or given up on (main loop) */
+/* while the pill is up (main loop): its frame reported or given up on; a sleep since the
+ * last look starts the time awake again; too long awake, the pill goes as on "off" */
 static void sleep_picture_step(double t)
 {
+    double slept = slept_ms();
+    if (slept > sp.slept + SLEPT_MIN_MS) { sp.slept = slept; sp.awake = t; }
+    else if (t - sp.awake >= awake_max()) {
+        fprintf(stderr, "glassine-shell: sleep picture: no wake after %.0f s awake, taken away\n", (t - sp.awake) / 1000);
+        sleep_picture_off();
+        return;
+    }
     if (!sp.due || (!sp.presented && t < sp.due)) return;
     sp.due = 0;
     answer(SLEEP_ANSWER, sp.presented ? "shown" : "failed");
     LOG("sleep picture %s", sp.presented ? "shown" : "not reported on screen");
+}
+
+/* when to look next: often enough to see a sleep soon after it */
+static double sleep_picture_due(double t)
+{
+    double due = fmin(t + awake_max() / 10, sp.awake + awake_max());
+    return sp.due ? fmin(due, sp.due) : due;
 }
 
 /* ============================================================================
@@ -4485,7 +4528,7 @@ int main(int argc, char **argv)
         be_dispatch();
         be_flush();
         if (sd.on) shutdown_step(now_ms());     /* (a frame callback just dispatched: on at once) */
-        if (sp.due) sleep_picture_step(now_ms());
+        if (sp.mode) sleep_picture_step(now_ms());
         /* timers */
         double t = now_ms();
         time_t wall = time(NULL);
@@ -4498,7 +4541,7 @@ int main(int argc, char **argv)
         if (ws_hold_due && ws_hold_due < due) due = ws_hold_due;
         if (bar_up && st.view == V_IDLE && bar_up_due < due) due = bar_up_due;     /* (a popup open: until it closes) */
         if (sd.on) due = sd.phase ? sd.due : t + 60000;    /* the shutdown screen: only its own steps */
-        if (sp.mode) due = sp.due ? sp.due : t + 60000;    /* the sleep picture: the same */
+        if (sp.mode) due = sleep_picture_due(t);           /* the sleep picture: the same */
         struct pollfd pf[11 + NGFD] = { { be_fd(), POLLIN, 0 }, { sfd, POLLIN, 0 }, { size_ino, POLLIN, 0 } };
         int np = 3, jix[8];
         for (int i = 0; i < 8; i++) if (jobs[i].pid) { pf[np] = (struct pollfd){ jobs[i].fd, POLLIN, 0 }; jix[np - 3] = i; np++; }
