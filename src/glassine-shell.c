@@ -1549,6 +1549,9 @@ enum { BF_ALL, BF_PCT, BF_TIGHT, BF_ICONS, BF_REFRESH, BF_CHG, BF_WIFI, BF_BATT 
 static const TFont BAR_CHG_FONT = { "IBM Plex Mono", 500, 0, 12 };
 static const TFont BAR_CNT_FONT = { "IBM Plex Mono", 600, 0, 11 };   /* the design: the counter is Plex Mono in every theme */
 
+/* the developer sign's room: with the gaps beside it at least what a tap needs */
+static double dev_w(const BarGeo *a) { return fmax(24, ui_min_tap() - 2 * a->gap); }
+
 /* the width the bar needs at level lv without the title and the close button, napps icons
  * on the screen button (fw: its frame) */
 static double bar_need(Gc *g, int lv, double fw, int napps)
@@ -1564,7 +1567,7 @@ static double bar_need(Gc *g, int lv, double fw, int napps)
         w += 26 + a->gap + (lv < BF_PCT ? ui_text_w(g, &T->numFont, pct, NULL) + 5 : 0);
     }
     if (lv < BF_WIFI) w += 24 + a->gap;
-    if (st.devmode) w += 24 + a->gap;
+    if (st.devmode) w += dev_w(a) + a->gap;
     if (st.chg_label[0])
         w += 9 + 20 + 9 + (lv < BF_CHG ? 6 + ui_text_w(g, &BAR_CHG_FONT, st.chg_label, NULL) : 0) + a->gap;
     double cnt = 0;
@@ -1671,9 +1674,10 @@ static void view_bar(Gc *g)
     }
     /* another computer can log in (specs/030): at every width */
     if (st.devmode) {
-        xr -= 24;
-        ui_icon(g, "utilities-terminal-symbolic", 20, xr + 12, cy, T->barFg);
-        hit(xr, 0, 24, H, A_BAR_DEV, 0, 0);
+        double w = dev_w(a);
+        xr -= w;
+        ui_icon(g, "utilities-terminal-symbolic", 20, xr + w / 2, cy, T->barFg);
+        hit(xr, 0, w, H, A_BAR_DEV, 0, 0);
         xr -= a->gap;
     }
     /* a system change runs (shell.change-running): its step count, in a dashed
