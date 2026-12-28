@@ -33,7 +33,8 @@
  * resume): the same pill, saying the device is on its way back ("Waking up…",
  * "Back in a moment", no time): drawn over the picture the next start shows
  * (spec 010, glassine-start-picture), so the change from the hibernate pill to
- * it is the words only. Every mode's words are in `modes` below, and only there.
+ * it is the words only. Every mode's words and the pill's layout are in
+ * glassine-pill.h (shared with glassine-shell, spec 032), and only there.
  *
  * Over a picture (-b PNM, spec 010's start picture): PNM is the screen upright
  * as the person saw it (a binary P5 or P6, glassine-screen-picture's); the
@@ -66,17 +67,10 @@
 #include <cairo.h>
 #include <glassine-ui.h>
 #include "i18n.h"
+#include "glassine-pill.h"
 #include "wayland/swayd-size.h"
 
 static const UiVoice *T;
-/* the pill's words, by mode: the only place they are written */
-static const struct { const char *mode, *title, *hint; int timed; } modes[] = {
-    { "sleep",     N_("Sleeping"),    N_("Press the power key to wake"),   1 },
-    { "hibernate", N_("Hibernating"), N_("Press the power key to resume"), 1 },
-    { "resume",    N_("Waking up…"),  N_("Back in a moment"),              0 },
-};
-static const char *title, *hint_text;
-
 static int read_word(const char *path, char *out, size_t n)
 {
     FILE *f = fopen(path, "r");
@@ -151,62 +145,6 @@ static cairo_surface_t *pnm_load(const char *path, int *grey)
     return s;
 }
 
-/* the Material "bedtime" crescent, outlined: a disc less a disc offset to the
- * upper right, centred on cx,cy in an s-px square */
-static void moon(UiGc *g, double cx, double cy, double s, double lw, ui_col c)
-{
-    cairo_t *cr = g->cr;
-    double r = s * 0.44, ox = cx - s * 0.03, oy = cy + s * 0.03;
-    double r2 = r * 0.78, dx = r * 0.50, dy = -r * 0.42;
-    cairo_set_line_width(cr, lw);
-    cairo_set_source_rgba(cr, ((c >> 16) & 255) / 255.0, ((c >> 8) & 255) / 255.0, (c & 255) / 255.0, 1);
-    /* the crescent's outline: the outer circle where it is outside the cut
-     * disc, the cut circle where it is inside the outer disc */
-    cairo_save(cr);
-    cairo_set_fill_rule(cr, CAIRO_FILL_RULE_EVEN_ODD);
-    cairo_rectangle(cr, cx - s, cy - s, 2 * s, 2 * s);
-    cairo_arc(cr, ox + dx, oy + dy, r2, 0, 2 * M_PI);
-    cairo_clip(cr);
-    cairo_new_path(cr);
-    cairo_arc(cr, ox, oy, r, 0, 2 * M_PI);
-    cairo_stroke(cr);
-    cairo_restore(cr);
-    cairo_save(cr);
-    cairo_arc(cr, ox, oy, r, 0, 2 * M_PI);
-    cairo_clip(cr);
-    cairo_new_path(cr);
-    cairo_arc(cr, ox + dx, oy + dy, r2, 0, 2 * M_PI);
-    cairo_stroke(cr);
-    cairo_restore(cr);
-}
-
-/* the pill in the person's view (vw x vh design px): its height */
-static double pill(UiGc *g, double vw, double vh, const char *since)
-{
-    /* the design: overlay padding 0 24 40, max-width 420; pill padding 14 28 14 18,
-     * gap 16; a 48 px ring with the moon; "Sleeping" headFont at 20 px (line
-     * 1.15), the hint in dateFont, sub colour (line 1.35); the time 12 px, sub */
-    UiFont head = ui_font_px(&T->headFont, 20), hint = T->dateFont, tf = ui_font_px(&T->dateFont, 12);
-    double th, hh2, sh = 0;
-    ui_text_w(g, &head, title, &th);
-    ui_text_w(g, &hint, hint_text, &hh2);
-    double sw = *since ? ui_text_w(g, &tf, since, &sh) : 0;
-    double w = fmin(420, vw - 48), blk = th + 3 + hh2, h = 14 + fmax(48, blk) + 14;
-    double x = (vw - w) / 2, y = vh - 40 - h;
-    if (h > 200) return h;              /* text this tall: no usable fonts */
-    UiBox b = T->card;
-    for (int i = 0; i < 4; i++) b.r[i] = UI_HALF;
-    ui_box(g, x, y, w, h, &b);
-    double cy = y + h / 2, x0 = x + 18;
-    ui_stroke_rrect(g, x0 + 0.75, cy - 24 + 0.75, 46.5, 46.5, 23.25, 1.5, T->ink, 0);
-    moon(g, x0 + 24, cy, 26, 1.6, T->ink);
-    double tx = x0 + 48 + 16, tw = x + w - 28 - sw - 16 - tx;
-    ui_text(g, &head, title, tx, cy - blk / 2, 0, tw, T->ink, NULL);
-    ui_text(g, &hint, hint_text, tx, cy - blk / 2 + th + 3, 0, tw, T->sub, NULL);
-    if (*since) ui_text(g, &tf, since, x + w - 28, cy - sh / 2, 2, 0, T->sub, NULL);
-    return h;
-}
-
 static void voice_name(char *tn, size_t n)
 {
     char p[512];
@@ -276,7 +214,7 @@ static int pnm_write(const char *out, cairo_surface_t *s, int grey)
 int main(int argc, char **argv)
 {
     const char *tname = NULL, *since = NULL, *png = NULL, *mode = "sleep", *bgpath = NULL;
-    int rot = -1, W = 0, H = 0, o, timed = 1;
+    int rot = -1, W = 0, H = 0, o;
     while ((o = getopt(argc, argv, "m:t:r:s:W:H:b:p:")) != -1)
         switch (o) {
         case 'm': mode = optarg; break;
@@ -290,9 +228,8 @@ int main(int argc, char **argv)
         default: goto usage;
         }
     i18n_load();
-    for (size_t i = 0; i < sizeof modes / sizeof *modes; i++)
-        if (!strcmp(mode, modes[i].mode)) { title = tr(modes[i].title); hint_text = tr(modes[i].hint); timed = modes[i].timed; }
-    if (!title || optind != argc - 1) {
+    const PillMode *m = pill_mode(mode);
+    if (!m || optind != argc - 1) {
 usage:
         fprintf(stderr, "usage: glassine-sleep-pill [-m sleep|hibernate|resume] [-t VOICE] [-r DEG] [-s TEXT] [-W W -H H | -b PNM] [-p PNG] OUT\n");
         return 2;
@@ -324,10 +261,9 @@ usage:
     if (tname) snprintf(tn, sizeof tn, "%s", tname);
     else voice_name(tn, sizeof tn);
     T = ui_voice_find(tn);
-    char sb[32] = "";
+    char sb[32];
     if (!since) {
-        time_t t = time(NULL);
-        if (timed) strftime(sb, sizeof sb, _("Since %H:%M"), localtime(&t));
+        pill_since(m, sb, sizeof sb);
         since = sb;
     }
 
@@ -357,9 +293,9 @@ usage:
         fprintf(stderr, "glassine-sleep-pill: factor %.4f, density %.4f (%s)\n", S, density, fromsess ? "output-scale" : "the panel adapter or the fallback");
     cairo_scale(cr, S, S);
     UiGc g = { cr, 1, T };
-    double ph = pill(&g, vw / S, vh / S, since);
+    double box[4], ph = pill_draw(&g, m, vw / S, vh / S, since, box);
     cairo_destroy(cr);
-    if (ph > 200) {
+    if (ph > PILL_MAX_H) {
         fprintf(stderr, "glassine-sleep-pill: the text measures %.0f px high: no usable fonts\n", ph);
         cairo_surface_destroy(s);
         return 1;

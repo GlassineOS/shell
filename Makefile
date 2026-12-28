@@ -16,7 +16,7 @@ all: $(OUT)/glassine-shell $(OUT)/glassine-swayd $(OUT)/glassine-bgprio $(OUT)/g
 	$(OUT)/glassine-sleep-pill $(OUT)/libglassine-ink.so $(OUT)/glassine-rotd $(OUT)/glassine-predict \
 	$(OUT)/glassine-screen-picture
 
-$(OUT)/glassine-shell: $(wildcard $(S)/glassine-shell*) $(S)/wayland/sway-ipc.c $(S)/wayland/swayd-size.c $(S)/wayland/swayd-size.h $(S)/wayland/build-shell.sh
+$(OUT)/glassine-shell: $(wildcard $(S)/glassine-shell*) $(S)/glassine-pill.h $(S)/wayland/sway-ipc.c $(S)/wayland/swayd-size.c $(S)/wayland/swayd-size.h $(S)/wayland/build-shell.sh
 	sh $(S)/wayland/build-shell.sh $(S) $@
 
 $(OUT)/glassine-swayd: $(S)/glassine-swayd.c $(S)/glassine-popupd.h $(S)/wayland/swayd-handles.c $(S)/wayland/swayd-handles.h $(S)/wayland/swayd-size.c $(S)/wayland/swayd-size.h $(S)/wayland/sway-ipc.c $(S)/wayland/build-swayd.sh
@@ -64,7 +64,7 @@ judge-model:
 	for l in $(PREDICT_LANGS); do sh tools/judge-model/build.sh $$l || exit 1; done
 
 # needs GlassineOS/ui (pkg-config glassine-ui) and pango-dev
-$(OUT)/glassine-sleep-pill: $(S)/glassine-sleep-pill.c $(S)/wayland/swayd-size.c $(S)/wayland/swayd-size.h
+$(OUT)/glassine-sleep-pill: $(S)/glassine-sleep-pill.c $(S)/glassine-pill.h $(S)/wayland/swayd-size.c $(S)/wayland/swayd-size.h
 	$(CC) $(CFLAGS) -o $@ $(S)/glassine-sleep-pill.c $(S)/wayland/swayd-size.c `pkg-config --cflags --libs glassine-ui pangocairo` -lm
 
 # needs wayland-dev; the protocol is the copy in wayland/protocols
@@ -82,6 +82,7 @@ check:
 	python3 "$$(sh test/ui.sh)/tools/gen-rules" --check rootfs
 	sh test/sleep-pill/test.sh
 	sh test/shutdown-screen/test.sh
+	sh test/sleep-picture/test.sh
 	sh test/ink/test.sh
 	sh test/swayd/test.sh
 	sh test/shell/test.sh

@@ -24,6 +24,12 @@ mkdir -p $G
 wayland-scanner client-header $X $G/wlr-virtual-pointer-unstable-v1-client-protocol.h &&
     wayland-scanner private-code $X $G/wlr-virtual-pointer-unstable-v1-protocol.c &&
     gcc -O2 -Wall -I$G -o $B/vptr $T/vptr.c $G/wlr-virtual-pointer-unstable-v1-protocol.c $(pkg-config --cflags --libs wayland-client) || exit 1
+# the sleep test's stand-in keyboard
+for x in /r/src/wayland/protocols/wlr-layer-shell-unstable-v1.xml /usr/share/wayland-protocols/stable/xdg-shell/xdg-shell.xml; do
+    n=$(basename $x .xml)
+    wayland-scanner client-header $x $G/$n-client-protocol.h && wayland-scanner private-code $x $G/$n-protocol.c || exit 1
+done
+gcc -O2 -Wall -I$G -o $B/osk $T/osk.c $G/wlr-layer-shell-unstable-v1-protocol.c $G/xdg-shell-protocol.c $(pkg-config --cflags --libs wayland-client) || exit 1
 cp /usr/bin/sway $B/sway             # the package has cap_sys_nice: no exec in a container
 # the panel daemon's control FIFO: the hints of glassine-swayd and the shell, and the shutdown
 # screen's hold; every read logged, "--" after each
@@ -41,6 +47,7 @@ fail=0
 [ -n "${NOCAPS:-}" ] || sh $T/lang.sh || fail=1
 [ -n "${NONARROW:-}" ] || sh $T/narrow.sh || fail=1
 [ -n "${NONARROW:-}" ] || sh $T/narrow.sh de_DE.UTF-8 || fail=1
+[ -n "${NOSLEEP:-}" ] || sh $T/sleep.sh || fail=1
 for o in $ORIENTS; do ORIENT=$o sh $T/session.sh || fail=1; done
 n=$(ls /out/shots/*.png 2>/dev/null | wc -l)
 [ $fail = 0 ] && echo "shell test: all checks passed, $n shots in out/shots" || echo "shell test: FAILED (see above), $n shots in out/shots"

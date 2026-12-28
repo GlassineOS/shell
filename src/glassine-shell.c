@@ -75,6 +75,7 @@
  * SingleMainWindow) and has a window: no "next", no placeholder,
  * the launch runs and its window is focused (FR-049)
  * open ID its window if it has one, else launch
+ * sleep-picture sleep|hibernate|off the sleep pill over everything, and gone (spec 032)
  * light up|down|warmer|cooler the front light one step, as the quick settings'
  * sliders do (the keyboard's brightness keys, sway keys.conf)
  * verbose toggle the log (render times etc.)
@@ -85,7 +86,7 @@
  *
  * glassine-shell [-v] run (session autostart)
  * glassine-shell theme NAME switch the theme
- * glassine-shell toggle VIEW | home | bar show | close | verbose | launch ID [new|here [ARG]] | light STEP send a request
+ * glassine-shell toggle VIEW | home | bar show | close | verbose | launch ID [new|here [ARG]] | light STEP | sleep-picture MODE send a request
  * GLASSINE_SHELL_HITS=DIR (host tests) the targets of each render to DIR/bar, DIR/pop
  */
 #define _GNU_SOURCE
@@ -111,6 +112,7 @@
 #include <unistd.h>
 #include <glib.h>
 #include "i18n.h"
+#include "glassine-pill.h"
 #include "glassine-shell-be.h"
 #include "wayland/swayd-size.h"
 
@@ -147,8 +149,18 @@ enum {
     A_N_CLEAR, A_N_OPEN, A_N_DISMISS,
     A_DIV_SWAP, A_DIV_DIR, A_DIV_CROSS,
 };
-Surf bar, pop, rail, shut;
-static const char *surf_name(const Surf *s) { return s == &bar ? "bar" : s == &pop ? "pop" : s == &shut ? "shut" : "rail"; }
+Surf bar, pop, rail, shut, slp;
+static const char *surf_name(const Surf *s) { return s == &bar ? "bar" : s == &pop ? "pop" : s == &shut ? "shut" : s == &slp ? "sleep" : "rail"; }
+
+/* the sleep picture (spec 032, see sleep_picture) */
+static struct {
+    const PillMode *mode;               /* not NULL: shown, nothing else is drawn */
+    int presented;
+    double due;                         /* not 0: waiting for its frame until then */
+    double awake, slept;                /* awake since then; what slept_ms() was then */
+    char since[32];
+} sp;
+static int frozen(const Surf *s) { return sp.mode && s != &slp; }
 
 static Surf *cur_s;
 static Gc *cur_g;
@@ -196,11 +208,20 @@ static int bar_on(int act, int on)
 static void hits_dump(const Surf *s, const char *file);
 static void surf_hide(Surf *s)
 {
+    if (frozen(s)) return;              /* the screen stays as it is (spec 032) */
     if (s->grabbed) { be_ungrab_pointer(); be_ungrab_keyboard(); s->grabbed = 0; }
     be_surf_unmap(s);
     s->mapped = 0;
     s->nhit = 0;
     hits_dump(s, surf_name(s));
+}
+
+/* s's surface gone: the next render makes a new one, above what its layer has by then */
+static void surf_drop(Surf *s)
+{
+    be_surf_drop(s);
+    s->mapped = 0; s->nhit = 0;
+    s->wd = s->ht = 0;                  /* (the new surface needs its buffers) */
 }
 
 static void surf_alloc(Surf *s, int x, int y, int w, int h, const int l[4])
@@ -332,6 +353,7 @@ static void hits_dump(const Surf *s, const char *file)
 
 static void surf_render(Surf *s, View v)
 {
+    if (frozen(s)) return;              /* drawn again when the pill goes (sleep_picture) */
     double t_start = now_ms();
     static cairo_surface_t *meas;
     if (!meas) meas = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1, 1);
@@ -4059,16 +4081,22 @@ void ev_title(void)
 #define HOLD_REFRESH_MS 300             /* "full" -> its refresh has started ("pause" lets it finish) */
 
 
-static void shut_answer(const char *what)
+/* WHAT as a line in $XDG_RUNTIME_DIR/NAME, the answer to a request */
+static void answer(const char *name, const char *what)
 {
     const char *d = getenv("XDG_RUNTIME_DIR");
     char p[512], t[520];
-    snprintf(p, sizeof p, "%s/glassine-shutdown-screen.shown", d && *d ? d : "/tmp");
+    snprintf(p, sizeof p, "%s/%s", d && *d ? d : "/tmp", name);
     snprintf(t, sizeof t, "%s.tmp", p);
     FILE *f = fopen(t, "w");
     if (!f) return;
     fprintf(f, "%s\n", what);
     if (fclose(f) || rename(t, p)) unlink(t);
+}
+
+static void shut_answer(const char *what)
+{
+    answer("glassine-shutdown-screen.shown", what);
     fprintf(stderr, "glassine-shell: shutdown screen %s, %.0f ms after the request\n", what, now_ms() - sd.t0);
 }
 
@@ -4134,6 +4162,7 @@ static void view_shut(Gc *g)
 static void shutdown_screen(const char *line)
 {
     if (sd.on) return;
+    if (sp.mode) { sp.mode = NULL; sp.due = 0; surf_drop(&slp); }   /* (the overlay covers its place) */
     sd.on = 1;
     sd.t0 = now_ms();
     snprintf(sd.line, sizeof sd.line, "%s", line ? line : "");
@@ -4171,6 +4200,120 @@ static double shutdown_step(double t)
 }
 
 /* ============================================================================
+ * the sleep picture (spec 032)
+ * ========================================================================== */
+/* "sleep-picture sleep|hibernate|off" (glassine-sleep-picture, the sleep service's hook on
+ * a panel the kernel drives): the sleep pill on a surface of its own over everything,
+ * taking no input; while it is there the shell draws nothing else (frozen), so the panel
+ * is not refreshed while the device goes down. The answer goes to
+ * $XDG_RUNTIME_DIR/glassine-sleep-picture.shown: "shown" once the compositor reports the
+ * frame on screen, "failed" when it doesn't in time, "off". */
+#define SLEEP_ANSWER "glassine-sleep-picture.shown"
+#define SLEEP_FRAME_MAX_MS 1500
+/* a wake that never reaches the shell (the hook killed, the sleep service gone) must not
+ * leave the pill and a still bar: after this long awake without a sleep, the pill goes by
+ * itself (FR-015: why this long). GLASSINE_SLEEP_AWAKE_MS says another (host tests) */
+#define SLEEP_AWAKE_MS 90000
+#define SLEPT_MIN_MS 100                /* (less between the clocks: no sleep) */
+
+static double awake_max(void)
+{
+    const char *e = getenv("GLASSINE_SLEEP_AWAKE_MS");
+    return e && atoi(e) > 0 ? atoi(e) : SLEEP_AWAKE_MS;
+}
+
+/* the time the system has been suspended since it started: CLOCK_BOOTTIME counts it,
+ * CLOCK_MONOTONIC doesn't. GLASSINE_SLEPT_FILE (host tests): milliseconds more, from a file */
+static double slept_ms(void)
+{
+    struct timespec b, m;
+    clock_gettime(CLOCK_BOOTTIME, &b);
+    clock_gettime(CLOCK_MONOTONIC, &m);
+    double v = (b.tv_sec - m.tv_sec) * 1e3 + (b.tv_nsec - m.tv_nsec) / 1e6, more = 0;
+    const char *file = getenv("GLASSINE_SLEPT_FILE");
+    FILE *f = file ? fopen(file, "r") : NULL;
+    if (f) { if (fscanf(f, "%lf", &more) != 1) more = 0; fclose(f); }
+    return v + more;
+}
+
+static void view_sleep(Gc *g)
+{
+    double box[4];
+    if (pill_draw(g, sp.mode, LW, LH, sp.since, box) > PILL_MAX_H) return;
+    double m = 2;                       /* the card's rings reach out of its box */
+    for (int i = 0; i < g->t->card.nring; i++) {
+        const Ring *r = &g->t->card.ring[i];
+        m = fmax(m, fmax(fabs(r->x), fabs(r->y)) + fabs(r->spread) + 2);
+    }
+    bound(box[0], box[1], box[2], box[3], m);
+}
+
+/* everything that waited, drawn */
+static void sleep_picture_off(void)
+{
+    sp.mode = NULL; sp.due = 0;
+    surf_drop(&slp);
+    refresh_due = press_long_due = ws_hold_due = 0;
+    press.s = NULL; press.down = 0; barl.act = -1;
+    read_status();
+    render_bar();
+    render_pop();
+    if (!st.drag) surf_hide(&rail);
+}
+
+static void sleep_picture(const char *what)
+{
+    if (!strcmp(what, "off")) {
+        if (sp.mode) sleep_picture_off();
+        answer(SLEEP_ANSWER, "off");
+        return;
+    }
+    const PillMode *m = pill_mode(what);
+    if (!m || !strcmp(what, "resume")) { LOG("sleep-picture %s: unknown", what); return; }
+    sp.awake = now_ms();                /* (asked again: the sleep service is there) */
+    sp.slept = slept_ms();
+    if (sp.mode == m) {                 /* up already: nothing to draw, and no frame would come */
+        if (!sp.due) answer(SLEEP_ANSWER, sp.presented ? "shown" : "failed");
+        return;
+    }
+    if (!sp.mode) pill_since(m, sp.since, sizeof sp.since);
+    sp.mode = m;
+    if (!slp.mapped) be_surf_passthrough(&slp);
+    be_surf_frame(&slp, &sp.presented);
+    surf_render(&slp, view_sleep);
+    if (!slp.mapped) {                  /* no usable fonts */
+        sleep_picture_off();
+        answer(SLEEP_ANSWER, "failed");
+        return;
+    }
+    sp.due = now_ms() + SLEEP_FRAME_MAX_MS;
+}
+
+/* while the pill is up (main loop): its frame reported or given up on; a sleep since the
+ * last look starts the time awake again; too long awake, the pill goes as on "off" */
+static void sleep_picture_step(double t)
+{
+    double slept = slept_ms();
+    if (slept > sp.slept + SLEPT_MIN_MS) { sp.slept = slept; sp.awake = t; }
+    else if (t - sp.awake >= awake_max()) {
+        fprintf(stderr, "glassine-shell: sleep picture: no wake after %.0f s awake, taken away\n", (t - sp.awake) / 1000);
+        sleep_picture_off();
+        return;
+    }
+    if (!sp.due || (!sp.presented && t < sp.due)) return;
+    sp.due = 0;
+    answer(SLEEP_ANSWER, sp.presented ? "shown" : "failed");
+    LOG("sleep picture %s", sp.presented ? "shown" : "not reported on screen");
+}
+
+/* when to look next: often enough to see a sleep soon after it */
+static double sleep_picture_due(double t)
+{
+    double due = fmin(t + awake_max() / 10, sp.awake + awake_max());
+    return sp.due ? fmin(due, sp.due) : due;
+}
+
+/* ============================================================================
  * requests
  * ========================================================================== */
 static void request(char *msg, int len)
@@ -4183,6 +4326,7 @@ static void request(char *msg, int len)
     if (sd.on) { LOG("request %s: the shutdown screen is up, ignored", w[0]); return; }
     LOG("request %s", w[0]);
     if (!strcmp(w[0], "shutdown-screen")) { shutdown_screen(n > 1 ? w[1] : ""); return; }
+    if (!strcmp(w[0], "sleep-picture") && n > 1) { sleep_picture(w[1]); return; }
     if (!strcmp(w[0], "toggle") && n > 1) {
         /* "launcher": the sway session's gesture action of that name (Home replaced the launcher) */
         if (!strcmp(w[1], "home") || !strcmp(w[1], "launcher")) { home_toggle(); return; }
@@ -4324,7 +4468,7 @@ int main(int argc, char **argv)
     if (argc > 1 && (!strcmp(argv[1], "toggle") || !strcmp(argv[1], "close") || !strcmp(argv[1], "verbose") || !strcmp(argv[1], "home") ||
                      !strcmp(argv[1], "bar") ||
                      !strcmp(argv[1], "status") || !strcmp(argv[1], "locale") || !strcmp(argv[1], "devmode") || !strcmp(argv[1], "launch") || !strcmp(argv[1], "open") ||
-                     !strcmp(argv[1], "light") || !strcmp(argv[1], "shutdown-screen")))
+                     !strcmp(argv[1], "light") || !strcmp(argv[1], "shutdown-screen") || !strcmp(argv[1], "sleep-picture")))
         return send_request(argc - 1, argv + 1);
     for (int i = 1; i < argc; i++) if (!strcmp(argv[i], "-v")) verbose = 1;
 
@@ -4384,6 +4528,7 @@ int main(int argc, char **argv)
         be_dispatch();
         be_flush();
         if (sd.on) shutdown_step(now_ms());     /* (a frame callback just dispatched: on at once) */
+        if (sp.mode) sleep_picture_step(now_ms());
         /* timers */
         double t = now_ms();
         time_t wall = time(NULL);
@@ -4396,6 +4541,7 @@ int main(int argc, char **argv)
         if (ws_hold_due && ws_hold_due < due) due = ws_hold_due;
         if (bar_up && st.view == V_IDLE && bar_up_due < due) due = bar_up_due;     /* (a popup open: until it closes) */
         if (sd.on) due = sd.phase ? sd.due : t + 60000;    /* the shutdown screen: only its own steps */
+        if (sp.mode) due = sleep_picture_due(t);           /* the sleep picture: the same */
         struct pollfd pf[11 + NGFD] = { { be_fd(), POLLIN, 0 }, { sfd, POLLIN, 0 }, { size_ino, POLLIN, 0 } };
         int np = 3, jix[8];
         for (int i = 0; i < 8; i++) if (jobs[i].pid) { pf[np] = (struct pollfd){ jobs[i].fd, POLLIN, 0 }; jix[np - 3] = i; np++; }
@@ -4434,6 +4580,7 @@ int main(int argc, char **argv)
         }
         while (waitpid(-1, NULL, WNOHANG) > 0) ;
         if (sd.on) { shutdown_step(t); continue; }
+        if (sp.mode) { sleep_picture_step(t); continue; }
         if (refresh_due && t >= refresh_due) { refresh_due = 0; epdd("full\n"); }
         if (barl.act >= 0 && barl.until && t >= barl.until) { barl.act = -1; render_bar(); }     /* (nothing came of the tap) */
         if (press_long_due && t >= press_long_due && press.s == &pop &&

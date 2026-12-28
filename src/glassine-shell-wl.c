@@ -436,6 +436,28 @@ void be_surf_unmap(Surf *s)
     popup_hint(s, 1);
 }
 
+void be_surf_passthrough(Surf *s)
+{
+    WSurf *b = ws_of(s);
+    struct wl_region *g = wl_compositor_create_region(comp);
+    wl_surface_set_input_region(b->s, g);   /* (empty; applies with the next commit) */
+    wl_region_destroy(g);
+}
+
+void be_surf_drop(Surf *s)
+{
+    WSurf *b = s->be;
+    if (!b) return;
+    be_surf_unmap(s);
+    for (int i = 0; i < NBUF; i++) buf_free(&b->buf[i]);
+    if (b->fs) wp_fractional_scale_v1_destroy(b->fs);
+    if (b->vp) wp_viewport_destroy(b->vp);
+    zwlr_layer_surface_v1_destroy(b->ls);
+    wl_surface_destroy(b->s);
+    free(b);
+    s->be = NULL;
+}
+
 static void backdrop_make(WSurf *b, uint32_t layer)
 {
     if (b->s) return;

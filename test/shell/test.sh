@@ -10,8 +10,8 @@
 # Divider lists and Home's state are sent to the shell in glassine-swayd's
 # contract format, the divider places taken from sway's tree (div.py).
 # Shots: OUT/shots/VOICE-ORIENT-WHAT.png (grim); logs OUT/*.log. exit 1 on a
-# failed check.
-#   test.sh [OUT]      NOCAPS=1 / NONARROW=1: without caps.sh / narrow.sh
+# failed check. sleep.sh: the sleep picture (spec 032).
+#   test.sh [OUT]      NOCAPS=1 / NONARROW=1 / NOSLEEP=1: without caps.sh / narrow.sh / sleep.sh
 #                      THEMES="white editorial stationery scrapbook" ORIENTS="portrait landscape" SWAYD=live|head
 #   GLASSINE_UI_SCHEME=paper: the voices in the colours of a colour screen (spec 022)
 set -eu
@@ -25,4 +25,4 @@ UI=$(sh "$R/test/ui.sh")          # GlassineOS/ui: the voices and the drawing (t
 # the image by its id: the tag is shared with other checkouts, which may rebuild it meanwhile
 IMG=$(docker build -q -t glassine-shelltest "$D")
 docker run --rm -e THEMES="${THEMES:-white editorial stationery scrapbook}" -e ORIENTS="${ORIENTS:-portrait landscape}" \
-    -e NOCAPS="${NOCAPS:-}" -e NONARROW="${NONARROW:-}" -e SWAYD="${SWAYD:-live}" ${GLASSINE_UI_SCHEME:+-e GLASSINE_UI_SCHEME="$GLASSINE_UI_SCHEME"} -v "$R":/r:ro -v "$UI":/ui:ro -v "$OUT":/out "$IMG" sh /r/test/shell/run.sh
+    -e NOCAPS="${NOCAPS:-}" -e NONARROW="${NONARROW:-}" -e NOSLEEP="${NOSLEEP:-}" -e SWAYD="${SWAYD:-live}" ${GLASSINE_UI_SCHEME:+-e GLASSINE_UI_SCHEME="$GLASSINE_UI_SCHEME"} -v "$R":/r:ro -v "$UI":/ui:ro -v "$OUT":/out "$IMG" sh /r/test/shell/run.sh
