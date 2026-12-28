@@ -86,7 +86,8 @@
  * home show|hide|toggle
  * next new|here|hole the next new window goes to a new screen after the
  * current one / beside the apps on the current one / into the
- * empty screen; used once, forgotten after 10 s
+ * empty screen; used once, forgotten after 10 s. A sway with
+ * glassine_next opens the window there itself (spec 030)
  * orient LEVEL 0|1 level 0 (the first | the rest) or 1
  * (the rest) stacked (0) / side by side (1)
  * swaphalves HEXID that window's screen: the halves trade places
@@ -167,11 +168,13 @@ static int verbose, settle;
 #define WARN(...) do { fprintf(stderr, "glassine-swayd: " __VA_ARGS__); fputc('\n', stderr); } while (0)
 
 static int cmd_fd = -1, ev_fd = -1;
+static long mono_ms(void);
 
 /* ---- the tree ------------------------------------------------------------------ */
 typedef struct {
     long id; int r[4]; int floating, fullscreen, focused, visible; char cls[128];
     long pid; long ph_pid; char ph_ids[192];    /* ph_pid: a launch placeholder for that pid */
+    long took;                          /* the placeholder whose place sway gave it (its mark) */
 } View;
 #define PH_APP_ID "glassine-placeholder"
 #define FULL_MARK "_glassine_full"      /* the old `full W` (W floated over the work area): made immersive (full_migrate) */
@@ -194,6 +197,18 @@ static int has_mark(json_object *n, const char *m)
     for (size_t i = 0; i < json_object_array_length(a); i++)
         if (!strcmp(json_object_get_string(json_object_array_get_idx(a, i)), m)) return 1;
     return 0;
+}
+
+/* the number in the mark sway puts on a window that took its placeholder's place at its map
+ * (GlassineOS/sway, glassine-first-picture), 0: none */
+static long mark_for(json_object *n)
+{
+    json_object *a;
+    long id = 0;
+    if (!json_object_object_get_ex(n, "marks", &a)) return 0;
+    for (size_t i = 0; i < json_object_array_length(a) && !id; i++)
+        if (sscanf(json_object_get_string(json_object_array_get_idx(a, i)), "_glassine_for_%ld", &id) != 1) id = 0;
+    return id;
 }
 
 static int is_home(json_object *n)
@@ -348,6 +363,7 @@ static void walk(json_object *n, Ws *w, int floating)
         v.pid = sj_int(n, "pid", 0);
         view_flatpak_id(v.pid, v.cls, sizeof v.cls);
         if (!strcmp(v.cls, PH_APP_ID)) ph_title(n, &v);
+        v.took = mark_for(n);
         if (v.fullscreen) w->fullscreen = 1;
         if (!floating && w->nv < MAXV) w->v[w->nv++] = v;
         if (floating && w->nf < MAXV) w->f[w->nf++] = v;
@@ -559,6 +575,9 @@ static void keep_prune(void)
 static char hole[64];
 static char next_mode, next_ws[64];
 static long next_ms;
+#define NEXT_MS 10000
+/* a screen sway was told to open the next window on (glassine_next) that is not there yet */
+static long held_num, held_ms;
 
 /* a workspace's name changes (sway's rename in the same command list): what we keep follows it */
 static void ws_renamed(const char *from, const char *to)
@@ -828,6 +847,26 @@ static void launch_note(long id, const View *ph)
     }
 }
 
+static View armed_ph[16];               /* the last placeholders seen, for the windows that take their place in sway */
+
+/* one command to sway: 1 = done */
+static int sway_says(const char *c)
+{
+    json_object *j = sipc_call(cmd_fd, SIPC_COMMAND, c);
+    int ok = j && json_object_array_length(j) > 0 && sj_bool(json_object_array_get_idx(j, 0), "success");
+    json_object_put(j);
+    return ok;
+}
+
+/* sway gives an app its placeholder's place itself and opens a window on the screen it was
+ * told (GlassineOS/sway, glassine-first-picture; spec 030). Without it, rules and moves do */
+static int sway_places(void)
+{
+    static int can = -1;
+    if (can < 0) can = sway_says("glassine_next -");
+    return can;
+}
+
 /* Sway tells a new window its size when the map's transaction commits, after the
  * for_window rules ran. So a rule that moves the placeholder out of the tiles in
  * that step means the app never gets the half tile beside it (one resize less).
@@ -847,7 +886,9 @@ static void ph_arm(void)
             int seen = 0;
             for (int d = 0; d < 16; d++) if (armed[d] == ph->id) seen = 1;
             if (seen) continue;
+            armed_ph[narmed % 16] = *ph;
             armed[narmed++ % 16] = ph->id;
+            if (sway_places()) continue;            /* no rule: the app maps in its place */
             /* the IDs as a regex; "." for anything sway's parser or a regex could mind */
             char ids[sizeof ph->ph_ids], re[sizeof ph->ph_ids] = "", first[64] = "";
             snprintf(ids, sizeof ids, "%s", ph->ph_ids);
@@ -874,6 +915,21 @@ static void ph_arm(void)
 /* see "launch" at the top: a new window takes its placeholder's place */
 static void ph_substitute(void)
 {
+    for (int i = 0; i < nws; i++) {         /* sway did it at the map: only the order is ours */
+        Keep *k = keep_of(ws[i].name);
+        for (int b = 0; k && b < ws[i].nv; b++) {
+            const View *v = &ws[i].v[b];
+            for (int j = 0; v->took && j < k->n; j++) {
+                if (k->order[j] != v->took) continue;
+                LOG("workspace %s: %s (%ld) took the placeholder %ld's place", ws[i].name, v->cls, v->id, v->took);
+                k->order[j] = v->id;
+                const View *ph = NULL;
+                for (int d = 0; d < 16; d++) if (armed_ph[d].id == v->took) ph = &armed_ph[d];
+                launch_note(v->id, ph);
+                if (nph_dead < 16) ph_dead[nph_dead++] = v->took;
+            }
+        }
+    }
     for (int s = 0; s < nscr_ph; s++) {     /* the rule moved it: its app is on a workspace */
         const View *ph = &scr_ph[s];
         for (int i = 0; i < nws; i++) {
@@ -1055,14 +1111,17 @@ static int overflow(void)
 /* numbered workspaces 1..n without gaps (the names are the numbers) */
 static int renumber(void)
 {
-    long nums[MAXWS];
-    int n = 0;
+    long nums[MAXWS + 1];
+    int n = 0, there = 0;
     for (int i = 0; i < nws; i++) {
         char b[32];
         snprintf(b, sizeof b, "%ld", ws[i].num);
         if (ws[i].num < 1 || strcmp(b, ws[i].name)) return 0;      /* a named one: leave them all */
         nums[n++] = ws[i].num;
+        there |= ws[i].num == held_num;
     }
+    if (there || mono_ms() - held_ms > NEXT_MS) held_num = 0;
+    if (held_num) nums[n++] = held_num;     /* the screen the next window is about to make */
     for (int a = 0; a < n; a++)
         for (int b = a + 1; b < n; b++)
             if (nums[b] < nums[a]) { long t = nums[a]; nums[a] = nums[b]; nums[b] = t; }
@@ -2261,6 +2320,20 @@ static void next_set(const char *m)
     } else { WARN("next %s: new, here or hole", m); return; }
     snprintf(next_ws, sizeof next_ws, "%s", f->name);
     next_ms = mono_ms();
+    /* a sway that can open the window there itself: no other window is resized on the way, and
+     * the window knows its size before it draws (spec 030). Else fresh() moves it */
+    if (!sway_places()) return;
+    char to[80], c[120];
+    if (next_mode == 'n') {
+        long at = insert_after(f->num);
+        crun();
+        snprintf(to, sizeof to, "%ld", at);
+        held_num = at;
+        held_ms = next_ms;
+    } else snprintf(to, sizeof to, "%s", next_mode == 'o' ? hole : next_ws);
+    snprintf(c, sizeof c, "glassine_next \"%s\"", to);
+    if (sway_says(c)) next_mode = 0;
+    LOG("next %s: sway opens it on %s", m, to);
 }
 
 /* the highest tiled view id of the last pass (a higher one is new) */
@@ -2290,7 +2363,7 @@ static int fresh(void)
     if (next_mode && nid != launch_view) {
         char mode = next_mode;
         next_mode = 0;
-        if (mono_ms() - next_ms > 10000) LOG("next: forgotten (over 10 s)");
+        if (mono_ms() - next_ms > NEXT_MS) LOG("next: forgotten (over 10 s)");
         else if (mode == 'n') {
             Ws *from = ws_named(next_ws);
             long at = insert_after(from ? from->num : nw->num);
@@ -2461,7 +2534,11 @@ static void command(char *m)
     if (!strcmp(m, "osk changed")) { hd_text_report_changed(); return; }
     if (sscanf(m, "scrmove %ld %d", &n, &lv) == 2) { scr_move(n, lv); return; }
     if (sscanf(m, "scrclose %ld", &n) == 1) { scr_close(n); return; }
-    if (sscanf(m, "next %7s", dir) == 1) { next_set(dir); return; }
+    if (sscanf(m, "next %7s", dir) == 1) {
+        next_set(dir);
+        glassine_shell((const char *[]){ "placed" }, 1);    /* the shell opens the placeholder now */
+        return;
+    }
     if (sscanf(m, "home %7s", dir) == 1) {
         if (!strcmp(dir, "show") || (!strcmp(dir, "toggle") && !home_on[0])) home_show();
         else if (!strcmp(dir, "hide") || !strcmp(dir, "toggle")) home_hide(0, NULL);

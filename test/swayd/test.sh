@@ -22,7 +22,13 @@ D=$(cd "$(dirname "$0")" && pwd)
 SRC=$(cd "$D/../../src" && pwd)
 UI=$(sh "$D/../ui.sh")             # GlassineOS/ui: the drag handles' look (test/ui.sh)
 # the image by its id: the tag is shared with other checkouts, which may rebuild it meanwhile
-IMG=$(docker build -q -t glassine-swaydtest "$D")
+IMG=$(docker build -q --target stock -t glassine-swaydtest "$D")
 docker run --rm -v "$SRC":/src:ro -v "$UI":/ui:ro -v "$D/../../rootfs":/o:ro -v "$D":/t:ro "$IMG" sh /t/run.sh
 # the size of the interface (spec 012): two outputs, steps, a display gone and back (size.sh)
 docker run --rm -v "$SRC":/src:ro -v "$UI":/ui:ro -v "$D/../../rootfs":/o:ro -v "$D":/t:ro "$IMG" sh /t/size.sh
+# an app opens in one repaint (spec 030): only with a sway that has glassine_next. SWAY: a
+# sway-glassine for this machine (GlassineOS/sway, build-glassine.sh); run.sh passes with it too
+if [ -n "${SWAY:-}" ]; then
+    IMG=$(docker build -q --target glassine "$D")
+    docker run --rm -v "$SWAY":/usr/bin/sway:ro -v "$SRC":/src:ro -v "$UI":/ui:ro -v "$D/../../rootfs":/o:ro -v "$D":/t:ro "$IMG" sh /t/first.sh
+else echo "skipped: first.sh (no SWAY: a sway-glassine of this machine)"; fi

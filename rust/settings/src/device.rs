@@ -36,6 +36,10 @@ pub struct Device {
     pub android: bool,
     /// a screen that can't be read with its light off
     pub selflit: bool,
+    /// an accelerometer the screen could follow
+    pub turns: bool,
+    /// how many fingers its touch surfaces tell apart; no limit where that isn't known
+    pub fingers: usize,
 }
 
 fn names(dir: PathBuf) -> Vec<String> {
@@ -70,6 +74,35 @@ fn pen(sys: &Path) -> bool {
     })
 }
 
+/// an accelerometer, by its raw values or by its buffer's (glassine-rotd reads either)
+fn accelerometer(sys: &Path) -> bool {
+    let dir = sys.join("bus/iio/devices");
+    names(dir.clone()).iter().any(|n| exists(dir.join(n).join("in_accel_x_raw")) || exists(dir.join(n).join("scan_elements/in_accel_x_en")))
+}
+
+/// the contacts an input device tells apart (the last of its ABS_MT_SLOTs, from 0); none: no such device, or it doesn't say
+fn slots(dev: &Path) -> Option<usize> {
+    use std::os::fd::AsRawFd;
+    const EVIOCGABS_MT_SLOT: u32 = 0x8018_456f; // _IOR('E', 0x40 + ABS_MT_SLOT, struct input_absinfo)
+    let f = std::fs::File::open(dev).ok()?;
+    let mut abs = [0i32; 6]; // value, minimum, maximum, fuzz, flat, resolution
+    // SAFETY: the request writes one input_absinfo, six 32-bit numbers
+    let r = unsafe { libc::ioctl(f.as_raw_fd(), EVIOCGABS_MT_SLOT as _, abs.as_mut_ptr()) };
+    (r >= 0 && abs[2] > 0).then_some(abs[2] as usize + 1)
+}
+
+/// the most fingers any touchscreen or touchpad of several contacts reports: a multi-touch device that doesn't say is no limit
+fn fingers(sys: &Path, dev: &Path) -> usize {
+    const MT_X: usize = 0x35;
+    let bits = usize::BITS as usize;
+    let dir = sys.join("class/input");
+    let multi = names(dir.clone()).into_iter().filter(|n| n.starts_with("event")).filter(|n| {
+        let abs = read(dir.join(n).join("device/capabilities/abs"));
+        abs.split_whitespace().rev().nth(MT_X / bits).and_then(|w| u64::from_str_radix(w, 16).ok()).is_some_and(|w| w >> (MT_X % bits) & 1 == 1)
+    });
+    multi.map(|n| slots(&dev.join(n)).unwrap_or(usize::MAX)).max().unwrap_or(usize::MAX)
+}
+
 /// where a program could be
 fn program(name: &str) -> bool { std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| exists(d.join(name)))) }
 
@@ -80,7 +113,7 @@ impl Device {
         let says = |k: &str| display_conf.lines().any(|l| l.trim() == k);
         let drm = says("kind=drm");
         let gpu = !says("panel=kernel") || names(sys.join("class/drm")).iter().any(|n| n.starts_with("renderD"));
-        Device { gpu, lamp: lamp(sys), bluetooth, sound: bluetooth || names(sys.join("class/sound")).iter().any(|n| n.starts_with("card")), panel: !drm && !says("panel=kernel"), selflit: drm, pen: pen(sys), flatpak: program("flatpak"), android: program("waydroid") }
+        Device { turns: accelerometer(sys), fingers: fingers(sys, Path::new("/dev/input")), gpu, lamp: lamp(sys), bluetooth, sound: bluetooth || names(sys.join("class/sound")).iter().any(|n| n.starts_with("card")), panel: !drm && !says("panel=kernel"), selflit: drm, pen: pen(sys), flatpak: program("flatpak"), android: program("waydroid") }
     }
 
     /// is there anything for this tab?
@@ -105,7 +138,7 @@ pub fn device() -> &'static Device { DEVICE.get_or_init(|| Device::find(&sysfs()
 
 /// the sample's device has everything
 pub fn sample() {
-    DEVICE.get_or_init(|| Device { lamp: Lamp::BrCt("".into(), "".into()), bluetooth: true, sound: true, pen: true, gpu: true, flatpak: true, android: true, selflit: false, ..Device::find(Path::new("/nonexistent"), &display_conf()) });
+    DEVICE.get_or_init(|| Device { lamp: Lamp::BrCt("".into(), "".into()), bluetooth: true, sound: true, pen: true, gpu: true, flatpak: true, android: true, selflit: false, turns: true, fingers: usize::MAX, ..Device::find(Path::new("/nonexistent"), &display_conf()) });
 }
 
 #[cfg(test)]
@@ -143,6 +176,14 @@ mod tests {
         assert!(!look("").has("pen"));
         put("class/input/input2/capabilities/key", &words(0x140));
         assert!(look("").has("pen"));
+        // a sensor to turn the screen by; a touchscreen that can't be asked is no limit
+        assert!(!look("").turns);
+        put("bus/iio/devices/iio:device0/in_voltage1_raw", "1\n");
+        assert!(!look("").turns);
+        put("bus/iio/devices/iio:device1/scan_elements/in_accel_x_en", "0\n");
+        assert!(look("").turns);
+        put("class/input/event7/device/capabilities/abs", &words(0x35));
+        assert_eq!(fingers(&d, &d), usize::MAX);
         put("class/rfkill/rfkill1/name", "hci0\n");
         put("class/backlight/frontlight-a/brightness", "0\n");
         let l = look("kind=drm\n");

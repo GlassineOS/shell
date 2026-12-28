@@ -97,6 +97,7 @@ check:
 	sh test/session-gpu-reset/run.sh
 	sh test/bgprio/test.sh
 	sh test/pkgindex/test.sh
+	sh test/when-there/run.sh
 	sh test/zram/test.sh
 	sh test/osk/test.sh
 	sh test/rotd/test.sh

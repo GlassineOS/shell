@@ -69,6 +69,16 @@ Flatpak or Android, and an app's page has no choices for the panel daemon or a g
   The first-run setup offers no pack that needs Flatpak without it.
 - **FR-011**: The choice of graphics chip or processor is shown unless the kernel draws the
   panel and offers no graphics chip.
+- **FR-012**: What only serves sound (PipeWire and its helpers) or a pen (finding the ink
+  areas of apps) starts once the device has sound or Bluetooth, or a pen. On a reader with
+  512 MB the two took about 60 MB. A device without sound has no PipeWire for screen
+  sharing either.
+- **FR-013**: The screen follows the device only where the kernel has an accelerometer; without
+  one, Settings and the quick settings offer the four orientations and no "Auto". An
+  orientation is counted from the panel's upright one, however the panel is mounted.
+- **FR-014**: Gestures and the setup's tips speak of three and four fingers only where a
+  touchscreen or touchpad tells that many apart. One that doesn't say is no limit.
+- **FR-015**: What is about the pen (the ink's page under Appearance) follows FR-009's pen.
 
 ## Success criteria
 
