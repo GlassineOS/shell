@@ -18,6 +18,7 @@ mod bt;
 mod bus;
 mod clock;
 mod css;
+mod developer;
 mod device;
 mod display;
 mod dots;

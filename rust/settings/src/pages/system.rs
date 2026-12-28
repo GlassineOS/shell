@@ -100,6 +100,11 @@ pub fn about(ui: &Ui, b: &mut Blocks) -> String {
     for (k, v) in &y.about {
         add!(b, Kv::new(tr(k), v));
     }
+    if ui.be.dev.here {
+        let d = &ui.be.dev;
+        let now = match (d.usb == Some(true), d.wifi) { (true, true) => tr!("On, over USB and Wi-Fi"), (true, false) => tr!("On, over USB"), (false, true) => tr!("On, over Wi-Fi"), _ => tr!("Off") };
+        add!(b, Item::new(tr!("Developer access"), now).icon("terminal").goes("developer"));
+    }
     tr!("About").into()
 }
 

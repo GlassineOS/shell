@@ -174,4 +174,18 @@ ok "screen: no second system shows nothing" "as kid $P android-default confirmed
 : > /tmp/ran
 ok "screen: recovery and menu leave it to the session's stop (their request may be refused)" "as kid $P recovery && as kid $P menu && ! grep -q screen /tmp/ran"
 rm -f /usr/sbin/glassine-shutdown-screen /usr/sbin/poweroff /usr/sbin/glassine-switch-hook
+# ---- developer access (specs/030) ----
+rm -rf /run/glassine/admin-auth
+ok "devmode where the system hasn't got it: 3" "as anna $R devmode state; [ \$? = 3 ]"
+printf '#!/bin/sh\necho "dev $*" >> /tmp/ran\n' > /usr/sbin/glassine-devmode; chmod +x /usr/sbin/glassine-devmode
+FP=SHA256:dgvpqzwmpL4Jkwc8R0OEq/xJiBIoAggsU5HVWKBIJlQ
+: > /tmp/ran
+ok "devmode: turning on, waiting and allowing ask an administrator too" "for v in 'usb on' 'wifi on' 'wifi here' 'wifi keep on' pair \"allow $FP\"; do as anna $R devmode \$v; [ \$? = 77 ] || exit 1; done; ! ran dev"
+ok "devmode: off and remove ask who isn't one" "for v in 'usb off' 'wifi off' 'wifi keep off' \"remove $FP\"; do as kid $R devmode \$v; [ \$? = 77 ] || exit 1; done; ! ran dev"
+ok "devmode: an administrator turns off and removes without" "as anna $R devmode usb off && as anna $R devmode remove $FP && ran '^dev usb off' && ran '^dev remove SHA256:dgvp'"
+ok "devmode: the state, refusing and ending the wait need nobody" "as kid $R devmode state && as kid $R devmode deny $FP && as kid $R devmode pair off && ran '^dev deny'"
+: > /tmp/ran
+ok "devmode: nothing but its own words, and a whole fingerprint" "auth anna annapass; for v in '' start stop 'offered a b c' 'usb' 'allow x' 'allow SHA256:' 'allow SHA256:a;b' 'allow SHA256:a b' 'state x' 'pair on'; do as anna $R devmode \$v; [ \$? = 2 ] || exit 1; done; ! ran dev"
+ok "devmode: with the password" "as anna $R devmode wifi on && as anna $R devmode allow $FP && ran '^dev wifi on' && ran '^dev allow SHA256:dgvp'"
+rm -f /usr/sbin/glassine-devmode
 echo "$F failed"; [ $F = 0 ]

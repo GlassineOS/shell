@@ -667,7 +667,7 @@ msgstr "Kopfhörer"
 msgid "Speaker"
 msgstr "Lautsprecher"
 
-#: rust/settings/src/bt.rs
+#: rust/settings/src/bt.rs rust/settings/src/pages/developer.rs
 msgid "Computer"
 msgstr "Computer"
 
@@ -786,6 +786,22 @@ msgstr "{time} pm"
 #: rust/settings/src/clock.rs
 msgid "Could not save the setting"
 msgstr "Die Einstellung konnte nicht gespeichert werden"
+
+#: rust/settings/src/developer.rs
+msgid "To change developer access"
+msgstr "Um den Entwicklerzugriff zu ändern"
+
+#: rust/settings/src/developer.rs
+msgid "Could not change developer access"
+msgstr "Der Entwicklerzugriff konnte nicht geändert werden"
+
+#: rust/settings/src/developer.rs
+msgid "To add a computer"
+msgstr "Um einen Computer hinzuzufügen"
+
+#: rust/settings/src/developer.rs
+msgid "Could not wait for a computer"
+msgstr "Das Warten auf einen Computer ist nicht möglich"
 
 #: rust/settings/src/display.rs rust/settings/src/setup/steps.rs
 msgid "Smaller"
@@ -1099,7 +1115,7 @@ msgstr "{n} Pakete werden entfernt"
 msgid "Frees {size}"
 msgstr "Gibt {size} frei"
 
-#: rust/settings/src/packages.rs rust/settings/src/pages/accounts.rs rust/settings/src/pages/apps.rs rust/settings/src/pages/packages.rs rust/settings/src/pages/system.rs
+#: rust/settings/src/packages.rs rust/settings/src/pages/accounts.rs rust/settings/src/pages/apps.rs rust/settings/src/pages/developer.rs rust/settings/src/pages/packages.rs rust/settings/src/pages/system.rs
 msgid "Remove"
 msgstr "Entfernen"
 
@@ -1374,6 +1390,14 @@ msgstr "Konten"
 #: rust/settings/src/pages.rs rust/settings/src/pages/accounts.rs rust/settings/src/setup.rs rust/settings/src/setup/steps.rs
 msgid "Account"
 msgstr "Konto"
+
+#: rust/settings/src/pages.rs rust/settings/src/pages/system.rs rust/settings/src/ui.rs
+msgid "About"
+msgstr "Info"
+
+#: rust/settings/src/pages.rs rust/settings/src/pages/developer.rs
+msgid "Developer"
+msgstr "Entwickler"
 
 #: rust/settings/src/pages.rs
 msgid "Weak"
@@ -2863,7 +2887,7 @@ msgstr "Klar"
 msgid "Calm"
 msgstr "Ruhig"
 
-#: rust/settings/src/pages/apps.rs rust/settings/src/pages/typing.rs
+#: rust/settings/src/pages/apps.rs rust/settings/src/pages/system.rs rust/settings/src/pages/typing.rs
 msgid "Off"
 msgstr "Aus"
 
@@ -3491,6 +3515,114 @@ msgstr "Zeigt vor jeder Änderung, was mit entfernt wird"
 #: rust/settings/src/pages/apps.rs
 msgid "Runs the tablet; can’t be removed"
 msgstr "Betreibt das Tablet, nicht entfernbar"
+
+#: rust/settings/src/pages/developer.rs
+msgid "With a cable to the computer"
+msgstr "Mit einem Kabel zum Computer"
+
+#: rust/settings/src/pages/developer.rs
+msgid "Starting…"
+msgstr "Wird gestartet …"
+
+#: rust/settings/src/pages/developer.rs
+msgid "Over USB"
+msgstr "Über USB"
+
+#: rust/settings/src/pages/developer.rs
+msgid "Not connected to Wi-Fi"
+msgstr "Nicht mit einem WLAN verbunden"
+
+#: rust/settings/src/pages/developer.rs
+msgid "Not in an open network: anyone can imitate it"
+msgstr "Nicht in einem offenen Netz: Jeder kann es nachahmen"
+
+#: rust/settings/src/pages/developer.rs
+msgid "Only in the network you turn it on in"
+msgstr "Nur in dem Netz, in dem es eingeschaltet wird"
+
+#: rust/settings/src/pages/developer.rs
+msgid "Off in {network}"
+msgstr "Aus in {network}"
+
+#: rust/settings/src/pages/developer.rs
+msgid "Over Wi-Fi"
+msgstr "Über WLAN"
+
+#: rust/settings/src/pages/developer.rs
+msgid "A new network"
+msgstr "Ein neues Netz"
+
+#: rust/settings/src/pages/developer.rs
+msgid "You turned it on in another network"
+msgstr "Es wurde in einem anderen Netz eingeschaltet"
+
+#: rust/settings/src/pages/developer.rs
+msgid "Allow here"
+msgstr "Hier erlauben"
+
+#: rust/settings/src/pages/developer.rs
+msgid "Stay on after a restart"
+msgstr "Nach einem Neustart anlassen"
+
+#: rust/settings/src/pages/developer.rs
+msgid "Otherwise Wi-Fi access ends with the next restart"
+msgstr "Sonst endet der Zugriff über WLAN beim nächsten Neustart"
+
+#: rust/settings/src/pages/developer.rs
+msgid "Approved computers"
+msgstr "Zugelassene Computer"
+
+#: rust/settings/src/pages/developer.rs
+msgid "None yet. Nobody can log in."
+msgstr "Noch keine. Niemand kann sich anmelden."
+
+#: rust/settings/src/pages/developer.rs
+msgid "Add a computer"
+msgstr "Computer hinzufügen"
+
+#: rust/settings/src/pages/developer.rs
+msgid "An approved computer has full control of this device and can read everything on it. It can’t connect while the device sleeps."
+msgstr "Ein zugelassener Computer hat volle Kontrolle über dieses Gerät und kann alles darauf lesen. Während das Gerät schläft, kann er sich nicht verbinden."
+
+#: rust/settings/src/pages/developer.rs
+msgid "This device’s fingerprint"
+msgstr "Fingerabdruck dieses Geräts"
+
+#: rust/settings/src/pages/developer.rs
+msgid "A new computer"
+msgstr "Ein neuer Computer"
+
+#: rust/settings/src/pages/developer.rs
+msgid "Allow"
+msgstr "Erlauben"
+
+#: rust/settings/src/pages/developer.rs
+msgid "Don’t allow"
+msgstr "Nicht erlauben"
+
+#: rust/settings/src/pages/developer.rs
+msgid "Connect from the computer"
+msgstr "Vom Computer aus verbinden"
+
+#: rust/settings/src/pages/developer.rs
+msgid "Waiting…"
+msgstr "Wartet …"
+
+#: rust/settings/src/pages/developer.rs
+msgid "The computer appears here when it connects. Leave this page open."
+msgstr "Der Computer erscheint hier, wenn er sich verbindet. Diese Seite so lange offen lassen."
+
+#: rust/settings/src/pages/developer.rs
+msgid "Allow it only if the computer shows the same fingerprint. This command shows it there:"
+msgstr "Nur erlauben, wenn der Computer denselben Fingerabdruck zeigt. Dieser Befehl zeigt ihn dort an:"
+
+#: rust/settings/src/pages/developer.rs
+msgid "Remove this computer?"
+msgstr "Diesen Computer entfernen?"
+
+#: rust/settings/src/pages/developer.rs
+msgid "{name} can’t log in any more. Open connections end."
+msgstr "{name} kann sich nicht mehr anmelden. Offene Verbindungen enden."
 
 #: rust/settings/src/pages/language.rs rust/settings/src/setup/steps.rs rust/settings/src/ui.rs
 msgid "Language"
@@ -4149,9 +4281,21 @@ msgstr "Das System sucht nie von selbst. Du kannst hier suchen"
 msgid "The system looks for an update by itself and prepares it. It installs the next time you restart"
 msgstr "Das System sucht selbst nach Updates und bereitet sie vor. Installiert wird beim nächsten Neustart"
 
-#: rust/settings/src/pages/system.rs rust/settings/src/ui.rs
-msgid "About"
-msgstr "Info"
+#: rust/settings/src/pages/system.rs
+msgid "On, over USB and Wi-Fi"
+msgstr "An, über USB und WLAN"
+
+#: rust/settings/src/pages/system.rs
+msgid "On, over USB"
+msgstr "An, über USB"
+
+#: rust/settings/src/pages/system.rs
+msgid "On, over Wi-Fi"
+msgstr "An, über WLAN"
+
+#: rust/settings/src/pages/system.rs
+msgid "Developer access"
+msgstr "Entwicklerzugriff"
 
 #: rust/settings/src/pages/system.rs
 msgid "Go back to the last update?"

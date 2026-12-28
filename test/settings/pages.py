@@ -79,6 +79,8 @@ STATES = {
     "gestures": {"gestures": P("gestures"), "gestures-1": P("gestures#1"), "g2Tap": P("gestures", "--pick", "g2Tap"), "g3Up": P("gestures", "--pick", "g3Up")},
     "system": {
         "storage": P("storage"), "about": P("about"), "about-0": P("about#0"), "about-1": P("about#1"),
+        "developer": P("developer"), "developer-2": P("developer", "--pp", "1"), "developer-add": P("developer-add"),
+        **{"developer-" + d: P("developer", "@GLASSINE_DEMO_DEVELOPER=" + d) for d in ("off", "other", "open")}, "developer-wait": P("developer-add", "@GLASSINE_DEMO_DEVELOPER=other"),
         **{"about-" + u: P("about", "@GLASSINE_DEMO_UPDATE=" + u) for u in ("available", "staged-soft", "staged-cold", "waiting", "failed", "short", "no-room",
            "packages", "not-started", "notify", "off", "none")},
     },

@@ -49,6 +49,7 @@ pub struct Backend {
     pub typing: crate::typing::Typing,
     pub gestures: crate::gestures::Gestures,
     pub system: crate::system::System,
+    pub dev: crate::developer::Developer,
     post: Post,
     rx: Receiver<Option<News>>,
     running: usize,
@@ -60,7 +61,7 @@ impl Backend {
         let mut b = Backend {
             demo, wifi: Default::default(), sound: Default::default(), bt: Default::default(), light: Default::default(), power: Default::default(),
             clock: Default::default(), language: Default::default(), display: Default::default(), pen: Default::default(), eink: Default::default(), apps: Default::default(), packages: crate::packages::Packages::new(),
-            typing: Default::default(), gestures: Default::default(), system: Default::default(), post: Post { tx, wake: Arc::new(|| {}) }, rx, running: 0,
+            typing: Default::default(), gestures: Default::default(), system: Default::default(), dev: Default::default(), post: Post { tx, wake: Arc::new(|| {}) }, rx, running: 0,
         };
         if demo {
             crate::device::sample();
@@ -71,6 +72,7 @@ impl Backend {
             b.display = crate::display::Display::sample();
             b.language.code = if glassine_text::german() { "de" } else { "en-GB" }.into();
             b.bt = crate::bt::Bt::sample();
+            b.dev = crate::developer::Developer::sample();
         } else {
             b.read_local();
         }
@@ -155,7 +157,9 @@ impl Backend {
             Some("about") => {
                 self.read_updates();
                 self.read_about();
+                self.read_dev();
             }
+            Some("developer") => self.read_dev(),
             _ => {}
         }
     }

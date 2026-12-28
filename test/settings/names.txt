@@ -137,3 +137,6 @@ Headlines
 ~^gnumeric$
 ~· marble ·
 ~^Personal ·
+~\bSHA256:[A-Za-z0-9+/]{43}\b
+~^ssh root@[\d.]+$
+~^ssh-keygen -lf ~/\.ssh/id_ed25519\.pub$

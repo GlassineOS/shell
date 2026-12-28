@@ -13,7 +13,7 @@ const NAME: &str = "org.glassine.Settings";
 const PATH: &str = "/org/glassine/Settings";
 const FACE: &str = "<node><interface name='org.glassine.Settings'><method name='Open'><arg type='as' name='arguments' direction='in'/><arg type='s' name='token' direction='in'/></method></interface></node>";
 /// the pages besides the tabs that need nothing chosen first
-const PAGES: [&str; 11] = ["kb-langs", "kb-words", "packages", "pkg-updates", "pkg-changes", "origins", "render-apps", "light-range", "time-zone", "bt-add", "accounts"];
+const PAGES: [&str; 12] = ["developer", "kb-langs", "kb-words", "packages", "pkg-updates", "pkg-changes", "origins", "render-apps", "light-range", "time-zone", "bt-add", "accounts"];
 
 /// the page for a command line's PAGE; None: not one, or this device has nothing for it
 pub fn page(p: &str) -> Option<String> {
