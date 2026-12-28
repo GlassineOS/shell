@@ -261,6 +261,21 @@ put("light-run", "sunrise=-10\nsunset=100\n")
 both("light_off", "Screen light from 60 % to 10 % (the lowest while it follows the time of day)",
      "The screen light is now 10 %.")
 
+# -- the person is asked in the device's language, the model is told in English
+if subprocess.run([sys.executable, "/src/tools/i18n", "compile", T + "/locale"]).returncode:
+    sys.exit("FAIL the catalogues")
+ENV.update(LANG="de_DE.UTF-8", GLASSINE_LOCALEDIR=T + "/locale")
+reset()
+check("device_status in German", ask("run", "device_status")["result"].splitlines()[:2], ["Battery: 69 %, charging", "Screen light: 40 %"])
+both("light_darker", "Bildschirmlicht von 40 % auf 20 %", "The screen light is now 20 %.")
+reset()
+both("light_off", "Bildschirmlicht aus", "The screen light is now off.")
+reset()
+check("text_bigger in German", ask("prepare", "text_bigger")["summary"], "Textgröße von 100 % auf 105 %")
+check("wifi_off in German", ask("prepare", "wifi_off")["summary"], "WLAN ausschalten")
+err("text_smaller in German: what the model is told", ask("prepare", "text_smaller"), "The text is already at its smallest size (100 %).")
+del ENV["LANG"]
+
 # -- the subject guard
 reset()
 before = state()

@@ -3,9 +3,11 @@
 //! org.glassine.Settings of /usr/share/glassine/tools. The contract is GlassineOS/assistant
 //! docs/tools.md, version 1: one call, a JSON request on stdin and a JSON answer on stdout. A change
 //! is made by the code the pages use, so Settings shows it, and it counts only once it is read back.
+//! What the person is asked (summary) is in the device's language; the rest is for the model, in English.
 use crate::backend::Backend;
 use crate::device::{device, Lamp};
 use crate::wifi;
+use glassine_text::tr;
 use serde_json::{json, Map, Value};
 use std::time::{Duration, Instant};
 
@@ -211,9 +213,11 @@ fn light(be: &mut Backend, tool: Tool, run: Option<i32>, asked: i32, said: &str)
             format!("The screen light is already {}.", level(now))
         });
     }
-    let summary = if v == 0 && off { "Screen light off".into() } else {
-        format!("Screen light from {} to {}{}", level(now), level(v), if at_end { format!(" (the {end} while it follows the time of day)") } else { String::new() })
-    };
+    let shown = |v| if v == 0 { tr!("off").to_string() } else { format!("{v} %") };
+    let (from, to) = (shown(now), shown(v));
+    let summary = if v == 0 && off { tr!("Screen light off").into() } else if !at_end { tr!("Screen light from {from} to {to}", from = from, to = to) }
+        else if v == low { tr!("Screen light from {from} to {to} (the lowest while it follows the time of day)", from = from, to = to) }
+        else { tr!("Screen light from {from} to {to} (the highest while it follows the time of day)", from = from, to = to) };
     Ok(json!({"summary": summary, "arguments": {"percent": v}}))
 }
 
@@ -235,14 +239,14 @@ fn text(be: &Backend, tool: Tool, run: Option<i32>) -> Answer {
     if v == now {
         return Err(format!("The text is already at its {} size ({v} %).", if bigger { "largest" } else { "smallest" }));
     }
-    Ok(json!({"summary": format!("Text size from {now} % to {v} %"), "arguments": {"percent": v}}))
+    Ok(json!({"summary": tr!("Text size from {from} % to {to} %", from = now, to = v), "arguments": {"percent": v}}))
 }
 
 fn wifi(on: bool, run: bool) -> Answer {
     let word = if on { "on" } else { "off" };
     let is = || wifi::radio(4).ok_or("NetworkManager didn't answer.".to_string());
     if !run {
-        return if is()? == on { Err(format!("Wi-Fi is already {word}.")) } else { Ok(json!({"summary": format!("Turn Wi-Fi {word}"), "arguments": {}})) };
+        return if is()? == on { Err(format!("Wi-Fi is already {word}.")) } else { Ok(json!({"summary": if on { tr!("Turn Wi-Fi on") } else { tr!("Turn Wi-Fi off") }, "arguments": {}})) };
     }
     let end = Instant::now() + Duration::from_secs(8);
     if !wifi::switch(on, 7) {
@@ -308,7 +312,7 @@ fn call(req: &Value) -> Answer {
     }
     let to = v.filter(|_| run);
     match tool.about() {
-        None if !run => Ok(json!({"summary": "Read the device's status", "arguments": {}})),
+        None if !run => Ok(json!({"summary": tr!("Read the device's status"), "arguments": {}})),
         None => Ok(status(&Backend::new(false))),
         Some(About::Light) => light(&mut Backend::new(false), tool, to, v.unwrap_or(0), said),
         Some(About::Text) => text(&Backend::new(false), tool, to),
