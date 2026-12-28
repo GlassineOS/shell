@@ -30,8 +30,9 @@ isit() {
     $B/glassine-sleep-pill -m $4 -t $5 -r 0 -W ${6:-1404} -H ${7:-1872} $S/pill.pam >/dev/null
     if r=$(python3 $T/check_sleep.py $S/$2.ppm $S/$3.ppm $S/pill.pam 2>&1); then ok "$1"; else bad "$1" "$r"; fi
 }
-# no minute passes (the bar's clock) in the next few seconds
-calm() { while [ $(date +%-S) -gt 30 ]; do sleep 1; done; }
+# no minute passes (the bar's clock) in the next few seconds, and the bar has the time of now
+# (its own minute timer can be seconds late)
+calm() { while [ $(date +%-S) -gt 30 ]; do sleep 1; done; $B/glassine-shell status; sleep 0.5; }
 start_shell() { $B/glassine-shell -v >>$L 2>&1 & SHELLPID=$!; sleep 1.5; }
 hook() { GLASSINE_USER_RUN=/tmp/sleep-run GLASSINE_SHELL=$B/glassine-shell sh /r/rootfs/usr/libexec/glassine-sleep-picture "$@"; }
 
@@ -141,12 +142,12 @@ same "no wake, no sleep: still there within the time" w-shown w-early
 sleep 4; shot w-gone
 expect "no wake, no sleep: taken away after the time awake" "$(gone)" 1
 same "... the screen as before" w-before w-gone
-calm; req sleep; shot s-shown; asleep; sleep 3; asleep; sleep 3; shot s-mid
+calm; shot s-before; req sleep; shot s-shown; asleep; sleep 3; asleep; sleep 3; shot s-mid
 same "a sleep starts the time again: there 6 s after the request" s-shown s-mid
 expect "... not taken away" "$(gone)" 1
 sleep 3; shot s-gone
 expect "no wake after a sleep: taken away" "$(gone)" 2
-same "... the screen as before" w-before s-gone
+same "... the screen as before" s-before s-gone
 calm; req sleep; shot r-shown
 for i in 1 2 3 4 5 6; do sleep 2; asleep; done
 shot r-still
