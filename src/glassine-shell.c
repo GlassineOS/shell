@@ -3408,9 +3408,36 @@ static const char *launch_arg_bad(const App *a, const char *arg)
 
 /* starts argv (the app's command line, launch_argv's) and puts a's placeholder where "next"
  * said; frees argv */
-static void launch_run(App *a, char **argv)
+/* the placeholder of a launch with a place of its own waits for glassine-swayd's word ("placed")
+ * that sway knows the place, so it opens there at its size (spec 030); 300 ms at the most */
+static struct { int on, pid; App app; guint t; } ph_next;
+static void placed(void)
 {
-    be_placeholder(a, run_launch(a->id, argv));
+    if (!ph_next.on) return;
+    if (ph_next.t) g_source_remove(ph_next.t);
+    ph_next.on = 0;
+    ph_next.t = 0;
+    be_placeholder(&ph_next.app, ph_next.pid);
+}
+static gboolean placed_late(gpointer u)
+{
+    (void)u;
+    LOG("launch: glassine-swayd said nothing about the place");
+    ph_next.t = 0;
+    placed();
+    return G_SOURCE_REMOVE;
+}
+
+static void launch_run(App *a, char **argv, int wait)
+{
+    int pid = run_launch(a->id, argv);
+    placed();                           /* (one still waiting) */
+    if (wait) {
+        ph_next.on = 1;
+        ph_next.pid = pid;
+        ph_next.app = *a;
+        ph_next.t = g_timeout_add(300, placed_late, NULL);
+    } else be_placeholder(a, pid);
     g_strfreev(argv);
     /* recent: this one first */
     char p[512], l[128], buf[4096];
@@ -3432,7 +3459,7 @@ static void launch_run(App *a, char **argv)
 static void launch_app(App *a, const char *arg)
 {
     char **argv = launch_argv(a, arg);
-    if (argv) launch_run(a, argv);
+    if (argv) launch_run(a, argv, 0);
 }
 
 /* where the next new window goes, told to glassine-swayd before the app starts
@@ -3461,9 +3488,11 @@ static void launch_where(App *a, const char *where, const char *arg)
         LOG("launch %s: runs once and has a window: focused, no new place", a->id);
         return;
     }
+    int wait = 1;
     if (st.home_vis && st.hole > 0) tile_cmd("next hole");
     else if (where && (!strcmp(where, "new") || !strcmp(where, "here"))) tile_cmd("next %s", where);
-    launch_run(a, argv);
+    else wait = 0;
+    launch_run(a, argv, wait);
 }
 
 /* Home shown or hidden (spec 001 FR-030, FR-031): glassine-swayd owns it */
@@ -4127,6 +4156,8 @@ static void request(char *msg, int len)
         st.hole = n > 2 ? atoi(w[2]) : 0;
         LOG("home %d hole %d", st.home_vis, st.hole);
         render_bar();
+    } else if (!strcmp(w[0], "placed")) {
+        placed();
     } else if (!strcmp(w[0], "bar") && n > 1 && !strcmp(w[1], "show")) {
         bar_show();
     } else if (!strcmp(w[0], "close")) {
