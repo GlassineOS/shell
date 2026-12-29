@@ -101,6 +101,7 @@ check:
 	sh test/when-there/run.sh
 	sh test/zram/test.sh
 	sh test/osk/test.sh
+	sh test/osk/restart.sh
 	sh test/rotd/test.sh
 	sh test/predict/test.sh
 

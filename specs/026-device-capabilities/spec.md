@@ -83,7 +83,9 @@ can change that number.
 - **FR-011**: The choice of graphics chip or processor is shown unless there is no graphics
   chip and either the kernel draws the panel or the panel program writes FR-016's file.
 - **FR-012**: What only serves sound (PipeWire and its helpers) or a pen (finding the ink
-  areas of apps) starts once the device has sound or Bluetooth, or a pen. On a reader with
+  areas of apps) starts once the device has sound or Bluetooth, or a pen. Hardware
+  that appears later is found within a minute, and nothing looks more often than that for
+  long. On a reader with
   512 MB the two took about 60 MB. A device without sound has no PipeWire for screen
   sharing either.
 - **FR-013**: The screen follows the device only where the kernel has an accelerometer; without
