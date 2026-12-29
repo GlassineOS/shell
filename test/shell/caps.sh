@@ -60,6 +60,16 @@ mkdir -p $GLASSINE_SYSFS/bus/iio/devices/iio:device0; echo 0 > $GLASSINE_SYSFS/b
 sh_ toggle quick; grim /out/shots/caps-none.png
 soon "an accelerometer: Auto beside the four orientations" "5 1" 'echo "$(nh qs-rot) $(nh qs-rot 4)"'
 soon "no light at all: no slider" "0 in" 'echo "$(nh qs-slider) $(inside)"'
+sh_ close
+# a panel program: its steps, unless it says that they have no effect
+CAPS=/run/glassine-epdd-desktop.caps; [ -e $CAPS ] && mv $CAPS /run/caps.caps
+: > /run/glassine-epdd-desktop.ctl
+sh_ toggle quick; soon "a panel program that lists nothing: ink fluidity" "4 in" 'echo "$(nh qs-fluid) $(inside)"'; sh_ close
+printf 'backend=x\npaint=\n@dither=on\n' > $CAPS
+sh_ toggle quick; soon "a panel program without @mmax: no ink fluidity" "0 5" 'echo "$(nh qs-fluid) $(nh qs-rot)"'; sh_ close
+printf 'backend=x\n@dither=on\n@mmax=a2_2\n' > $CAPS
+sh_ toggle quick; soon "... with @mmax: ink fluidity" "4" 'echo "$(nh qs-fluid)"'
+rm -f $CAPS /run/glassine-epdd-desktop.ctl; [ -e /run/caps.caps ] && mv /run/caps.caps $CAPS
 kill $SWAYPID; sleep 0.5
 rm -f /etc/glassine/power.conf; [ -e /tmp/power.caps ] && mv /tmp/power.caps /etc/glassine/power.conf
 [ -e /run/ctl.caps ] && mv /run/ctl.caps /run/glassine-epdd-desktop.ctl

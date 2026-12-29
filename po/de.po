@@ -3048,16 +3048,16 @@ msgid "Dizzy: moved content keeps its dots instead of new ones (experimental)"
 msgstr "Dizzy: bewegter Inhalt behält seine Punkte (experimentell)"
 
 #: rust/settings/src/pages/apps.rs
+msgid "After {time} idle"
+msgstr "Nach {time}"
+
+#: rust/settings/src/pages/apps.rs
 msgid "Anti-ghosting on"
 msgstr "Gegen Geisterbilder: ein"
 
 #: rust/settings/src/pages/apps.rs
 msgid "Anti-ghosting off"
 msgstr "Gegen Geisterbilder: aus"
-
-#: rust/settings/src/pages/apps.rs
-msgid "After {time} idle"
-msgstr "Nach {time}"
 
 #: rust/settings/src/pages/apps.rs
 msgctxt "panel"
@@ -3089,12 +3089,16 @@ msgid "Letters you type appear a little later"
 msgstr "Getippte Buchstaben erscheinen etwas später"
 
 #: rust/settings/src/pages/apps.rs
-msgid "Soft refresh"
-msgstr "Sanfte Auffrischung"
+msgid "Changes settle into four greys without a black flash; switched off, into all sixteen"
+msgstr "Änderungen setzen sich ohne schwarzes Aufblitzen in vier Graustufen; ausgeschaltet in alle sechzehn"
 
 #: rust/settings/src/pages/apps.rs
 msgid "Changes settle into their greys without a black flash; faint traces can stay a little longer"
 msgstr "Änderungen finden ohne schwarzes Aufblitzen zu ihren Graustufen, leichte Spuren bleiben etwas länger"
+
+#: rust/settings/src/pages/apps.rs
+msgid "Soft refresh"
+msgstr "Sanfte Auffrischung"
 
 #: rust/settings/src/pages/apps.rs
 msgid "Anti-ghosting"
@@ -3137,12 +3141,16 @@ msgid "Shows the pointer of a mouse or touchpad on the panel (the pen and touch 
 msgstr "Zeigt den Zeiger von Maus oder Touchpad (Stift und Finger blenden ihn aus)"
 
 #: rust/settings/src/pages/apps.rs
-msgid "Full CPU speed while scrolling"
-msgstr "Volles CPU-Tempo beim Scrollen"
+msgid "The CPU stays at its top clock while a scroll glides on: a little smoother, more power"
+msgstr "Die CPU bleibt beim Ausgleiten auf Höchsttakt: etwas flüssiger, höherer Verbrauch"
 
 #: rust/settings/src/pages/apps.rs
 msgid "The CPU stays at its top clock while a scroll glides on: a little smoother (24 instead of 22 fps), more power"
 msgstr "Die CPU bleibt beim Ausgleiten auf Höchsttakt: etwas flüssiger (24 statt 22 Bilder pro Sekunde), höherer Verbrauch"
+
+#: rust/settings/src/pages/apps.rs
+msgid "Full CPU speed while scrolling"
+msgstr "Volles CPU-Tempo beim Scrollen"
 
 #: rust/settings/src/pages/apps.rs
 msgid "Next frame"
@@ -3155,6 +3163,10 @@ msgstr "Sway zeichnet das nächste Bild, sobald eines da ist"
 #: rust/settings/src/pages/apps.rs
 msgid "Sway draws after the panel took its frame. Less GPU contention"
 msgstr "Sway zeichnet, nachdem der Bildschirm sein Bild hat. Weniger Gedränge auf der GPU"
+
+#: rust/settings/src/pages/apps.rs
+msgid "Sway draws after the panel took its frame"
+msgstr "Sway zeichnet, nachdem der Bildschirm sein Bild hat"
 
 #: rust/settings/src/pages/apps.rs
 msgid "Sway draws so its frame lands just before the panel needs it"
@@ -3377,6 +3389,18 @@ msgid "Own dithering on · {value}"
 msgstr "Eigenes Dithering: ein · {value}"
 
 #: rust/settings/src/pages/apps.rs
+msgid "Every {n} page"
+msgstr "Jede {n}. Seite"
+
+#: rust/settings/src/pages/apps.rs
+msgid "Every {n} pages"
+msgstr "Alle {n} Seiten"
+
+#: rust/settings/src/pages/apps.rs
+msgid "Full flash"
+msgstr "Vollauffrischung"
+
+#: rust/settings/src/pages/apps.rs
 msgid "Own fluidity"
 msgstr "Eigener Bildfluss"
 
@@ -3393,12 +3417,24 @@ msgid "For readers. A new page is not motion: one full-quality refresh, a full f
 msgstr "Für Leseprogramme. Eine neue Seite ist keine Bewegung: einmal in voller Qualität, jede 6. Seite mit vollem Aufblitzen. Nur echtes Scrollen nutzt „Bildfluss“"
 
 #: rust/settings/src/pages/apps.rs
+msgid "For readers. A new page shows in black and white at once; its greys follow once you stop turning"
+msgstr "Zum Lesen. Eine neue Seite erscheint sofort in Schwarzweiß; die Graustufen folgen, wenn nicht mehr geblättert wird"
+
+#: rust/settings/src/pages/apps.rs
 msgid "For games and video. Every change is motion, even slow ones with no finger down. Sharpens once the app pauses"
 msgstr "Für Spiele und Video. Jede Änderung ist Bewegung, auch langsame ohne Finger. Wird scharf, sobald die App pausiert"
 
 #: rust/settings/src/pages/apps.rs
 msgid "What counts as motion: scrolling, dragging and fast changes. Everything else gets one full-quality refresh"
 msgstr "Als Bewegung zählen Scrollen, Ziehen und schnelle Änderungen. Alles andere erscheint einmal in voller Qualität"
+
+#: rust/settings/src/pages/apps.rs
+msgid "Scrolling, dragging and fast changes count as motion and show in black and white at once. The rest settles into greys"
+msgstr "Scrollen, Ziehen und schnelle Änderungen gelten als Bewegung und erscheinen sofort in Schwarzweiß. Der Rest setzt sich in Graustufen"
+
+#: rust/settings/src/pages/apps.rs
+msgid "Clears what page turns leave behind"
+msgstr "Entfernt, was das Blättern zurücklässt"
 
 #: rust/settings/src/pages/apps.rs
 msgid "Fluidity says how motion is drawn. Content says what counts as motion."

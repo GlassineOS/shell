@@ -3,6 +3,7 @@
 //! the graphics chip or the processor.
 use crate::backend::Backend;
 use crate::sys::{exists, read, run, Conf};
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 pub const CONF: Conf = Conf::new("/etc/glassine/eink.conf", "@");
@@ -31,8 +32,32 @@ pub fn app_fluid(v: &str) -> Option<&'static str> {
     (at(lo)? <= at(hi)?).then(|| fluid_of(hi))
 }
 
+/// What the panel program says has an effect on its panel (specs/026-device-capabilities FR-016;
+/// GlassineOS/epd writes it): `key=values` per key of an app's line, `@key=DEFAULT` per global.
+/// None: it says nothing, everything does.
+#[derive(Clone, Debug, Default)]
+pub struct Caps(Option<HashMap<String, String>>);
+
+impl Caps {
+    pub fn parse(text: &str) -> Caps {
+        let m: HashMap<String, String> = text.lines().filter_map(|l| l.split_once('=')).map(|(k, v)| (k.into(), v.into())).collect();
+        Caps((!m.is_empty()).then_some(m))
+    }
+    pub fn load() -> Caps { Caps::parse(&read(std::env::var("GLASSINE_EPD_CAPS").unwrap_or("/run/glassine-epdd-desktop.caps".into()))) }
+    pub fn known(&self) -> bool { self.0.is_some() }
+    /// a global of eink.conf, without its "@"; a file that names none is an older program's
+    pub fn global(&self, key: &str) -> bool { self.0.as_ref().is_none_or(|m| m.contains_key(&format!("@{key}")) || !m.keys().any(|k| k.starts_with('@'))) }
+    /// what holds without a line
+    fn default_of(&self, key: &str) -> Option<String> { self.0.as_ref()?.get(&format!("@{key}")).cloned() }
+    /// a key of an app's line
+    pub fn app(&self, key: &str) -> bool { self.0.as_ref().is_none_or(|m| m.get(key).is_none_or(|v| !v.is_empty())) }
+    /// apps' pages can be counted to a flash (only said, never assumed: nothing new without the file)
+    pub fn page_count(&self) -> bool { self.0.as_ref().and_then(|m| m.get("pages")).is_some_and(|v| v.split(',').any(|v| v == "N")) }
+}
+
 #[derive(Clone, Debug)]
 pub struct Eink {
+    pub caps: Caps,
     /// how motion is painted: fluid, balanced, clear, calm
     pub fluid: &'static str,
     /// "off", or the pattern
@@ -63,7 +88,7 @@ pub struct Eink {
 impl Default for Eink {
     fn default() -> Eink {
         Eink {
-            fluid: "fluid", dither: "blue".into(), pattern: "blue".into(), reuse: false, idle: 250, debounce: 150, debounce_osk: false, soft: true, payback: true,
+            caps: Caps::default(), fluid: "fluid", dither: "blue".into(), pattern: "blue".into(), reuse: false, idle: 250, debounce: 150, debounce_osk: false, soft: true, payback: true,
             hammer: true, grey: "luminance", pointer: true, boost: false, ahead: "predict".into(), gpu_panel: false, gpu_desk: false, fallback: String::new(),
             armed: None, closes: Vec::new(),
         }
@@ -74,17 +99,23 @@ impl Eink {
     pub fn sample() -> Eink {
         // (the tests: GLASSINE_DEMO_DOTS=PATTERN)
         let dots = std::env::var("GLASSINE_DEMO_DOTS").ok().filter(|d| !d.is_empty()).unwrap_or("blue".into());
-        Eink { idle: 800, dither: dots.clone(), pattern: dots, gpu_panel: true, gpu_desk: true, fallback: "19:42".into(), ..Eink::default() }
+        // (the tests: GLASSINE_EPD_CAPS=FILE, a panel that says what it has)
+        let caps = if std::env::var_os("GLASSINE_EPD_CAPS").is_some() { Caps::load() } else { Caps::default() };
+        Eink { caps, idle: 800, dither: dots.clone(), pattern: dots, gpu_panel: true, gpu_desk: true, fallback: "19:42".into(), ..Eink::default() }
     }
 
     pub fn read(&mut self) {
-        let get = |k: &str, or: &str| CONF.get(k).unwrap_or(or.into());
-        let one = |k: &str, of: &[&str]| CONF.get(k).filter(|v| of.contains(&v.as_str())).unwrap_or(of[0].into());
+        self.caps = Caps::load();
+        let caps = self.caps.clone();
+        let line = |k: &str| CONF.get(k).or_else(|| caps.default_of(k));
+        let get = |k: &str, or: &str| line(k).unwrap_or(or.into());
+        let one = |k: &str, of: &[&str]| line(k).filter(|v| of.contains(&v.as_str())).unwrap_or(of[0].into());
+        let int = |k: &str, or: i32| CONF.int(k, caps.default_of(k).and_then(|v| v.parse().ok()).unwrap_or(or));
         self.pattern = one("dither_pattern", &["blue", "bayer", "dizzy"]);
         self.dither = if get("dither", "on") == "off" { "off".into() } else { self.pattern.clone() };
         self.fluid = fluid_of(&get("mmax", "a2_2"));
         (self.reuse, self.boost, self.debounce_osk) = (get("dizzy_reuse", "") == "on", get("boost_run", "") == "on", get("debounce_osk", "") == "1");
-        (self.idle, self.debounce) = (CONF.int("idle_ms", 250), CONF.int("debounce_ms", 150));
+        (self.idle, self.debounce) = (int("idle_ms", 250), int("debounce_ms", 150));
         (self.soft, self.payback, self.pointer) = (get("settle", "") != "gc16", get("payback", "") != "off", get("pointer", "") != "off");
         self.hammer = !matches!(get("hammer_top", "2").as_str(), "0" | "");
         self.grey = if get("grey", "") == "luma" { "luma" } else { "luminance" };
@@ -192,6 +223,16 @@ mod tests {
             assert_eq!((fluid_of(paint(f)), app_fluid(&app_paint(f))), (f, Some(f)));
         }
         assert_eq!((app_fluid("a2"), app_fluid("a2_2-gc16"), app_fluid("x"), fluid_of("x")), (Some("clear"), None, None, "fluid"));
+    }
+
+    #[test]
+    fn a_panel_says_what_it_has() {
+        let none = Caps::parse("");
+        assert!(!none.known() && none.global("mmax") && none.app("paint") && !none.page_count());
+        let old = Caps::parse("backend=x\npages=on,off,N\npaint=\n");
+        assert!(old.global("mmax") && !old.app("paint") && old.app("dither") && old.page_count());
+        let c = Caps::parse("backend=x\n@dither=on\n@debounce_ms=0\n");
+        assert!(c.global("dither") && !c.global("mmax") && c.default_of("debounce_ms").as_deref() == Some("0"));
     }
 
     #[test]

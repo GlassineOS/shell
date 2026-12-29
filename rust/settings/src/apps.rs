@@ -49,6 +49,8 @@ pub struct App {
     pub fluid: Option<&'static str>,
     /// what counts as motion: normal, pages, moving
     pub content: &'static str,
+    /// pages=N: a full flash every Nth page; None: the panel program's own count
+    pub flash: Option<u32>,
     pub dither: Option<String>,
     /// off, auto, always
     pub freeze: String,
@@ -64,7 +66,7 @@ impl App {
     fn new(id: &str, name: &str, icon: &str) -> App {
         App {
             id: id.into(), name: name.into(), icon: icon.into(), line: id.to_lowercase(), ident: id.to_lowercase(), proc: id.to_lowercase(), flatpak: "", desk: true,
-            fav: false, fluid: None, content: "normal", dither: None, freeze: "auto".into(), render: "gpu".into(), immersive: false, removed: false,
+            fav: false, fluid: None, content: "normal", flash: None, dither: None, freeze: "auto".into(), render: "gpu".into(), immersive: false, removed: false,
         }
     }
 
@@ -123,13 +125,15 @@ fn app_of(id: &str, dir: &str, text: &str) -> Option<App> {
         return Some(a);
     }
     let prog = get("Exec").split_whitespace().find(|t| *t != "env" && !t.contains('=')).map_or("", |t| t.rsplit('/').next().unwrap_or(t));
-    // KOReader's window belongs to its script's interpreter
+    // KOReader's window belongs to its script's interpreter, and so does its line
     let runs = if prog == "koreader" { "luajit" } else { prog };
     let class = get("StartupWMClass").to_lowercase();
     a.ident = [class.as_str(), &id.to_lowercase(), &prog.to_lowercase(), runs].iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" ");
     a.proc = runs.chars().take(15).collect();
     if !class.is_empty() {
         a.line = class;
+    } else if runs != prog {
+        a.line = runs.into();
     }
     Some(a)
 }
@@ -241,6 +245,7 @@ impl Apps {
             let mut a = App::new(name, name, icon);
             a.fluid = match name { "KOReader" => Some("calm"), "Terminal" => Some("balanced"), "Stellarium" => Some("clear"), _ => None };
             a.content = match name { "KOReader" => "pages", "OpenMW" => "moving", _ => "normal" };
+            a.flash = (name == "KOReader").then_some(30);
             a.dither = match name { "KOReader" => Some("bayer".into()), "Stellarium" => Some("dizzy".into()), _ => None };
             a.freeze = match name { "Terminal" => "off", "Stellarium" | "Chess" => "always", _ => "auto" }.into();
             a.render = match name { "Software" => "short", "Marble" => "cpu", "Stellarium" => "l3", _ => "gpu" }.into();
@@ -286,6 +291,7 @@ impl Apps {
             let get = |k: &str| lines_of.iter().rfind(|l| l.0 == a.line).and_then(|l| l.1.iter().rfind(|v| v.0 == k)).map(|v| v.1.as_str());
             a.fluid = get("paint").and_then(app_fluid);
             a.content = if get("motion") == Some("always") { "moving" } else if !matches!(get("pages"), None | Some("off" | "0")) { "pages" } else { "normal" };
+            a.flash = get("pages").and_then(|n| n.parse().ok()).filter(|n| *n > 0);
             a.dither = get("dither").filter(|d| ["blue", "bayer", "dizzy", "off"].contains(d)).map(String::from);
             a.freeze = if ruled("nofreeze", &a.proc) { "off" } else if ruled("freeze", &a.proc) { "always" } else { "auto" }.into();
             a.render = render.get(&a.id).filter(|r| ["short", "l3", "cpu"].contains(&r.as_str())).cloned().unwrap_or("gpu".into());
@@ -306,6 +312,11 @@ impl Apps {
         self.all.iter().filter(|a| a.desk).find(is).map(|a| a.name.clone())
             .unwrap_or_else(|| class.chars().take(1).flat_map(char::to_uppercase).chain(class.chars().skip(1)).collect())
     }
+}
+
+/// a Content as the words of an app's line: motion=, pages= (a page count of its own stays)
+fn content_words(content: &str, flash: Option<u32>) -> [Option<String>; 2] {
+    [(content == "moving").then(|| "always".into()), (content == "pages").then(|| flash.map_or("on".into(), |n| n.to_string()))]
 }
 
 /// how many apps have an update, from the job's list
@@ -372,8 +383,11 @@ impl Backend {
     }
 
     pub fn set_app_content(&mut self, id: &str, v: &'static str) {
-        self.app_words(id, &[("motion", (v == "moving").then_some("always")), ("pages", (v == "pages").then_some("on"))], |a| a.content = v);
+        let [motion, pages] = content_words(v, self.apps.get(id).and_then(|a| a.flash));
+        self.app_words(id, &[("motion", motion.as_deref()), ("pages", pages.as_deref())], |a| a.content = v);
     }
+
+    pub fn set_app_flash(&mut self, id: &str, n: u32) { self.app_words(id, &[("pages", Some(&n.to_string()))], |a| a.flash = Some(n)) }
 
     pub fn set_app_dither(&mut self, id: &str, v: Option<&str>) { self.app_words(id, &[("dither", v)], |a| a.dither = v.map(String::from)) }
 
@@ -434,7 +448,7 @@ impl Backend {
     pub fn reset_app(&mut self, id: &str) {
         let Some(a) = self.apps.get(id).cloned() else { return };
         self.app_words(id, &[("paint", None), ("curve", None), ("motion", None), ("pages", None), ("dither", None)], |a| {
-            (a.fluid, a.content, a.dither) = (None, "normal", None);
+            (a.fluid, a.content, a.flash, a.dither) = (None, "normal", None, None);
         });
         if a.freeze != "auto" {
             self.set_app_freeze(id, "auto");
@@ -476,7 +490,7 @@ mod tests {
         let list = format!("{}/../../rootfs/usr/share/glassine/grid-hidden", env!("CARGO_MANIFEST_DIR"));
         assert_eq!(hidden(&[list, "/nowhere".into()]), ["foot-server", "footclient", "blueman-manager", "blueman-adapters"]);
         let a = app_of("koreader", "/usr/share/applications", "[Desktop Entry]\nType=Application\nName=KOReader\nName[de]=Leser\nExec=env A=1 /usr/bin/koreader %U\nCategories=Office;Viewer;\n[Desktop Action x]\nName=No").unwrap();
-        assert_eq!((a.name.as_str(), a.proc.as_str(), a.line.as_str(), a.icon.as_str()), ("KOReader", "luajit", "koreader", "menu_book"));
+        assert_eq!((a.name.as_str(), a.proc.as_str(), a.line.as_str(), a.icon.as_str()), ("KOReader", "luajit", "luajit", "menu_book"));
         assert_eq!(a.ident, "koreader koreader luajit");
         assert!(app_of("x", "/usr/share/applications", "[Desktop Entry]\nType=Application\nName=X\nNoDisplay=true\n").is_none());
         let f = app_of("org.a.B", "/var/lib/flatpak/exports/share/applications", "[Desktop Entry]\nType=Application\nName=B\nExec=/usr/bin/flatpak run org.a.B\nStartupWMClass=Bee").unwrap();
@@ -507,6 +521,14 @@ mod tests {
         let t = with_mode(&t, "org.koreader.KOReader", false).unwrap();
         assert_eq!(t, "# kept\norg.other.App immersive\n");
         assert_eq!(with_mode(&t, "org.other.App", false), None, "nothing is left");
+    }
+
+    #[test]
+    fn a_page_count_stays() {
+        assert_eq!(content_words("pages", Some(30)), [None, Some("30".into())]);
+        assert_eq!(content_words("pages", None), [None, Some("on".into())]);
+        assert_eq!(content_words("moving", Some(30)), [Some("always".into()), None]);
+        assert_eq!(content_words("normal", Some(30)), [None, None]);
     }
 
     #[test]
