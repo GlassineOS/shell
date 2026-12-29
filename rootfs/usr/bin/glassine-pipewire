@@ -16,6 +16,16 @@
 # So: read the saved value before WirePlumber starts, start PipeWire, play a
 # few ms of silence into the speaker when it appears, then set the value
 # again (WirePlumber saves it). No saved value: 40 %.
+
+# Without sound (an e-book reader) the daemons never start: WirePlumber and PipeWire took
+# 6 % of an i.MX6SL at rest. Sound that comes late (a driver module) still gets them.
+ASOUND=${GLASSINE_ASOUND:-/proc/asound}
+i=0
+until [ -e "$ASOUND" ]; do
+    if [ $i -lt 40 ]; then sleep 0.5; else sleep 10; fi
+    i=$((i + 1))
+done
+
 S=${XDG_STATE_HOME:-$HOME/.local/state}/wireplumber/stream-properties
 SINK=alsa_output.platform-sound.playback.0.0
 DEFAULT=0.40
