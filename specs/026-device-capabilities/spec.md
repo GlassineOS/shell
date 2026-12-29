@@ -43,6 +43,19 @@ and a system without Flatpak or Android apps, **When** the person opens Settings
 there are no pages for Bluetooth, Sound, Pen and E-ink, the Apps page doesn't speak of
 Flatpak or Android, and an app's page has no choices for the panel daemon or a graphics chip.
 
+### Scenario 6 – A panel with its own controller (Priority: P1)
+
+**Given** a reader whose panel's controller plays the waveforms itself, **When** the person
+opens the E-ink page or an app's e-ink section, **Then** every control there changes
+something: no Fluidity, anti-ghosting, rail hammer or graphics chip, and no text promises
+what only another panel does.
+
+### Scenario 7 – The reading app's page flash (Priority: P1)
+
+**Given** such a reader, **When** the person opens the reading app's page, **Then** the E-ink
+row says how its pages are shown and after how many a full flash comes, and inside it they
+can change that number.
+
 ## Requirements
 
 - **FR-001**: The light is found by what the kernel offers, in this order: a warm and a
@@ -67,8 +80,8 @@ Flatpak or Android, and an app's page has no choices for the panel daemon or a g
   pen. An app's own e-ink choices follow the E-ink page.
 - **FR-010**: Settings speaks of Flatpak and Android apps only where the system can run them.
   The first-run setup offers no pack that needs Flatpak without it.
-- **FR-011**: The choice of graphics chip or processor is shown unless the kernel draws the
-  panel and offers no graphics chip.
+- **FR-011**: The choice of graphics chip or processor is shown unless there is no graphics
+  chip and either the kernel draws the panel or the panel program writes FR-016's file.
 - **FR-012**: What only serves sound (PipeWire and its helpers) or a pen (finding the ink
   areas of apps) starts once the device has sound or Bluetooth, or a pen. On a reader with
   512 MB the two took about 60 MB. A device without sound has no PipeWire for screen
@@ -80,12 +93,27 @@ Flatpak or Android, and an app's page has no choices for the panel daemon or a g
   touchscreen or touchpad tells that many apart. One that doesn't say is no limit.
 - **FR-015**: What is about the pen (the ink's page under Appearance) follows FR-009's pen.
 
+- **FR-016**: The panel program may say in `/run/glassine-epdd-desktop.caps` which settings have
+  an effect on its panel (GlassineOS/epd, "Per-app settings"). Without the file, Settings is
+  as before. With it, the E-ink page and an app's e-ink section show a control only where
+  the file lists its setting, and a heading with nothing under it goes. A file that lists no
+  whole-panel setting (an older program) leaves those of the E-ink page as before.
+- **FR-017**: A switch or choice without a line in `eink.conf` shows what the file says holds
+  then. No text there claims a measurement, a graphics chip or a way of painting that the
+  panel at hand hasn't got.
+- **FR-018**: Where the file lists a page count (`pages=N`), an app whose Content is Pages
+  has a choice of the pages between two full flashes. The number stays when Content is set
+  to Pages again. The folded E-ink row says the content and the count.
+
 ## Success criteria
 
 - **SC-001**: The shell's test draws both cards on a screen of the small reader's size with
   one light and nothing else: every control is on the screen, and the light's file holds
   what the slider says.
 - **SC-002**: The same test with every capability finds the controls it found before.
+- **SC-003**: With the file of a panel with its own controller, Settings' test finds on the
+  E-ink page and an app's page only the controls of FR-016, and a chosen page count stays
+  and goes on the app's line.
 
 ## Out of scope
 

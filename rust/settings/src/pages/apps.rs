@@ -57,49 +57,89 @@ fn steps(o: &[i32]) -> Vec<(i32, String)> { o.iter().map(|&v| (v, if v == 0 { tr
 
 pub fn eink(ui: &Ui, b: &mut Blocks) -> String {
     let (e, apps) = (&ui.be.eink, &ui.be.apps.all);
-    add!(b, Head::new(tr!("Motion"), tr!("Scrolling, video, games")), Segments::new(tr!("Fluidity"), fluid_sub(e.fluid), words(FLUID), e.fluid, |ui, v| ui.be.set_fluid(v)),
-        Head::new(tr!("Dithering"), tr!("For images and video")), Dither::new(tr!("Pattern"), dither_sub(&e.dither), own(DITHER), e.dither.clone(), |ui, v| ui.be.set_dither(&v)));
+    // (only what has an effect on this panel, specs/026-device-capabilities FR-016)
+    let (has, says, gpu) = (|k: &str| e.caps.global(k), e.caps.known(), crate::device::device().gpu);
+    if has("mmax") {
+        add!(b, Head::new(tr!("Motion"), tr!("Scrolling, video, games")), Segments::new(tr!("Fluidity"), fluid_sub(e.fluid), words(FLUID), e.fluid, |ui, v| ui.be.set_fluid(v)));
+    }
+    if has("dither") {
+        add!(b, Head::new(tr!("Dithering"), tr!("For images and video")), Dither::new(tr!("Pattern"), dither_sub(&e.dither), own(DITHER), e.dither.clone(), |ui, v| ui.be.set_dither(&v)));
+    }
     let on = e.reuse;
-    if e.dither == "dizzy" || apps.iter().any(|a| a.dither.as_deref() == Some("dizzy")) {
+    if has("dizzy_reuse") && (e.dither == "dizzy" || apps.iter().any(|a| a.dither.as_deref() == Some("dizzy"))) {
         add!(b, Toggle::new(tr!("Dots follow scrolling"), tr!("Dizzy: moved content keeps its dots instead of new ones (experimental)"), on, move |ui| ui.be.set_reuse(!on)));
     }
     let (osk, soft, payback, hammer) = (e.debounce_osk, e.soft, e.payback, e.hammer);
-    let ghosting = if payback { tr!("Anti-ghosting on") } else { tr!("Anti-ghosting off") };
-    add!(b, Head { summary: format!("{} · {ghosting}", tr!("After {time} idle", time = ms(e.idle))), ..Head::new(trc!("panel", "Refresh"), "") },
-        Stepper::new(tr!("Idle before full refresh"), tr!("Clears ghosting after typing stops"), steps(&[150, 250, 400, 600, 800, 1000, 1500, 2000]), e.idle, |ui, v| ui.be.set_idle(v)),
-        Stepper::new(tr!("Wait for animations to settle"), tr!("Paints a short transition once, not its first frame"), steps(&[0, 40, 70, 100, 150]), e.debounce, |ui, v| ui.be.set_debounce(v)));
-    if e.debounce != 0 {
+    let mut summary = tr!("After {time} idle", time = ms(e.idle));
+    if has("payback") {
+        summary = format!("{summary} · {}", if payback { tr!("Anti-ghosting on") } else { tr!("Anti-ghosting off") });
+    }
+    add!(b, Head { summary, ..Head::new(trc!("panel", "Refresh"), "") });
+    if has("idle_ms") {
+        add!(b, Stepper::new(tr!("Idle before full refresh"), tr!("Clears ghosting after typing stops"), steps(&[150, 250, 400, 600, 800, 1000, 1500, 2000]), e.idle, |ui, v| ui.be.set_idle(v)));
+    }
+    if has("debounce_ms") {
+        add!(b, Stepper::new(tr!("Wait for animations to settle"), tr!("Paints a short transition once, not its first frame"), steps(&[0, 40, 70, 100, 150]), e.debounce, |ui, v| ui.be.set_debounce(v)));
+    }
+    if has("debounce_osk") && e.debounce != 0 {
         add!(b, Toggle::new(tr!("Also with the keyboard up"), tr!("Letters you type appear a little later"), osk, move |ui| ui.be.set_debounce_osk(!osk)));
     }
     let (pointer, boost, panel) = (e.pointer, e.boost, e.gpu_panel);
-    add!(b, Toggle::new(tr!("Soft refresh"), tr!("Changes settle into their greys without a black flash; faint traces can stay a little longer"), soft, move |ui| ui.be.set_soft(!soft)),
-        Toggle::new(tr!("Anti-ghosting"), tr!("Predicts and cancels the ghosting fast paints leave"), payback, move |ui| ui.be.set_payback(!payback)),
-        Toggle::new(tr!("Rail hammer"), tr!("Black and white get a little extra drive when they land: less ghosting while scrolling"), hammer, move |ui| ui.be.set_hammer(!hammer)),
-        Head::new(tr!("Advanced"), ""),
-        Segments::new(tr!("Colours to grey"), if e.grey == "luma" { tr!("The old formula: strong colours turn dark") } else { tr!("Colours keep their lightness: green stays light, blue dark") },
-            words(GREY), e.grey, |ui, v| ui.be.set_grey(v)),
-        Toggle::new(tr!("Mouse pointer"), tr!("Shows the pointer of a mouse or touchpad on the panel (the pen and touch hide it)"), pointer, move |ui| ui.be.set_pointer(!pointer)),
-        Toggle::new(tr!("Full CPU speed while scrolling"), tr!("The CPU stays at its top clock while a scroll glides on: a little smoother (24 instead of 22 fps), more power"),
-            boost, move |ui| ui.be.set_boost(!boost)),
-        Segments::new(tr!("Next frame"), match e.ahead.as_str() {
+    if has("settle") {
+        let sub = if says { tr!("Changes settle into four greys without a black flash; switched off, into all sixteen") }
+            else { tr!("Changes settle into their greys without a black flash; faint traces can stay a little longer") };
+        add!(b, Toggle::new(tr!("Soft refresh"), sub, soft, move |ui| ui.be.set_soft(!soft)));
+    }
+    if has("payback") {
+        add!(b, Toggle::new(tr!("Anti-ghosting"), tr!("Predicts and cancels the ghosting fast paints leave"), payback, move |ui| ui.be.set_payback(!payback)));
+    }
+    if has("hammer_top") {
+        add!(b, Toggle::new(tr!("Rail hammer"), tr!("Black and white get a little extra drive when they land: less ghosting while scrolling"), hammer, move |ui| ui.be.set_hammer(!hammer)));
+    }
+    if ["grey", "pointer", "boost_run", "ahead"].iter().any(|k| has(k)) {
+        add!(b, Head::new(tr!("Advanced"), ""));
+    }
+    if has("grey") {
+        add!(b, Segments::new(tr!("Colours to grey"), if e.grey == "luma" { tr!("The old formula: strong colours turn dark") } else { tr!("Colours keep their lightness: green stays light, blue dark") },
+            words(GREY), e.grey, |ui, v| ui.be.set_grey(v)));
+    }
+    if has("pointer") {
+        add!(b, Toggle::new(tr!("Mouse pointer"), tr!("Shows the pointer of a mouse or touchpad on the panel (the pen and touch hide it)"), pointer, move |ui| ui.be.set_pointer(!pointer)));
+    }
+    if has("boost_run") {
+        // (the frame rates are one panel's)
+        let sub = if says { tr!("The CPU stays at its top clock while a scroll glides on: a little smoother, more power") }
+            else { tr!("The CPU stays at its top clock while a scroll glides on: a little smoother (24 instead of 22 fps), more power") };
+        add!(b, Toggle::new(tr!("Full CPU speed while scrolling"), sub, boost, move |ui| ui.be.set_boost(!boost)));
+    }
+    if has("ahead") {
+        add!(b, Segments::new(tr!("Next frame"), match e.ahead.as_str() {
             "run" => tr!("Sway draws the next frame as soon as one arrives"),
-            "off" => tr!("Sway draws after the panel took its frame. Less GPU contention"),
+            "off" if gpu => tr!("Sway draws after the panel took its frame. Less GPU contention"),
+            "off" => tr!("Sway draws after the panel took its frame"),
             _ => tr!("Sway draws so its frame lands just before the panel needs it"),
-        }, words(AHEAD), known(AHEAD, &e.ahead), |ui, v| ui.be.set_ahead(v)),
-        Head::new(tr!("Rendering"), ""),
-        Toggle::new(tr!("Panel on the GPU"), tr!("Graphics chip draws the panel; less CPU"), panel, move |ui| ui.be.set_gpu_panel(!panel)));
-    let (armed, fell) = (e.armed(), !e.fallback.is_empty() && e.gpu_desk);
-    let sub = if armed {
-        let open: Vec<String> = e.closes.iter().map(|a| ui.be.apps.name(a)).collect();
-        if open.is_empty() { tr!("Tap again to restart. No apps open").into() } else { tr!("Tap again to restart. Closes {apps}", apps = open.join(", ")) }
-    } else if fell {
-        tr!("On the CPU since a GPU crash at {time}. Back on the GPU after a reboot", time = e.fallback)
-    } else {
-        tr!("Apps use the graphics chip. Restarts the desktop").into()
-    };
-    let n = apps.iter().filter(|a| a.render != "gpu").count();
-    add!(b, Toggle { armed, sub_ink: !armed && fell, ..Toggle::new(tr!("Desktop on the GPU"), sub, e.gpu_desk, |ui| ui.be.tap_gpu_desk()) },
-        Item::new(tr!("Apps' drawing"), if n > 0 { trn!(n, "{n} app not on the plain GPU", "{n} apps not on the plain GPU") } else { tr!("All on the GPU").into() }).goes("render-apps"));
+        }, words(AHEAD), known(AHEAD, &e.ahead), |ui, v| ui.be.set_ahead(v)));
+    }
+    if has("gpu") || gpu {
+        add!(b, Head::new(tr!("Rendering"), ""));
+    }
+    if has("gpu") {
+        add!(b, Toggle::new(tr!("Panel on the GPU"), tr!("Graphics chip draws the panel; less CPU"), panel, move |ui| ui.be.set_gpu_panel(!panel)));
+    }
+    if gpu {
+        let (armed, fell) = (e.armed(), !e.fallback.is_empty() && e.gpu_desk);
+        let sub = if armed {
+            let open: Vec<String> = e.closes.iter().map(|a| ui.be.apps.name(a)).collect();
+            if open.is_empty() { tr!("Tap again to restart. No apps open").into() } else { tr!("Tap again to restart. Closes {apps}", apps = open.join(", ")) }
+        } else if fell {
+            tr!("On the CPU since a GPU crash at {time}. Back on the GPU after a reboot", time = e.fallback)
+        } else {
+            tr!("Apps use the graphics chip. Restarts the desktop").into()
+        };
+        let n = apps.iter().filter(|a| a.render != "gpu").count();
+        add!(b, Toggle { armed, sub_ink: !armed && fell, ..Toggle::new(tr!("Desktop on the GPU"), sub, e.gpu_desk, |ui| ui.be.tap_gpu_desk()) },
+            Item::new(tr!("Apps' drawing"), if n > 0 { trn!(n, "{n} app not on the plain GPU", "{n} apps not on the plain GPU") } else { tr!("All on the GPU").into() }).goes("render-apps"));
+    }
     tr!("E-ink").into()
 }
 
@@ -201,45 +241,86 @@ fn own_switch(ui: &Ui, a: &App, label: &str, default: &str, key: &'static str, d
     }))
 }
 
-/// an app's own choices for the panel daemon
+/// an app's own choices for the panel daemon: those that have an effect on this panel
 fn app_eink(ui: &Ui, b: &mut Blocks, a: &App) {
     let id = || a.id.clone();
+    let caps = &ui.be.eink.caps;
+    let (fluidity, dithering, moving, pages) = (caps.app("paint"), caps.app("dither"), caps.app("motion"), caps.app("pages"));
+    if !(fluidity || dithering || moving || pages) {
+        return;
+    }
     let (gd, gf) = (ui.be.eink.dither.clone(), ui.be.eink.fluid);
     let (default, dither, gname) = (name(FLUID, gf), a.dither.as_deref(), name(DITHER, &gd));
     let own_fluid = a.fluid.map_or(tr!("Own fluidity off").into(), |f| tr!("Own fluidity on · {value}", value = tr(name(FLUID, f))));
     let own_dither = dither.map_or(tr!("Own dithering off").into(), |d| tr!("Own dithering on · {value}", value = tr(name(DITHER, d))));
-    add!(b, Head { as_row: format!("{own_fluid} · {own_dither}"), ..Head::new(tr!("E-ink"), "") });
-    // on starts as a copy of the default
-    let (i, on) = (id(), a.fluid.is_some());
-    add!(b, Toggle::new(tr!("Own fluidity"), follows(on, tr(default)), on, move |ui| ui.be.set_app_fluid(&i, (!on).then_some(gf))));
-    if let Some(f) = a.fluid {
-        let i = id();
-        add!(b, Segments::new(tr!("Fluidity"), fluid_sub(f), words(FLUID), f, move |ui, v| ui.be.set_app_fluid(&i, Some(v))));
+    // (the pages between two flashes: the panel program's own count is 6)
+    let flash = a.flash.unwrap_or(6);
+    let count = |n: u32| trn!(n as usize, "Every {n} page", "Every {n} pages");
+    let counted = a.content == "pages" && caps.page_count();
+    let mut row = Vec::new();
+    if fluidity {
+        row.push(own_fluid);
+    } else if moving || pages {
+        row.push(tr(name(CONTENT, a.content)).to_string());
+        if counted {
+            row.push(format!("{}: {}", tr!("Full flash"), count(flash)));
+        }
     }
-    // (where the default is off, a copy of it would change nothing)
-    let (i, on) = (id(), dither.is_some());
-    add!(b, Toggle::new(tr!("Own dithering"), follows(on, tr(gname)), on, move |ui| {
-        let d = if gd == "off" { "blue" } else { gd.as_str() };
-        ui.be.set_app_dither(&i, (!on).then_some(d));
-    }));
-    if let Some(d) = dither {
-        let i = id();
-        add!(b, Dither::new(tr!("Pattern"), dither_sub(d), own(DITHER), d.into(), move |ui, v| ui.be.set_app_dither(&i, Some(&v))));
+    if dithering {
+        row.push(own_dither);
+    }
+    add!(b, Head { as_row: row.join(" · "), ..Head::new(tr!("E-ink"), "") });
+    if fluidity {
+        // on starts as a copy of the default
+        let (i, on) = (id(), a.fluid.is_some());
+        add!(b, Toggle::new(tr!("Own fluidity"), follows(on, tr(default)), on, move |ui| ui.be.set_app_fluid(&i, (!on).then_some(gf))));
+        if let Some(f) = a.fluid {
+            let i = id();
+            add!(b, Segments::new(tr!("Fluidity"), fluid_sub(f), words(FLUID), f, move |ui, v| ui.be.set_app_fluid(&i, Some(v))));
+        }
+    }
+    if dithering {
+        // (where the default is off, a copy of it would change nothing)
+        let (i, on) = (id(), dither.is_some());
+        add!(b, Toggle::new(tr!("Own dithering"), follows(on, tr(gname)), on, move |ui| {
+            let d = if gd == "off" { "blue" } else { gd.as_str() };
+            ui.be.set_app_dither(&i, (!on).then_some(d));
+        }));
+        if let Some(d) = dither {
+            let i = id();
+            add!(b, Dither::new(tr!("Pattern"), dither_sub(d), own(DITHER), d.into(), move |ui, v| ui.be.set_app_dither(&i, Some(&v))));
+        }
+    }
+    if !(moving || pages) {
+        return;
     }
     let i = id();
-    let calm = a.fluid.unwrap_or(gf) == "calm" && a.content == "moving";
+    let opts: Vec<(&str, &str)> = CONTENT.iter().copied().filter(|o| (o.0 != "pages" || pages) && (o.0 != "moving" || moving)).collect();
     add!(b, Segments::new(tr!("Content"), match a.content {
-        "pages" => tr!("For readers. A new page is not motion: one full-quality refresh, a full flash every 6th page. Only real scrolling uses Fluidity"),
+        "pages" if fluidity => tr!("For readers. A new page is not motion: one full-quality refresh, a full flash every 6th page. Only real scrolling uses Fluidity"),
+        "pages" => tr!("For readers. A new page shows in black and white at once; its greys follow once you stop turning"),
         "moving" => tr!("For games and video. Every change is motion, even slow ones with no finger down. Sharpens once the app pauses"),
-        _ => tr!("What counts as motion: scrolling, dragging and fast changes. Everything else gets one full-quality refresh"),
-    }, words(CONTENT), a.content, move |ui, v| ui.be.set_app_content(&i, v)),
-        Note({
+        _ if fluidity => tr!("What counts as motion: scrolling, dragging and fast changes. Everything else gets one full-quality refresh"),
+        _ => tr!("Scrolling, dragging and fast changes count as motion and show in black and white at once. The rest settles into greys"),
+    }, words(&opts), a.content, move |ui, v| ui.be.set_app_content(&i, v)));
+    if counted {
+        let (i, mut of) = (id(), vec![6, 10, 20, 30, 50]);
+        if !of.contains(&flash) {
+            of.push(flash);
+            of.sort();
+        }
+        add!(b, Stepper::new(tr!("Full flash"), tr!("Clears what page turns leave behind"), of.into_iter().map(|n| (n, count(n))).collect(), flash,
+            move |ui, v| ui.be.set_app_flash(&i, v)));
+    }
+    if fluidity {
+        add!(b, Note({
             let mut note = tr!("Fluidity says how motion is drawn. Content says what counts as motion.").to_string();
-            if calm {
+            if a.fluid.unwrap_or(gf) == "calm" && a.content == "moving" {
                 note = note + " " + tr!("With Calm, motion is drawn in full quality anyway, so Moving changes little.");
             }
             note
         }));
+    }
 }
 
 pub fn app(ui: &mut Ui, b: &mut Blocks) -> String {

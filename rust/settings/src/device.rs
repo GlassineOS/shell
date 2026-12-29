@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! What the device has, by what the kernel offers (specs/026-device-capabilities; the quick settings
 //! ask the same): a topic it has nothing for gets no tab.
+use crate::eink::Caps;
 use crate::sys::{exists, read};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -107,12 +108,13 @@ fn fingers(sys: &Path, dev: &Path) -> usize {
 fn program(name: &str) -> bool { std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| exists(d.join(name)))) }
 
 impl Device {
-    fn find(sys: &Path, display_conf: &str) -> Device {
+    /// `caps`: the panel program says what it has (a panel with its own controller, eink.rs)
+    fn find(sys: &Path, display_conf: &str, caps: bool) -> Device {
         let radio = |n: &String| { let n = read(sys.join("class/rfkill").join(n).join("name")); n == "bt_power" || n.starts_with("hci") };
         let bluetooth = names(sys.join("class/rfkill")).iter().any(radio);
         let says = |k: &str| display_conf.lines().any(|l| l.trim() == k);
         let drm = says("kind=drm");
-        let gpu = !says("panel=kernel") || names(sys.join("class/drm")).iter().any(|n| n.starts_with("renderD"));
+        let gpu = !(says("panel=kernel") || caps) || names(sys.join("class/drm")).iter().any(|n| n.starts_with("renderD"));
         Device { turns: accelerometer(sys), fingers: fingers(sys, Path::new("/dev/input")), gpu, lamp: lamp(sys), bluetooth, sound: bluetooth || names(sys.join("class/sound")).iter().any(|n| n.starts_with("card")), panel: !drm && !says("panel=kernel"), selflit: drm, pen: pen(sys), flatpak: program("flatpak"), android: program("waydroid") }
     }
 
@@ -134,11 +136,11 @@ static DEVICE: OnceLock<Device> = OnceLock::new();
 pub fn sysfs() -> PathBuf { std::env::var("GLASSINE_SYSFS").ok().filter(|d| !d.is_empty()).unwrap_or("/sys".into()).into() }
 fn display_conf() -> String { read(std::env::var("GLASSINE_DISPLAY_CONF").unwrap_or("/etc/glassine/display.conf".into())) }
 
-pub fn device() -> &'static Device { DEVICE.get_or_init(|| Device::find(&sysfs(), &display_conf())) }
+pub fn device() -> &'static Device { DEVICE.get_or_init(|| Device::find(&sysfs(), &display_conf(), Caps::load().known())) }
 
 /// the sample's device has everything
 pub fn sample() {
-    DEVICE.get_or_init(|| Device { lamp: Lamp::BrCt("".into(), "".into()), bluetooth: true, sound: true, pen: true, gpu: true, flatpak: true, android: true, selflit: false, turns: true, fingers: usize::MAX, ..Device::find(Path::new("/nonexistent"), &display_conf()) });
+    DEVICE.get_or_init(|| Device { lamp: Lamp::BrCt("".into(), "".into()), bluetooth: true, sound: true, pen: true, gpu: std::env::var_os("GLASSINE_EPD_CAPS").is_none(), flatpak: true, android: true, selflit: false, turns: true, fingers: usize::MAX, ..Device::find(Path::new("/nonexistent"), &display_conf(), false) });
 }
 
 #[cfg(test)]
@@ -153,7 +155,7 @@ mod tests {
             std::fs::create_dir_all(p.parent().unwrap()).unwrap();
             std::fs::write(p, v).unwrap();
         };
-        let look = |conf| Device::find(&d, conf);
+        let look = |conf| Device::find(&d, conf, false);
         assert_eq!(look("").lamp, Lamp::None);
         for (n, kind) in [("a", "raw"), ("c", "platform"), ("b", "platform")] {
             put(&format!("class/backlight/{n}/type"), kind);
@@ -166,7 +168,7 @@ mod tests {
         assert!(!l.lamp.warm() && !l.selflit);
         // the kernel draws its e-ink panel; a touchscreen (BTN_TOUCH alone) is no pen
         assert!(!look("kind=epd\npanel=kernel\n").has("eink") && !look("kind=epd\npanel=kernel\n").selflit);
-        assert!(look("").gpu && !look("panel=kernel\n").gpu);
+        assert!(look("").gpu && !look("panel=kernel\n").gpu && !Device::find(&d, "kind=epd\n", true).gpu);
         let words = |bit: usize| {
             let (n, r) = (bit / usize::BITS as usize, bit % usize::BITS as usize);
             format!("{:x}{}\n", 1u64 << r, " 0".repeat(n))

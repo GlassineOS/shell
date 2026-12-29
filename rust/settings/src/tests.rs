@@ -129,6 +129,38 @@ fn the_sticker_covers_nothing() {
     assert!(tabs().windows(2).all(|t| ornament(t[0].0) != ornament(t[1].0)));
 }
 
+/// specs/026-device-capabilities FR-016 to FR-018: what a panel with its own controller says it has
+#[test]
+fn a_panel_with_its_own_controller() {
+    // (as GlassineOS/epd's caps_write has it)
+    let caps = "backend=mxc-epdc\npages=on,off,N\nmotion=always\ndither=blue,bayer,dizzy\npaint=\ncurve=\n\
+                @dither=on\n@dither_pattern=blue\n@dizzy_reuse=off\n@idle_ms=250\n@debounce_ms=0\n@debounce_osk=0\n\
+                @settle=melt\n@grey=luminance\n@pointer=on\n@ahead=predict\n";
+    let engine = ["Fluidity", "Anti-ghosting", "Rail hammer", "Panel on the GPU", "Full CPU speed while scrolling"];
+    let mut f = Finger::at("eink");
+    assert!(engine.iter().all(|s| f.sees(s)), "no file: everything");
+    f.ui.be.eink.caps = crate::eink::Caps::parse(caps);
+    for s in engine {
+        assert!(!f.sees(s), "{s}");
+    }
+    assert!(f.sees("Pattern") && f.sees("Soft refresh") && f.sees("four greys") && f.sees("Colours to grey"));
+
+    f.ui.app = "KOReader".into();
+    f.ui.go("app");
+    assert!(f.sees("Full flash: Every 30 pages") && !f.sees("Own fluidity"));
+    f.does("E-ink");
+    assert!(f.sees("Own dithering") && f.sees("Full flash") && !f.sees("Own fluidity") && !f.sees("Fluidity"));
+    f.ui.be.set_app_flash("KOReader", 10);
+    assert!(f.sees("Every 10 pages"));
+    f.does("Normal");
+    assert!(!f.sees("Full flash"));
+    f.does("Pages");
+    assert!(f.sees("Every 10 pages"));
+    // without the file the section is the panel daemon's of before: no choice of a count
+    f.ui.be.eink.caps = Default::default();
+    assert!(f.sees("Own fluidity") && !f.sees("Full flash:") && !f.sees("Clears what page turns leave behind"));
+}
+
 #[test]
 fn a_font_of_ones_own() {
     let mut f = Finger::at("appearance");
