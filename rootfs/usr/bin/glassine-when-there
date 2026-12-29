@@ -1,17 +1,23 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
-# glassine-when-there sound|pen — returns once the device has it (spec 026, FR-012).
+# glassine-when-there sound|pen|bluetooth — returns once the device has it (spec 026, FR-012).
 #
 # The sway config starts what only serves sound or a pen behind this, so an e-book reader
-# without either never runs it. Hardware that comes late or is plugged in is still found.
+# without either never runs it. Hardware that comes late or is plugged in is still found:
+# within seconds after the start, later within a minute (each look wakes the CPU).
+# A device that can never have it says so in /etc/glassine/never-there (words, one per
+# line): exit status 1 at once, nothing is started and nothing waits.
 #   sound  the kernel's sound system is there, or Bluetooth (its headphones need no card)
 #   pen    an input device knows a pen (BTN_TOOL_PEN), as in Settings
+#   bluetooth  the kernel's Bluetooth is there
 #   -1     look once: exit status 1 when it isn't there
 SYS=${GLASSINE_SYS:-/sys} PROC=${GLASSINE_PROC:-/proc}
 once=
 [ "$1" = -1 ] && { once=1; shift; }
 
 sound() { [ -e "$PROC/asound" ] || [ -e "$SYS/class/bluetooth" ]; }
+
+bluetooth() { [ -e "$SYS/class/bluetooth" ]; }
 
 # capabilities/key: words of the kernel's own size, the highest first, without leading
 # zeros. BTN_TOOL_PEN is bit 0x140, the lowest bit of a word at 32 and at 64 bits.
@@ -22,11 +28,12 @@ pen() {
 }
 
 case $1 in
-sound) every=5 ;;
-pen) every=15 ;;
-*) echo "usage: glassine-when-there [-1] sound|pen" >&2; exit 2 ;;
+sound|pen|bluetooth) every=5 ;;
+*) echo "usage: glassine-when-there [-1] sound|pen|bluetooth" >&2; exit 2 ;;
 esac
+! grep -qsx "$1" "${GLASSINE_NEVER:-/etc/glassine/never-there}" || exit 1
 until "$1"; do
 	[ -z "$once" ] || exit 1
 	sleep $every
+	[ $every -ge 60 ] || every=$((every + 5))
 done

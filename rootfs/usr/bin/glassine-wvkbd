@@ -22,6 +22,34 @@ mtime() { echo "$(stat -c %Y "$TF" 2>/dev/null || echo 0).$(stat -c %Y "$LF" 2>/
 # the theme's colours on a colour screen, its greys on e-ink (spec 022)
 form=
 case $(sed -n 's/^kind=//p' "${GLASSINE_DISPLAY_CONF:-/etc/glassine/display.conf}" 2>/dev/null) in drm*) form=-paper ;; esac
+# changed KEYBOARD-PID: returns once the theme or the layers changed or the keyboard is gone.
+# It sleeps in between: a look every few seconds keeps an e-reader's CPU from resting.
+changed() {
+    if command -v inotifyd >/dev/null && mkdir -p "${LF%/*}" 2>/dev/null && rm -f "$R/glassine-wvkbd.$$" && mkfifo "$R/glassine-wvkbd.$$"; then
+        # both files are replaced by a rename or written in place: their folders are watched
+        inotifyd - "$R:wyn" "${LF%/*}:wyn" > "$R/glassine-wvkbd.$$" 2>/dev/null &
+        ip=$!
+        (
+            # what changed before the watch began
+            sleep 1; [ "$(mtime)" = "$t0" ] || { kill "$1"; exit; }
+            while read -r _ _ f; do
+                case $f in "${TF##*/}"|"${LF##*/}") [ "$(mtime)" = "$t0" ] || { kill "$1"; exit; } ;; esac
+            done
+        ) < "$R/glassine-wvkbd.$$" 2>/dev/null &
+        rp=$!
+        wait "$1"
+        kill $ip $rp 2>/dev/null; wait $ip $rp 2>/dev/null
+        rm -f "$R/glassine-wvkbd.$$"
+        return 0
+    fi
+    while kill -0 "$1" 2>/dev/null; do
+        sleep 2
+        [ "$(mtime)" = "$t0" ] || { kill "$1"; wait "$1"; return 0; }
+    done
+}
+ip='' rp=''
+trap 'kill $ip $rp $kp 2>/dev/null; rm -f "$R/glassine-wvkbd.$$"; exit 143' TERM INT HUP
+kp=''
 while swaymsg -t get_version >/dev/null 2>&1; do
     shown=; [ -e "$R/glassine-osk.shown" ] && shown=1
     rm -f "$R/glassine-osk.shown"
@@ -95,10 +123,7 @@ while swaymsg -t get_version >/dev/null 2>&1; do
     fi
     kp=$!
     [ -n "$shown" ] && { sleep 0.5; kill -USR2 $kp 2>/dev/null && touch "$R/glassine-osk.shown"; }
-    while kill -0 $kp 2>/dev/null; do
-        sleep 2
-        [ "$(mtime)" != "$t0" ] && { kill $kp; wait $kp; break; }   # the theme or the layers changed: restart
-    done
+    changed $kp     # the theme or the layers changed: it is restarted
     wait $kp 2>/dev/null
     [ "$(mtime)" != "$t0" ] || sleep 3
 done
