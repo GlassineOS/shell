@@ -763,6 +763,7 @@ static int conf_get(const char *path, const char *key, int dflt)
 
 #define POWER_CONF "/etc/glassine/power.conf"
 #define EINK_CONF "/etc/glassine/eink.conf"
+#define EPDD_CAPS "/run/glassine-epdd-desktop.caps"
 #define EPDD_CTL "/run/glassine-epdd-desktop.ctl"
 #define DISPLAY_CONF "/etc/glassine/display.conf"
 /* a managed light never goes below this (%): in the dark the screen must stay
@@ -945,6 +946,17 @@ static const char *const LV_NAME[7] = { "gc16", "du4", "a2", "a2_8", "a2_6", "a2
 static const struct { const char *name, *ic; int lv; } FLUID[4] = {
     { N_("Fluid"), "power-profile-performance-symbolic", 6 }, { N_("Balanced"), "power-profile-balanced-symbolic", 5 },
     { N_("Clear"), "view-reveal-symbolic", 3 }, { N_("Calm"), "weather-clear-night-symbolic", 0 } };
+/* the panel program reads @mmax: its caps file lists it, or lists no global, or there is none (spec 026 FR-016) */
+static int fluid_has(void)
+{
+    FILE *f = fopen(EPDD_CAPS, "r");
+    char l[256];
+    int globals = 0, has = 0;
+    while (f && fgets(l, sizeof l, f)) { globals |= l[0] == '@'; has |= !strncmp(l, "@mmax=", 6); }
+    if (f) fclose(f);
+    return has || !globals;
+}
+
 /* the step a run's fast end shows as (older eink.confs: any A2 step) */
 static int fluid_of(int hi) { return hi >= 6 ? 0 : hi >= 4 ? 1 : hi >= 2 ? 2 : 3; }
 
@@ -2036,8 +2048,8 @@ static void view_qs(Gc *g)
     ui_text_w(g, &hf, hint, &hinth);
     /* only what the device has (spec 026) */
     const int show[3] = { st.lamp != LAMP_NONE, lamp_warm(), st.sound }, nsl = show[0] + show[1] + show[2],
-              epdd = !access(EPDD_CTL, F_OK);
-    double h_tog = 62 + 8 + lh, h_sl = nsl ? nsl * (rowh + 2 + 46) + (nsl - 1) * 4 : 0, h_mode = epdd ? rowh + 8 + 64 + 18 : 0,
+              fluid = !access(EPDD_CTL, F_OK) && fluid_has();
+    double h_tog = 62 + 8 + lh, h_sl = nsl ? nsl * (rowh + 2 + 46) + (nsl - 1) * 4 : 0, h_mode = fluid ? rowh + 8 + 64 + 18 : 0,
            h_rot = rowh + 8 + 64;
     double left = hh + 18 + h_tog + 10 + hinth + (nsl ? 18 : 0) + h_sl, right = h_mode + h_rot;
     double H = 20 + (LAND ? (left > right ? left : right) : left + 18 + right) + 22;
@@ -2114,7 +2126,7 @@ static void view_qs(Gc *g)
     if (LAND) { x0 += CW + COLGAP; y = Y + 20; }
     else y += 18;
 
-    if (epdd) y += qs_fluidity(g, x0, y, CW, rowh) + 18;
+    if (fluid) y += qs_fluidity(g, x0, y, CW, rowh) + 18;
 
     /* rotation */
     y += qs_rotation(g, x0, y, CW, rowh);

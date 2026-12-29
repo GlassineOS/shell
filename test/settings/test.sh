@@ -41,7 +41,9 @@ in_ 'set -e
 make -s -C /s/ui install PREFIX=/s/stage >/dev/null
 python3 tools/gen-theme /s/ui --check
 cargo clippy --locked --release -q -- -D warnings
-cargo test --locked --release -q 2>&1 | grep "test result"
+# (one at a time: side by side they crashed now and then; and a crash fails here, not only a failed test)
+cargo test --locked --release -q -- --test-threads=1 >/s/cargo-test.log 2>&1 || { tail -40 /s/cargo-test.log; exit 1; }
+grep "test result" /s/cargo-test.log
 cargo build --locked --release -q
 X=/usr/share/wlr-protocols/unstable/wlr-virtual-pointer-unstable-v1.xml G=/s/live
 wayland-scanner client-header $X $G/wlr-virtual-pointer-unstable-v1-client-protocol.h
