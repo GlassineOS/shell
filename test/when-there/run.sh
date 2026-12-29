@@ -3,7 +3,7 @@
 set -u
 cd "$(dirname "$0")/../.." || exit 1
 P=$PWD/rootfs/usr/bin/glassine-when-there; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-export GLASSINE_SYS=$T/sys GLASSINE_PROC=$T/proc
+export GLASSINE_SYS=$T/sys GLASSINE_PROC=$T/proc GLASSINE_NEVER=$T/never
 n=0 bad=0
 is() { # is WHAT EXPECTED-STATUS BITS KIND
 	GLASSINE_LONG_BIT=$3 sh "$P" -1 "$4"; got=$?; n=$((n + 1))
@@ -34,6 +34,11 @@ sleep 1; kill -0 $w 2>/dev/null && echo "ok it waits" || { echo "FAIL it did not
 mkdir -p "$T/proc/asound"
 if wait $w; then echo "ok sound that comes late is found"; else echo "FAIL late sound"; bad=1; fi
 sh "$P" -1 nonsense 2>/dev/null; [ $? = 2 ] && echo "ok an unknown word is refused" || { echo "FAIL usage"; bad=1; }
+# a device that says it never has it: no wait
+echo sound > "$T/never"
+timeout 3 sh "$P" sound; [ $? = 1 ] && echo "ok never there: ends at once" || { echo "FAIL never there"; bad=1; }
+timeout 2 sh "$P" bluetooth; [ $? = 1 ] && { echo "FAIL another word counted as named"; bad=1; } || echo "ok only what is named"
+rm "$T/never"
 # the looks get rarer: the waits it asks for, with a stand-in for sleep that ends the test
 rm -rf "$T/proc/asound"; mkdir "$T/bin"
 printf '#!/bin/sh\necho $1 >> "%s/waits"\n[ $(wc -l < "%s/waits") -lt 14 ] || kill $PPID\n' "$T" "$T" > "$T/bin/sleep"; chmod 755 "$T/bin/sleep"

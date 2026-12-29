@@ -5,6 +5,8 @@
 # The sway config starts what only serves sound or a pen behind this, so an e-book reader
 # without either never runs it. Hardware that comes late or is plugged in is still found:
 # within seconds after the start, later within a minute (each look wakes the CPU).
+# A device that can never have it says so in /etc/glassine/never-there (words, one per
+# line): exit status 1 at once, nothing is started and nothing waits.
 #   sound  the kernel's sound system is there, or Bluetooth (its headphones need no card)
 #   pen    an input device knows a pen (BTN_TOOL_PEN), as in Settings
 #   bluetooth  the kernel's Bluetooth is there
@@ -29,6 +31,7 @@ case $1 in
 sound|pen|bluetooth) every=5 ;;
 *) echo "usage: glassine-when-there [-1] sound|pen|bluetooth" >&2; exit 2 ;;
 esac
+! grep -qsx "$1" "${GLASSINE_NEVER:-/etc/glassine/never-there}" || exit 1
 until "$1"; do
 	[ -z "$once" ] || exit 1
 	sleep $every
