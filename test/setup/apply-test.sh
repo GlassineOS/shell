@@ -77,6 +77,7 @@ t "12 h clock, no OSK auto"        "[ -e /home/anna/.config/glassine-shell/clock
 t "packs: apk + flatpak"           "grep -q \"add firefox-esr\" /tmp/apk.log && grep -q io.github.kolunmi.Bazaar /tmp/flatpak.log"
 t "setup.conf without secrets"     "grep -qx user=anna /etc/glassine/setup.conf && ! grep -q Sternenstaub /etc/glassine/setup.conf"
 t "done marker"                    "[ -e /etc/glassine/setup-done ]"
+t "sub-ids for rootless containers" "grep -qx anna:\$((100000 + (\$(id -u anna) - 1000) * 65536)):65536 /etc/subuid && cmp -s /etc/subuid /etc/subgid"
 t "no-sleep marker released"       "[ ! -e /tmp/no-sleep ]"
 
 GOOD2=$(plan Europe/Berlin anna "Mondlicht#2027" "\"dev\",\"store\"")
@@ -88,6 +89,7 @@ t "re-run: a failing pack goes on" "echo \"\$out\" | grep -q \"^fail pack-dev\" 
 t "re-run ends done-with-skips"    "echo \"\$out\" | tail -1 | grep -qx done-with-skips"
 t "re-run: the failed pack moves to packs-failed" "grep -qx packs=store /etc/glassine/setup.conf && grep -qx packs-failed=dev /etc/glassine/setup.conf"
 t "re-run: the failed pack does not bring software back" "! needs | grep -qw software"
+t "re-run: the sub-ids once"        "[ \$(grep -c ^anna: /etc/subuid) = 1 ] && [ \$(grep -c ^anna: /etc/subgid) = 1 ]"
 t "re-run: one anna"               "[ \$(grep -c ^anna: /etc/passwd) = 1 ]"
 t "re-run: admin off drops wheel"  "! id -nG anna | grep -qw wheel"
 t "re-run: 24 h clock"             "[ ! -e /home/anna/.config/glassine-shell/clock12 ]"
