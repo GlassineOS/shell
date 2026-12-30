@@ -342,10 +342,40 @@ fn record_failed(id: &str) {
     let _ = save(&c);
 }
 
-fn cleanup() -> Res {
-    // the Containers pack: this account's sub-ids
-    if Path::new("/usr/sbin/glassine-subids").exists() {
-        may(&["/usr/sbin/glassine-subids"]);
+/// /etc/subuid or /etc/subgid with a range for the account, None when it has one. Rootless containers
+/// (the Containers pack's Podman) map their users into it. The range follows from the uid, so an
+/// account that comes back after a full reset gets the one its containers' files belong to; when that
+/// one is taken, the first free one after all others.
+fn subids(old: &str, name: &str, uid: u32) -> Option<String> {
+    const COUNT: u64 = 65536;
+    let mut taken = Vec::new();
+    for l in old.lines().map(str::trim).filter(|l| !l.starts_with('#')) {
+        let mut f = l.split(':');
+        let (who, first, count) = (f.next()?, f.next().and_then(|n| n.parse::<u64>().ok()), f.next().and_then(|n| n.parse::<u64>().ok()));
+        let (Some(first), Some(count)) = (first, count) else { continue };
+        if who == name || who == uid.to_string() {
+            return None;
+        }
+        taken.push((first, first.saturating_add(count)));
+    }
+    let own = 100_000 + u64::from(uid.saturating_sub(1000)) * COUNT;
+    let free = taken.iter().all(|t| own + COUNT <= t.0 || t.1 <= own);
+    let first = if free { own } else { taken.iter().map(|t| t.1).max().unwrap_or(own).max(100_000) };
+    // uid_t is 32 bits, and its last value means "none"
+    if first + COUNT > u64::from(u32::MAX) {
+        return None;
+    }
+    let gap = if old.is_empty() || old.ends_with('\n') { "" } else { "\n" };
+    Some(format!("{old}{gap}{name}:{first}:{COUNT}\n"))
+}
+
+fn cleanup(plan: &Value) -> Res {
+    if let Some(a) = target(plan) {
+        for f in ["/etc/subuid", "/etc/subgid"] {
+            if let Some(t) = subids(&read(f), &a.name, a.uid) {
+                write(f, &t)?;
+            }
+        }
     }
     if apk().ends_with("/glassine") && live() {
         may(&[&apk(), "lock"]);
@@ -370,7 +400,7 @@ fn apply(plan: &Value, dry: bool) -> bool {
     for p in list(plan).into_iter().filter_map(|id| known.iter().find(|p| p.id == id)) {
         steps.push((format!("pack-{}", p.id), format!("Installing {}", p.name), Box::new(|| pack(p))));
     }
-    steps.push(("cleanup".into(), "Cleaning up".into(), Box::new(cleanup)));
+    steps.push(("cleanup".into(), "Cleaning up".into(), Box::new(|| cleanup(plan))));
     println!("steps {}", steps.len());
     let mut skipped = false;
     for (i, (id, label, f)) in steps.iter().enumerate() {
@@ -438,6 +468,19 @@ mod tests {
     fn the_interface_size() {
         assert_eq!(ui_size("# mine\n120 Other Monitor 7\n80 Panel A", "Panel A", 90), "# mine\n120 Other Monitor 7\n90 Panel A\n");
         assert_eq!(ui_size("80 Panel A\n", "Panel A", 100), "");
+    }
+
+    #[test]
+    fn the_sub_ids() {
+        assert_eq!(subids("", "anna", 1000).unwrap(), "anna:100000:65536\n");
+        assert_eq!(subids("", "ben", 1001).unwrap(), "ben:165536:65536\n");
+        // one she has stays, by name or by number
+        assert_eq!(subids("anna:500000:1000\n", "anna", 1000), None);
+        assert_eq!(subids("1000:500000:1000\n", "anna", 1000), None);
+        // hers is taken, in part: after all others; the rest of the file stays, a last line without its end too
+        assert_eq!(subids("# mine\nold:150000:65536", "anna", 1000).unwrap(), "# mine\nold:150000:65536\nanna:215536:65536\n");
+        // no room below the last id
+        assert_eq!(subids("old:100000:4294867295\n", "anna", 1000), None);
     }
 
     #[test]
