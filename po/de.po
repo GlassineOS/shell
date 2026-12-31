@@ -1830,6 +1830,18 @@ msgid "Power mode"
 msgstr "Energiemodus"
 
 #: rust/settings/src/pages.rs
+msgid "The processor is held back. Coolest, least drain, games may stutter"
+msgstr "Der Prozessor wird gebremst. Am kühlsten, geringster Verbrauch, Spiele können ruckeln"
+
+#: rust/settings/src/pages.rs
+msgid "Fast when needed. A small processor is held back to stay cooler"
+msgstr "Schnell bei Bedarf. Ein kleiner Prozessor wird gebremst, damit er kühler bleibt"
+
+#: rust/settings/src/pages.rs
+msgid "As fast as the maker allows. Hottest, drains quickest"
+msgstr "So schnell, wie der Hersteller es erlaubt. Am heißesten, höchster Verbrauch"
+
+#: rust/settings/src/pages.rs
 msgid "Slower memory, no touch boost. Least drain, heavy apps may stutter"
 msgstr "Langsamerer Speicher, kein Schub beim Berühren. Geringster Verbrauch, große Apps können ruckeln"
 
@@ -1846,8 +1858,8 @@ msgid "Profile"
 msgstr "Profil"
 
 #: rust/settings/src/pages.rs
-msgid "This system image has no memory-speed control, so it always runs at full speed."
-msgstr "Dieses System kann das Speichertempo nicht regeln und läuft immer mit vollem Tempo."
+msgid "This device has no power modes to choose from."
+msgstr "Dieses Gerät hat keine wählbaren Energiemodi."
 
 #: rust/settings/src/pages.rs
 msgid "Buttons & cover"

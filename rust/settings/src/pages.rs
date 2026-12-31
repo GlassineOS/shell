@@ -391,6 +391,9 @@ fn power(ui: &Ui, b: &mut Blocks) -> String {
     add!(b, Head::new(tr!("Power mode"), ""));
     if p.has_mode {
         let sub = match p.mode.as_str() {
+            "saver" if p.mode_cpu => tr!("The processor is held back. Coolest, least drain, games may stutter"),
+            "balanced" if p.mode_cpu => tr!("Fast when needed. A small processor is held back to stay cooler"),
+            "performance" if p.mode_cpu => tr!("As fast as the maker allows. Hottest, drains quickest"),
             "saver" => tr!("Slower memory, no touch boost. Least drain, heavy apps may stutter"),
             "balanced" => tr!("Memory follows the processor: fast when used, slow while reading"),
             "performance" => tr!("Memory always at full speed. Fastest, drains quickest"),
@@ -398,7 +401,7 @@ fn power(ui: &Ui, b: &mut Blocks) -> String {
         };
         add!(b, Segments::new(tr!("Profile"), sub, words(MODES), known(MODES, &p.mode), |ui, v| ui.be.set_power_mode(v)));
     } else {
-        add!(b, Note(tr!("This system image has no memory-speed control, so it always runs at full speed.").into()));
+        add!(b, Note(tr!("This device has no power modes to choose from.").into()));
     }
     let cover = p.cover;
     add!(b, Head::new(tr!("Buttons & cover"), ""), choice(ui, tr!("Power key"), tr!("Power key"), tr!("A short press"), KEYS, &p.key, "pkey", |ui, v| ui.be.set_power_key(v)),

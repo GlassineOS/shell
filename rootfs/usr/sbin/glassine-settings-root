@@ -4,7 +4,7 @@
 #   language LOCALE FORMATS   : /etc/profile.d/glassine-locale.sh, LANG and (when they differ) LC_TIME,
 #                               LC_NUMERIC...; also Flatpak's languages (spec 028)
 # ntp on|off : /etc/glassine/ntp-off stops glassine-clock sync
-# ddr LEVEL : DDR vote performance|balanced|saver (glassine-ddr: saved + applied)
+# ddr LEVEL : the power mode, performance|balanced|saver (the device's glassine-ddr: saved + applied)
 # gpu panel on|off : /etc/glassine/epd-gpu + glassine-epdd-desktop gpu=on|off now (drive frames)
 # gpu sway on|off : /etc/glassine/sway-gpu (sway renders with GLES);
 # on clears the fallback mark; restarts a running sway session
