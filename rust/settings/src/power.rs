@@ -26,16 +26,26 @@ pub struct Power {
     pub hibernates: bool,
     pub hibernate: i32,
     pub mode: String,
-    /// the kernel has a power mode
+    /// the device has power modes
     pub has_mode: bool,
+    /// they set what the processor may draw (a PC), not the memory's speed
+    pub mode_cpu: bool,
     /// None: no battery
     pub battery: Option<Battery>,
 }
 
 impl Default for Power {
     fn default() -> Power {
-        Power { key: "suspend".into(), cover: true, sleep: 10, wifi_off: 0, hibernates: false, hibernate: HIBERNATE_AFTER, mode: "performance".into(), has_mode: false, battery: None }
+        Power { key: "suspend".into(), cover: true, sleep: 10, wifi_off: 0, hibernates: false, hibernate: HIBERNATE_AFTER, mode: "performance".into(), has_mode: false, mode_cpu: false, battery: None }
     }
+}
+
+/// The power mode from what was saved (/etc/glassine/ddr) and what a PC's glassine-ddr applied at
+/// this start (/run/glassine-power-mode: "processor LEVEL"): the mode, and is it the processor's?
+fn mode_of(saved: &str, applied: &str) -> (String, bool) {
+    let cpu = applied.strip_prefix("processor ").map(str::trim);
+    let mode = if !saved.is_empty() { saved } else { cpu.unwrap_or("performance") };
+    (mode.into(), cpu.is_some())
 }
 
 /// hibernate_after_min as powerd reads it (C's atoi of the first word)
@@ -114,9 +124,8 @@ impl Power {
         self.cover = CONF.get("cover").as_deref() != Some("ignore");
         (self.sleep, self.wifi_off) = (CONF.int("idle_sleep_min", 10), CONF.int("wifi_off_after_min", 0));
         (self.hibernates, self.hibernate) = (hibernates("/usr/sbin/glassine-hibernate", "/etc/glassine/deploy.conf"), minutes(&CONF.get("hibernate_after_min").unwrap_or_default()));
-        let mode = read("/etc/glassine/ddr");
-        self.mode = if mode.is_empty() { "performance".into() } else { mode };
-        self.has_mode = exists("/sys/module/qcom_cpufreq_hw/parameters/ddr_min_kbps");
+        (self.mode, self.mode_cpu) = mode_of(&read("/etc/glassine/ddr"), &read("/run/glassine-power-mode"));
+        self.has_mode = self.mode_cpu || exists("/sys/module/qcom_cpufreq_hw/parameters/ddr_min_kbps");
         self.battery = battery();
     }
 }
@@ -164,6 +173,15 @@ impl Backend {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_power_mode_and_whose_it_is() {
+        let is = |saved, applied, mode: &str, cpu| assert_eq!(mode_of(saved, applied), (mode.to_string(), cpu), "{saved:?} {applied:?}");
+        is("", "", "performance", false);
+        is("saver", "", "saver", false);
+        is("", "processor balanced", "balanced", true);
+        is("performance", "processor balanced", "performance", true);
+    }
 
     #[test]
     fn hibernation_reads_as_powerd_does() {
