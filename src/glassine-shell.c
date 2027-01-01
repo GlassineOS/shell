@@ -149,8 +149,8 @@ enum {
     A_N_CLEAR, A_N_OPEN, A_N_DISMISS,
     A_DIV_SWAP, A_DIV_DIR, A_DIV_CROSS,
 };
-Surf bar, pop, rail, shut, slp;
-static const char *surf_name(const Surf *s) { return s == &bar ? "bar" : s == &pop ? "pop" : s == &shut ? "shut" : s == &slp ? "sleep" : "rail"; }
+Surf bar, pop, rail, shut, slp, osd;
+static const char *surf_name(const Surf *s) { return s == &bar ? "bar" : s == &pop ? "pop" : s == &shut ? "shut" : s == &slp ? "sleep" : s == &osd ? "volume" : "rail"; }
 
 /* the sleep picture (spec 032, see sleep_picture) */
 static struct {
@@ -1072,6 +1072,9 @@ static void wifi_done(const char *o)
     st.wifi_busy = 0;
     if (ch) render_pop();
 }
+static struct { int ask; double asked, until; } vk;     /* a volume key: its answer awaited (2: pressed again since), shown until */
+static void volume_show(void);
+static void query_vol(void);
 static void vol_done(const char *o)
 {
     int ok = st.vol_ok, vol = st.vol, mute = st.mute;
@@ -1080,6 +1083,12 @@ static void vol_done(const char *o)
     if (p) { while (p > o && isdigit((unsigned char)p[-1])) p--; st.vol = atoi(p); }
     st.mute = strstr(o, "Mute: yes") != NULL;
     if (ok != st.vol_ok || vol != st.vol || mute != st.mute) render_pop();
+    if (vk.ask) {
+        int again = vk.ask == 2;
+        vk.ask = 0;
+        if (again) { vk.ask = 1; vk.asked = now_ms(); query_vol(); }
+        volume_show();
+    }
 }
 static void query_wifi(void) { run("nmcli radio wifi", wifi_done); }
 static void query_vol(void) { run("pactl get-sink-volume @DEFAULT_SINK@; pactl get-sink-mute @DEFAULT_SINK@", vol_done); }
@@ -3104,6 +3113,48 @@ static struct {
     double due, t0;                     /* t0: the request */
     char line[160];
 } sd;
+
+/* ---- the volume after a volume key (spec 034): a card low on the screen that takes no input,
+ * only on a display the kernel drives (e-ink would redraw for every press) ------ */
+#define VOLUME_MS 1500
+static void view_volume(Gc *g)
+{
+    double w = fmin(320, LW - 32), h = 56, x = (LW - w) / 2, y = LH - h - 72, m = 2, cy = y + h / 2;
+    for (int i = 0; i < T->card.nring; i++) {
+        const Ring *r = &T->card.ring[i];
+        m = fmax(m, fmax(fabs(r->x), fabs(r->y)) + fabs(r->spread) + 2);
+    }
+    bound(x, y, w, h, m);
+    ui_box(g, x, y, w, h, &T->card);
+    ui_icon(g, st.mute || !st.vol ? "audio-volume-muted-symbolic" : "audio-volume-high-symbolic", 22, x + 30, cy, T->ink);
+    char v[16];
+    snprintf(v, sizeof v, "%d", st.vol);
+    double th;
+    ui_text_w(g, &T->numFont, v, &th);
+    ui_text(g, &T->numFont, v, x + w - 18, cy - th / 2, 2, 0, st.mute ? T->sub : T->ink, NULL);
+    double bx = x + 54, bw = w - 54 - 66;
+    Box gr = { .bg = T->grooveBg, .r = { T->grooveR, T->grooveR, T->grooveR, T->grooveR }, .nring = T->ngrooveRing };
+    memcpy(gr.ring, T->grooveRing, sizeof T->grooveRing);
+    ui_box(g, bx, cy - T->grooveH / 2, bw, T->grooveH, &gr);
+    if (!st.mute && st.vol) ui_rrect(g, bx, cy - T->fillH / 2, bw * fmin(st.vol, 100) / 100.0, T->fillH, T->grooveR, T->accent);
+}
+static void volume_show(void)
+{
+    /* quick settings have the slider; the shutdown screen is the last thing shown */
+    if (!display_selflit() || !st.vol_ok || st.view == V_QS || sd.on) return;
+    if (!osd.mapped) be_surf_passthrough(&osd);
+    surf_render(&osd, view_volume);
+    vk.until = now_ms() + VOLUME_MS;
+}
+static void volume_key(void)
+{
+    double t = now_ms();
+    if (vk.ask && t - vk.asked < 1000) { vk.ask = 2; return; }     /* asked again when that answer is here */
+    vk.ask = 1;
+    vk.asked = t;
+    query_vol();
+}
+
 static struct {
     int raw, down, held, pending;   /* raw: raw events arrive; pending: a workspace tap waits for the lift */
     unsigned seq, acted, ws;        /* the gesture; the last one the bar acted in; the last to press a ws button */
@@ -4427,6 +4478,8 @@ static void request(char *msg, int len)
         else LOG("open %s: no such app", w[1]);
     } else if (!strcmp(w[0], "light") && n > 1) {
         light_step(w[1]);
+    } else if (!strcmp(w[0], "volume")) {    /* a volume key changed it */
+        volume_key();
     } else if (!strcmp(w[0], "verbose")) {
         verbose = !verbose;
         fprintf(stderr, "glassine-shell: verbose %s\n", verbose ? "on" : "off");
@@ -4480,7 +4533,7 @@ int main(int argc, char **argv)
     if (argc > 1 && (!strcmp(argv[1], "toggle") || !strcmp(argv[1], "close") || !strcmp(argv[1], "verbose") || !strcmp(argv[1], "home") ||
                      !strcmp(argv[1], "bar") ||
                      !strcmp(argv[1], "status") || !strcmp(argv[1], "locale") || !strcmp(argv[1], "devmode") || !strcmp(argv[1], "launch") || !strcmp(argv[1], "open") ||
-                     !strcmp(argv[1], "light") || !strcmp(argv[1], "shutdown-screen") || !strcmp(argv[1], "sleep-picture")))
+                     !strcmp(argv[1], "light") || !strcmp(argv[1], "volume") || !strcmp(argv[1], "shutdown-screen") || !strcmp(argv[1], "sleep-picture")))
         return send_request(argc - 1, argv + 1);
     for (int i = 1; i < argc; i++) if (!strcmp(argv[i], "-v")) verbose = 1;
 
@@ -4551,6 +4604,7 @@ int main(int argc, char **argv)
         if (barl.act >= 0 && barl.until && barl.until < due) due = barl.until;
         if (st.opening >= 0 && st.opening_t + 1000 < due) due = st.opening_t + 1000;
         if (ws_hold_due && ws_hold_due < due) due = ws_hold_due;
+        if (vk.until && vk.until < due) due = vk.until;
         if (bar_up && st.view == V_IDLE && bar_up_due < due) due = bar_up_due;     /* (a popup open: until it closes) */
         if (sd.on) due = sd.phase ? sd.due : t + 60000;    /* the shutdown screen: only its own steps */
         if (sp.mode) due = sleep_picture_due(t);           /* the sleep picture: the same */
@@ -4603,6 +4657,7 @@ int main(int argc, char **argv)
         }
         if (st.opening >= 0 && t >= st.opening_t + 1000) set_view(V_IDLE);
         if (ws_hold_due && t >= ws_hold_due) ws_hold_check();
+        if (vk.until && t >= vk.until) { vk.until = 0; surf_hide(&osd); }
         if (bar_up && st.view == V_IDLE && t >= bar_up_due) { bar_lower(); render_bar(); }
         if (t >= status_due || wall % 60 == 0 || strcmp(st.clock, "") == 0) {
             char old[sizeof st.clock];

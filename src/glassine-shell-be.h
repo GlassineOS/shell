@@ -35,6 +35,7 @@ typedef struct {
 } Surf;
 extern Surf bar, pop, rail, shut;      /* shut: the shutdown screen (spec 009) */
 extern Surf slp;                        /* the sleep picture (spec 032) */
+extern Surf osd;                        /* the volume after a volume key (spec 034) */
 
 /* at x,y, w x h (device px), l the same box in logical px; resized: img is new (the old one freed) */
 void be_surf_config(Surf *s, int x, int y, int w, int h, const int l[4], int resized);
