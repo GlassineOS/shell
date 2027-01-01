@@ -2,6 +2,8 @@
 # deployment: what glassine-settings, the quick settings and the first-run setup write.
 # Image configuration (epd.conf, rotd.conf, slots.conf, deploy.conf) is not listed: an
 # update brings its own. A setting turned off by removing its file is not carried.
+# the language and the formats (Settings > Language, the first-run setup)
+/etc/profile.d/glassine-locale.sh
 /etc/glassine/eink.conf
 /etc/glassine/power.conf
 /etc/glassine/rotation
@@ -11,6 +13,7 @@
 /etc/glassine/ntp-off
 /etc/glassine/flatpak-updates
 /etc/glassine/system-updates
+/etc/glassine/apk-acknowledged
 /etc/glassine/osk-layers
 /etc/glassine/home-app
 /etc/glassine/grid-hidden

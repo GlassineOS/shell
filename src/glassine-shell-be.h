@@ -113,6 +113,7 @@ void be_theme_publish(const char *name);
 /* a launch placeholder for a (started as pid, 0 = unknown): glassine-swayd hands its
  * tile to the app's window */
 void be_placeholder(const App *a, int pid);
+int be_starting(const char *id);        /* id's placeholder is up: started, no window yet */
 
 /* ---- the connection ----------------------------------------------------------------- */
 int be_init(void);                      /* sets S, SW, SH, be_lw, be_lh, be_out_key; 0: no display */

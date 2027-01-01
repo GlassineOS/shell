@@ -194,9 +194,13 @@ or opening an app hides it. Over a screen with no apps Home is shown without ask
   logged with the reason.
 - **FR-048**: Where the window goes is settled before the app starts, so its launch placeholder already sits there.
 - **FR-049**: An app whose desktop entry says it runs once (D-Bus activatable, or a single main window) and that already
-  has a window is not given a new place: the shell asks for no new screen and shows no placeholder, starts the launch
-  all the same (so the running app gets the argument, e.g. the Settings page) and goes to that window's screen with
-  the window focused, for `new` and `here` alike. Other apps open a further window as in FR-045.
+  has a window is not given a new place: the shell asks for no new screen, shows no placeholder and goes to that
+  window's screen with the window focused, for `new` and `here` alike. Without an argument it starts nothing: there is
+  one copy, whether or not the app itself can hand a second start over. With an argument it starts the launch all the
+  same, so the running app gets it (e.g. the Settings page); an app that takes files and says it runs once has to hand
+  them over. While such an app is starting and has no window yet, a launch without an argument starts nothing either.
+  The same holds for any app opened from the app drawer or by a tap on its notification. Other apps open a further
+  window as in FR-045.
 
 **Dialogs**
 - **FR-055**: An app's dialogs (its floating windows; they belong to the app by its process, whatever their app id) are
