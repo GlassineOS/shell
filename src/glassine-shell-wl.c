@@ -863,6 +863,12 @@ static gboolean ph_tick(gpointer u)
     return live;
 }
 
+int be_starting(const char *id)
+{
+    for (int i = 0; i < NPH; i++) if (ph[i].s && !strcmp(ph[i].app.id, id)) return 1;
+    return 0;
+}
+
 void be_placeholder(const App *a, int pid)
 {
     if (!wm) return;

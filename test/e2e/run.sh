@@ -123,6 +123,11 @@ chmod +x $B/argsingle
 app org.glassine.Settings "$B/argsingle org.glassine.Settings"
 echo SingleMainWindow=true >> $HOME/.local/share/applications/org.glassine.Settings.desktop
 
+# an app that says it runs once and does nothing about a second start (as Circles was); slow to open
+printf '#!/bin/sh\necho start >> /out/starts-solo\nsleep 2\nexec foot -a solo sleep 600\n' > $B/solo; chmod +x $B/solo
+app solo "$B/solo"; echo SingleMainWindow=true >> $HOME/.local/share/applications/solo.desktop
+rm -f /out/starts-solo
+
 cat > /tmp/sway.conf <<C
 output HEADLESS-1 resolution 1404x1872 scale 2 bg #ffffff solid_color
 default_border none
@@ -324,6 +329,21 @@ mark; $B/glassine-shell launch extra new; waitapp extra
 mark; $B/glassine-shell launch extra new; sleep 3
 expect "an app that doesn't run once, open already: a second window on a new screen" \
     "$(since | grep -o 'next new') $(cur) $(geo | tr '|' '\n' | grep -c '^ *extra ')" "next new 1 2 3 4 5 focus 3 2"
+# an app that runs once but hands nothing over: one copy all the same, also while it starts
+starts() { wc -l < /out/starts-solo; }
+mark
+$B/glassine-shell launch solo new; sleep 0.5; $B/glassine-shell launch solo new; $B/glassine-shell open solo
+waitapp solo; sleep 2.5
+expect "an app that runs once, launched three times while it starts: one copy, one place" \
+    "$(starts) $(geo | tr '|' '\n' | grep -c '^ *solo ') $(since | grep -c next)" "1 1 1"
+sm -q "workspace number 1"; sleep 0.5
+$B/glassine-shell launch solo new; sleep 3
+expect "... launched again once open: no second copy, its window focused" \
+    "$(starts) $(geo | tr '|' '\n' | grep -c '^ *solo ') $(focused)" "1 1 solo"
+kill_ solo
+$B/glassine-shell launch solo new; waitapp solo
+expect "... closed and launched again: it starts" "$(starts) $(focused)" "2 solo"
+kill_ solo
 sm -q "workspace number 1"; sleep 0.8
 kill_ extra
 kill_ org.glassine.Settings; rm -f /tmp/running-org.glassine.Settings

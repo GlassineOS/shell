@@ -72,8 +72,9 @@
  * an existing file, where the Exec line's %f %F %u %U is (else
  * appended), or Settings' page; anything else: refused, logged,
  * no "next". An app that runs once (DBusActivatable or
- * SingleMainWindow) and has a window: no "next", no placeholder,
- * the launch runs and its window is focused (FR-049)
+ * SingleMainWindow) and has a window, or is starting: no "next", no
+ * placeholder, no second start; its window is focused. With ARG the
+ * launch runs all the same, to hand it over (FR-049)
  * open ID its window if it has one, else launch
  * sleep-picture sleep|hibernate|off the sleep pill over everything, and gone (spec 032)
  * light up|down|warmer|cooler the front light one step, as the quick settings'
@@ -3577,6 +3578,14 @@ static void launch_run(App *a, char **argv, int wait)
     if (f) { fputs(buf, f); fclose(f); }
 }
 
+/* started and without a window yet: a second tap meanwhile starts no second copy (FR-049) */
+static int starting(const App *a)
+{
+    if (!(ph_next.on && !strcmp(ph_next.app.id, a->id)) && !be_starting(a->id)) return 0;
+    LOG("%s: still starting, not started again", a->id);
+    return 1;
+}
+
 static void launch_app(App *a, const char *arg)
 {
     char **argv = launch_argv(a, arg);
@@ -3591,6 +3600,10 @@ static int focus_window_of(App *a);
 
 static void launch_where(App *a, const char *where, const char *arg)
 {
+    /* runs once: one copy, whatever the app itself does with a second start (the entry's key
+     * promises one window, not that a second process hands over and exits: Circles opened a
+     * second window). Nothing to hand over: its window, or the start under way, is the answer */
+    if (a->single && !arg && (focus_window_of(a) || starting(a))) return;
     /* the command line first: one that can't be made starts nothing and leaves glassine-swayd's
      * "next" alone (FR-047; it stays armed for 10 s and would take another app's window) */
     char **argv = launch_argv(a, arg);
@@ -3600,8 +3613,8 @@ static void launch_where(App *a, const char *where, const char *arg)
      * too), and a frozen one never answers, so the start hangs. Thaw it first */
     be_read_desktop();
     for (int k = 0; k < ncl; k++) if (app_of(cl[k].w) == a) be_thaw(cl[k].w);
-    /* runs once and is open (FR-049): the new process hands its argv to the running one
-     * and exits, so no "next" and no placeholder (it would hold an empty screen): run
+    /* runs once and is open, with an argument (FR-049): the new process hands it to the
+     * running one and exits, so no "next" and no placeholder (it would hold an empty screen): run
      * it all the same, then go to the window it has */
     if (a->single && focus_window_of(a)) {
         run_launch(a->id, argv);
@@ -3675,7 +3688,7 @@ static const char *open_where(void)
 
 static void open_app(App *a)
 {
-    if (focus_window_of(a)) return;
+    if (focus_window_of(a) || starting(a)) return;
     launch_where(a, open_where(), NULL);
 }
 
@@ -3707,7 +3720,7 @@ static void notice_raise(const char *entry, const char *app)
             return;
         }
     }
-    if (a) launch_app(a, NULL);
+    if (a && !starting(a)) launch_app(a, NULL);
 }
 
 static void act(const Hit *h, double rx)
