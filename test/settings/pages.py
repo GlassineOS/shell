@@ -76,7 +76,7 @@ STATES = {
            *("account-" + a for a in ("first0", "first", "synced", "syncing", "waiting", "paused", "signin", "unreach", "cert", "notkept", "two", "appdata")))},
         **{"account-two-%d" % i: ["--acc", "account-two", "--pp", str(i)] for i in (1, 2)}, "versions-2": ["--acc", "versions", "--pp", "1"],
     },
-    "gestures": {"gestures": P("gestures"), "gestures-1": P("gestures#1"), "g2Tap": P("gestures", "--pick", "g2Tap"), "g3Up": P("gestures", "--pick", "g3Up")},
+    "gestures": {"gestures": P("gestures"), "gestures-1": P("gestures#1"), "g2Tap": P("gestures", "--pick", "g2Tap"), "g5Tap": P("gestures", "--pick", "g5Tap"), "g3Up": P("gestures", "--pick", "g3Up")},
     "system": {
         "storage": P("storage"), "about": P("about"), "about-0": P("about#0"), "about-1": P("about#1"),
         "developer": P("developer"), "developer-2": P("developer", "--pp", "1"), "developer-add": P("developer-add"),

@@ -4114,6 +4114,18 @@ msgid "Two fingers · tap"
 msgstr "Zwei Finger · tippen"
 
 #: rust/settings/src/pages/system.rs
+msgid "Five-finger tap"
+msgstr "Tippen mit fünf Fingern"
+
+#: rust/settings/src/pages/system.rs
+msgid "The whole hand down and up together"
+msgstr "Alle fünf Finger zusammen auf und ab"
+
+#: rust/settings/src/pages/system.rs
+msgid "Five fingers · tap"
+msgstr "Fünf Finger · tippen"
+
+#: rust/settings/src/pages/system.rs
 msgid "Three fingers"
 msgstr "Drei Finger"
 

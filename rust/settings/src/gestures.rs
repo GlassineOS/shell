@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! What a swipe of several fingers, a two-finger tap and a swipe from an edge do: a file the sway
+//! What a swipe of several fingers, a tap of two or five and a swipe from an edge do: a file the sway
 //! session reads at each one.
 use crate::backend::Backend;
 use crate::sys::{home, read, replace, why};
@@ -7,8 +7,8 @@ use glassine_text::m;
 use std::collections::BTreeMap;
 
 /// a gesture as its file names it ("3 up", "2 tap", "edge top") and what it does at first
-const ALL: [(&str, &str); 13] = [
-    ("2 tap", "right-click"), ("3 up", "fullscreen"), ("3 down", "minimize"), ("3 left", "screen-next"), ("3 right", "screen-prev"), ("4 up", "home"),
+const ALL: [(&str, &str); 14] = [
+    ("2 tap", "right-click"), ("5 tap", "refresh"), ("3 up", "fullscreen"), ("3 down", "minimize"), ("3 left", "screen-next"), ("3 right", "screen-prev"), ("4 up", "home"),
     ("4 down", "refresh"), ("4 left", "move-next"), ("4 right", "move-prev"), ("edge top", "show-bar"), ("edge bottom", "nothing"), ("edge left", "nothing"),
     ("edge right", "nothing"),
 ];
@@ -32,9 +32,12 @@ pub const ACTIONS: [[&str; 3]; 22] = [
     ["home", m!("Home"), m!("Shows or hides Home")], ["quick", m!("Quick settings"), m!("The quick settings popup")], ["notices", m!("Notifications"), m!("Your notices")],
 ];
 
-/// a two-finger tap can also be a right click
-pub fn tap_actions() -> Vec<[&'static str; 3]> {
-    let mut l = vec![["right-click", m!("Right click"), m!("Opens the menu an app shows on a mouse right click")]];
+/// what a tap can do; one of two fingers can also be a right click
+pub fn tap_actions(fingers: u8) -> Vec<[&'static str; 3]> {
+    let mut l = Vec::new();
+    if fingers == 2 {
+        l.push(["right-click", m!("Right click"), m!("Opens the menu an app shows on a mouse right click")]);
+    }
     l.extend(ACTIONS.map(|a| if a[0] == "nothing" { [a[0], a[1], m!("The tap is ignored")] } else { a }));
     l
 }
@@ -90,7 +93,9 @@ mod tests {
         let g = parse("3 up maximize # old\n2 tap refresh\nedge top right-click\n4 up dance\n5 up home\n");
         assert_eq!([g.get("3 up"), g.get("2 tap"), g.get("edge top"), g.get("4 up")], ["fullscreen", "refresh", "show-bar", "home"]);
         assert_eq!(parse(&g.text()).0, g.0);
-        assert_eq!(g.text().lines().count(), 14);
+        assert_eq!(g.text().lines().count(), 15);
+        let g = parse("5 tap home\n");
+        assert_eq!((g.get("5 tap"), parse("5 tap right-click\n").get("5 tap")), ("home", "refresh"));
     }
 
     #[test]

@@ -10,15 +10,18 @@ use glassine_text::{m, tr};
 pub fn gestures(ui: &Ui, b: &mut Blocks) -> String {
     let row = |label: &str, sub: &str, opts: &[[&'static str; 3]], g: &'static str, icon: &'static str, title: String, key: &'static str|
         choice(ui, &title, label, sub, opts, ui.be.gestures.get(g), key, move |ui, v| ui.be.set_gesture(g, v)).icon(icon);
-    add!(b, row(tr!("Two-finger tap"), tr!("Both fingers down and up together"), &tap_actions(), "2 tap", "mouse", tr!("Two fingers · tap").into(), "g2Tap"));
+    add!(b, row(tr!("Two-finger tap"), tr!("Both fingers down and up together"), &tap_actions(2), "2 tap", "mouse", tr!("Two fingers · tap").into(), "g2Tap"));
+    // (only what its touchscreen or touchpad can tell apart)
+    let most = crate::device::device().fingers;
+    if most >= 5 {
+        add!(b, row(tr!("Five-finger tap"), tr!("The whole hand down and up together"), &tap_actions(5), "5 tap", "touch_app", tr!("Five fingers · tap").into(), "g5Tap"));
+    }
     let swipes = [
         (m!("Three fingers"), [(m!("Swipe up"), m!("Three fingers · up"), "3 up", "swipe_up", "g3Up"), (m!("Swipe down"), m!("Three fingers · down"), "3 down", "swipe_down", "g3Down"),
             (m!("Swipe left"), m!("Three fingers · left"), "3 left", "swipe_left", "g3Left"), (m!("Swipe right"), m!("Three fingers · right"), "3 right", "swipe_right", "g3Right")]),
         (m!("Four fingers"), [(m!("Swipe up"), m!("Four fingers · up"), "4 up", "swipe_up", "g4Up"), (m!("Swipe down"), m!("Four fingers · down"), "4 down", "swipe_down", "g4Down"),
             (m!("Swipe left"), m!("Four fingers · left"), "4 left", "swipe_left", "g4Left"), (m!("Swipe right"), m!("Four fingers · right"), "4 right", "swipe_right", "g4Right")]),
     ];
-    // (only what its touchscreen or touchpad can tell apart)
-    let most = crate::device::device().fingers;
     for (_, (fingers, l)) in (3..).zip(swipes).filter(|s| s.0 <= most) {
         add!(b, Head::new(tr(fingers), ""));
         for (label, title, g, icon, key) in l {
